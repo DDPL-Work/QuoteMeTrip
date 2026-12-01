@@ -14,17 +14,24 @@
  */
 import { Router } from 'express';
 import * as controller from './auth.controller.js';
-import { authenticate } from '../../middleware/authenticate.js';
-import { createAuthRateLimiter, createPasswordResetRateLimiter } from '../../middleware/rateLimiter.js';
+import { authenticate, optionalAuthenticate } from '../../middleware/authenticate.js';
+import {
+  createAuthRateLimiter,
+  createPasswordResetRateLimiter,
+  createEmailVerificationRateLimiter,
+  createRegistrationRateLimiter,
+} from '../../middleware/rateLimiter.js';
 
 const router = Router();
 
 // Stricter limits on credential and token endpoints (configurable).
 const sensitiveLimiter = createAuthRateLimiter();
+const registrationLimiter = createRegistrationRateLimiter();
 const passwordResetLimiter = createPasswordResetRateLimiter();
+const emailVerificationLimiter = createEmailVerificationRateLimiter();
 
-router.post('/register/traveller', controller.registerTraveller);
-router.post('/register/agency', controller.registerAgency);
+router.post('/register/traveller', registrationLimiter, controller.registerTraveller);
+router.post('/register/agency', registrationLimiter, controller.registerAgency);
 router.post('/login', sensitiveLimiter, controller.login);
 router.post('/google', sensitiveLimiter, controller.googleLogin);
 router.post('/refresh', sensitiveLimiter, controller.refresh);
@@ -40,5 +47,24 @@ router.post('/forgot-password', passwordResetLimiter, controller.forgotPassword)
 router.post('/verify-reset-otp', passwordResetLimiter, controller.verifyResetOtp);
 router.post('/reset-password', passwordResetLimiter, controller.resetPassword);
 
-export default router;
+// Email verification flow (Traveller & Agency registration OTP)
+router.post(
+  '/send-verification-otp',
+  emailVerificationLimiter,
+  optionalAuthenticate,
+  controller.sendVerificationOtp,
+);
+router.post(
+  '/verify-email',
+  emailVerificationLimiter,
+  optionalAuthenticate,
+  controller.verifyEmail,
+);
+router.post(
+  '/resend-verification',
+  emailVerificationLimiter,
+  optionalAuthenticate,
+  controller.resendVerification,
+);
 
+export default router;

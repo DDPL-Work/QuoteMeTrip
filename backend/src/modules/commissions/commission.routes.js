@@ -12,4 +12,9 @@ router.get('/summary', controller.getCommissionSummary);
 router.get('/:id', controller.getCommission);
 router.patch('/:id/status', controller.updateCommissionStatus);
 
+export const agencyCommissionRouter = Router();
+agencyCommissionRouter.use(authenticate, authorize('agency'));
+agencyCommissionRouter.get('/', controller.getAgencyCommissions);
+agencyCommissionRouter.get('/summary', controller.getAgencyCommissionSummary);
+
 export default router;

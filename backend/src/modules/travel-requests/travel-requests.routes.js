@@ -14,11 +14,12 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
+import { requireVerifiedEmail } from '../../middleware/requireVerifiedEmail.js';
 import * as controller from './travel-requests.controller.js';
 
 const router = Router();
 
-router.use(authenticate, authorize('traveller'));
+router.use(authenticate, authorize('traveller'), requireVerifiedEmail);
 
 router.post('/', controller.create);
 router.get('/', controller.list);

@@ -189,3 +189,46 @@ export async function updatePasswordReset(
   return passwordReset.update(updates, { transaction });
 }
 
+/* ------------------------------------------------------------------ */
+/* Email Verification Challenges                                      */
+/* ------------------------------------------------------------------ */
+
+export async function createEmailVerification(
+  fields,
+  { transaction = null, registry = null } = {},
+) {
+  return db(registry).EmailVerification.create(fields, { transaction });
+}
+
+export async function findLatestActiveEmailVerification(
+  userId,
+  { transaction = null, registry = null } = {},
+) {
+  return db(registry).EmailVerification.findOne({
+    where: { userId, consumedAt: null },
+    order: [['createdAt', 'DESC']],
+    transaction,
+  });
+}
+
+export async function invalidateUserEmailVerifications(
+  userId,
+  { transaction = null, registry = null } = {},
+) {
+  const now = new Date();
+  await db(registry).EmailVerification.update(
+    { consumedAt: now },
+    { where: { userId, consumedAt: null }, transaction },
+  );
+  return now;
+}
+
+export async function updateEmailVerification(
+  emailVerification,
+  updates,
+  { transaction = null } = {},
+) {
+  return emailVerification.update(updates, { transaction });
+}
+
+

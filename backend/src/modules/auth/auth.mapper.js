@@ -16,6 +16,8 @@ export function toPublicUser(user, { profile = null } = {}) {
     email: data.email,
     role: data.role,
     status: data.status,
+    isEmailVerified: Boolean(data.isEmailVerified),
+    emailVerifiedAt: data.emailVerifiedAt || null,
   };
   if (profile !== null && profile !== undefined) {
     const plain = profile.get ? profile.get({ plain: true }) : { ...profile };

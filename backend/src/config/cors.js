@@ -32,18 +32,15 @@ export function isAllowedOrigin(origin) {
 
   // 2. Known production and staging domains
   const knownOrigins = [
-    'http://localhost:5173',
-    'http://localhost:5174',
-    'http://localhost:5175',
-    'http://localhost:5176',
     'https://quote-me-trip-omega.vercel.app',
     'https://quotemetrip-traveller.vercel.app',
     'https://quotemetrip-agency.vercel.app',
     'https://quotemetrip-admin.vercel.app',
     'https://quotemetrip.com',
     'https://www.quotemetrip.com',
-    'http://quotemetrip.com',
-    'http://www.quotemetrip.com',
+    'https://staging.quotemetrip.com',
+    'https://agency-staging.quotemetrip.com',
+    'https://admin-staging.quotemetrip.com',
     'https://quotemetrip.onrender.com',
   ];
 
@@ -51,21 +48,30 @@ export function isAllowedOrigin(origin) {
     return true;
   }
 
-  // 3. Domain pattern matching (localhost, Vercel, Render, QuoteMeTrip)
+  // 3. Domain pattern matching (strictly QuoteMeTrip domains; localhost only in non-prod/non-staging)
+  const nodeEnv = (process.env.NODE_ENV || 'development').trim().toLowerCase();
+  const isStrictEnv = nodeEnv === 'production' || nodeEnv === 'staging';
+
   try {
     const url = new URL(origin);
     const hostname = url.hostname.toLowerCase();
+    const isHttps = url.protocol === 'https:';
 
     if (
-      hostname === 'localhost' ||
-      hostname === '127.0.0.1' ||
-      hostname.endsWith('.localhost') ||
-      hostname === 'quotemetrip.com' ||
-      hostname.endsWith('.quotemetrip.com') ||
-      hostname.endsWith('.vercel.app') ||
-      hostname.endsWith('.onrender.com') ||
-      hostname.endsWith('.troublefreeholidays.com') ||
-      hostname.endsWith('.troublefreeholiday.com')
+      !isStrictEnv &&
+      (hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost'))
+    ) {
+      return true;
+    }
+
+    if (
+      isHttps &&
+      (hostname === 'quotemetrip.com' ||
+        hostname.endsWith('.quotemetrip.com') ||
+        hostname === 'troublefreeholidays.com' ||
+        hostname.endsWith('.troublefreeholidays.com') ||
+        hostname === 'troublefreeholiday.com' ||
+        hostname.endsWith('.troublefreeholiday.com'))
     ) {
       return true;
     }
@@ -73,8 +79,8 @@ export function isAllowedOrigin(origin) {
     // Malformed origin
   }
 
-  // In development, allow any origin
-  if (process.env.NODE_ENV !== 'production') {
+  // Only allow arbitrary origins in local development/test, NEVER in staging or production
+  if (nodeEnv === 'development' || nodeEnv === 'test') {
     return true;
   }
 
@@ -98,6 +104,8 @@ export const corsOptions = {
     'Accept',
     'Origin',
     'x-request-id',
+    'Idempotency-Key',
+    'X-Idempotency-Key',
   ],
   exposedHeaders: ['x-request-id', 'Content-Disposition'],
   optionsSuccessStatus: 204,

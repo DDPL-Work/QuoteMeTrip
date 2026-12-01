@@ -16,6 +16,8 @@ import {
   validateForgotPasswordInput,
   validateVerifyResetOtpInput,
   validateResetPasswordInput,
+  validateSendVerificationOtpInput,
+  validateVerifyEmailInput,
 } from './auth.validation.js';
 import { successResponse } from '../../utils/apiResponse.js';
 import { getRefreshCookieName, setRefreshCookie, clearRefreshCookie } from '../../utils/cookies.js';
@@ -126,4 +128,41 @@ export const resetPassword = asyncHandler(async (req, res) => {
   const result = await service.resetPasswordWithOtp(validated, contextFrom(req));
   return successResponse(res, { message: result.message });
 });
+
+export const sendVerificationOtp = asyncHandler(async (req, res) => {
+  const authEmail = req.user?.email || null;
+  const authUserId = req.user?.id || null;
+  const { email } = validateSendVerificationOtpInput(req.body, authEmail);
+  const result = await service.requestEmailVerificationOtp(
+    { email, userId: authUserId },
+    contextFrom(req),
+  );
+  return successResponse(res, { message: result.message, data: result });
+});
+
+export const verifyEmail = asyncHandler(async (req, res) => {
+  const authEmail = req.user?.email || null;
+  const authUserId = req.user?.id || null;
+  const { email, otp } = validateVerifyEmailInput(req.body, authEmail);
+  const result = await service.verifyEmailOtp(
+    { email, otp, userId: authUserId },
+    contextFrom(req),
+  );
+  return successResponse(res, {
+    message: result.message,
+    data: result,
+  });
+});
+
+export const resendVerification = asyncHandler(async (req, res) => {
+  const authEmail = req.user?.email || null;
+  const authUserId = req.user?.id || null;
+  const { email } = validateSendVerificationOtpInput(req.body, authEmail);
+  const result = await service.resendVerificationOtp(
+    { email, userId: authUserId },
+    contextFrom(req),
+  );
+  return successResponse(res, { message: result.message, data: result });
+});
+
 

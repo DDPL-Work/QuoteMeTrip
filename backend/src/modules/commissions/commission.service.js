@@ -1,6 +1,6 @@
 import { initModels } from '../../db/models/index.js';
 import { withTransaction } from '../../db/transaction.js';
-import { NotFoundError } from '../../utils/errors.js';
+import { NotFoundError, ValidationError } from '../../utils/errors.js';
 import * as repository from './commission.repository.js';
 import { COMMISSION_DEFAULT_RATE_PERCENT, COMMISSION_ERROR_CODES } from './commission.constants.js';
 import { logAudit } from '../audit/audit.service.js';
@@ -37,11 +37,11 @@ export async function createCommissionForJob(
       return existing;
     }
 
-    const jobAmount = parseFloat(job.quotation.priceTotal || 0);
+    const jobAmount = parseFloat(job.quotation.totalAmount || job.quotation.priceTotal || 0);
     const rate = customRate !== null ? parseFloat(customRate) : COMMISSION_DEFAULT_RATE_PERCENT;
     const calc = calculateCommission(jobAmount, rate);
 
-    return models.Commission.create(
+    const commission = await models.Commission.create(
       {
         agencyId: job.agencyId,
         jobId: job.id,
@@ -49,11 +49,27 @@ export async function createCommissionForJob(
         jobAmount: calc.jobAmount,
         commissionRate: calc.commissionRate,
         commissionAmount: calc.commissionAmount,
+        expectedAmount: calc.commissionAmount,
+        receivedAmount: 0.0,
+        outstandingAmount: calc.commissionAmount,
         currency: job.quotation.currency || 'USD',
         status: 'pending',
       },
       { transaction: t },
     );
+
+    await models.CommissionStatusHistory.create(
+      {
+        commissionId: commission.id,
+        fromStatus: null,
+        toStatus: 'pending',
+        changedByUserId: null,
+        reason: 'Commission generated for accepted job',
+      },
+      { transaction: t },
+    );
+
+    return commission;
   };
 
   if (transaction) {
@@ -78,11 +94,19 @@ export async function getCommissionById(id) {
 
 export async function updateCommissionStatus(
   id,
-  { status, notes = null },
+  {
+    status,
+    notes = null,
+    receivedAmount = null,
+    adjustedAmount = null,
+    reason = null,
+  },
   actorUserId,
   context = {},
 ) {
+  const models = initModels();
   let updated;
+
   await withTransaction(async (t) => {
     const commission = await repository.findCommissionById(id, { transaction: t });
     if (!commission) {
@@ -93,16 +117,44 @@ export async function updateCommissionStatus(
 
     const beforeState = commission.toJSON();
     const updateData = { status };
+
     if (notes !== null) {
       updateData.notes = notes;
     }
+
     if (['confirmed', 'paid'].includes(status)) {
       updateData.confirmedBy = actorUserId;
       updateData.confirmedAt = new Date();
     }
 
+    if (receivedAmount !== null) {
+      updateData.receivedAmount = Math.max(0, parseFloat(receivedAmount));
+      updateData.outstandingAmount = Math.max(0, parseFloat(commission.expectedAmount) - updateData.receivedAmount);
+    }
+
+    if (adjustedAmount !== null) {
+      updateData.adjustedAmount = parseFloat(adjustedAmount);
+    }
+
+    if (status === 'paid' && receivedAmount === null) {
+      updateData.receivedAmount = commission.expectedAmount;
+      updateData.outstandingAmount = 0.0;
+    }
+
     await commission.update(updateData, { transaction: t });
     updated = commission;
+
+    // Record in CommissionStatusHistory
+    await models.CommissionStatusHistory.create(
+      {
+        commissionId: commission.id,
+        fromStatus: beforeState.status,
+        toStatus: status,
+        changedByUserId: actorUserId,
+        reason: reason || notes || `Status changed from ${beforeState.status} to ${status}`,
+      },
+      { transaction: t },
+    );
 
     await logAudit(
       {
@@ -121,6 +173,6 @@ export async function updateCommissionStatus(
   return repository.findCommissionById(updated.id);
 }
 
-export async function getCommissionSummary() {
-  return repository.getCommissionSummaryData();
+export async function getCommissionSummary({ agencyId = null } = {}) {
+  return repository.getCommissionSummaryData({ agencyId });
 }

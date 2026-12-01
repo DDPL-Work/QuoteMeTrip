@@ -8,7 +8,7 @@ import { isAllowedOrigin } from '../config/cors.js';
  * Must be registered last, after all routes.
  *
  * Obscures internal SQL errors, filesystem paths, and stack traces
- * in production responses while logging structured details server-side.
+ * in staging and production responses while logging structured details server-side.
  */
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, next) {
@@ -78,9 +78,12 @@ export function errorHandler(err, req, res, next) {
   }
 
   // Generic fallback for unhandled internal exceptions
+  const isMaskedEnv = process.env.NODE_ENV === 'production' || process.env.NODE_ENV === 'staging';
   return errorResponse(res, {
     statusCode: 500,
     code: 'INTERNAL_ERROR',
-    message: process.env.NODE_ENV === 'production' ? 'An unexpected error occurred. Please try again later.' : (err.message || 'Internal server error'),
+    message: isMaskedEnv
+      ? 'An unexpected error occurred. Please try again later.'
+      : err.message || 'Internal server error',
   });
 }

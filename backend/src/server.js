@@ -16,12 +16,16 @@ import { getDatabaseConfig } from './config/database.js';
 import { getSequelize, connectDatabase, closeDatabase } from './db/sequelize.js';
 import { initModels } from './db/models/index.js';
 import { initSocketServer, closeSocketServer } from './realtime/socket.js';
+import { getProvider } from './integrations/email/email.provider.js';
 
 const PORT = process.env.PORT || 5000;
 
 async function boot() {
   const envInfo = validateEnvironment();
   const dbConfig = getDatabaseConfig();
+
+  // Validate and initialize email provider before accepting traffic
+  getProvider();
 
   initModels(getSequelize());
 

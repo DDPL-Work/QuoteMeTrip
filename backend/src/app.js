@@ -10,6 +10,7 @@ import { requestCorrelation } from './middleware/requestCorrelation.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { createUploadAccessHandler } from './middleware/uploadAccess.js';
 import apiV1Routes from './routes/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -51,7 +52,7 @@ app.use(cookieParser());
 app.use(requestCorrelation);
 app.use(requestLogger);
 
-app.use('/uploads', express.static(UPLOADS_DIR));
+app.use('/uploads', createUploadAccessHandler({ uploadsDir: UPLOADS_DIR }));
 app.use('/api/v1', apiV1Routes);
 
 app.use(notFound);

@@ -18,6 +18,8 @@ import { AuthError } from '../../utils/errors.js';
 import {
   sendPasswordResetOtpEmail,
   sendPasswordResetSuccessEmail,
+  sendVerificationOtpEmail,
+  sendVerificationSuccessEmail,
 } from '../../integrations/email/email.service.js';
 import {
   AUTH_ERROR_CODES,
@@ -135,11 +137,16 @@ async function publicUserWithProfile(user, { registry = null } = {}) {
 /* Registration                                                        */
 /* ------------------------------------------------------------------ */
 
-export async function registerTraveller(input, context = {}) {
+export async function registerTraveller(input, context = {}, { emailSender = null } = {}) {
   const registry = initModels();
   const email = normalizeEmail(input.email);
 
   await assertEmailAvailable(email, { registry });
+
+  // Generate cryptographically secure 6-digit numeric verification OTP
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const otpHash = sha256Hex(otp);
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes expiry
 
   const result = await withTransaction(async (t) => {
     const user = await repository.createUser(
@@ -149,6 +156,7 @@ export async function registerTraveller(input, context = {}) {
         passwordHash: await hashPassword(input.password),
         role: 'traveller',
         status: 'active',
+        isEmailVerified: false,
       },
       { transaction: t, registry },
     );
@@ -161,6 +169,19 @@ export async function registerTraveller(input, context = {}) {
       },
       { transaction: t, registry },
     );
+    await repository.createEmailVerification(
+      {
+        userId: user.id,
+        email,
+        otpHash,
+        attempts: 0,
+        maxAttempts: 5,
+        expiresAt,
+        ipAddress: context.ip || null,
+        userAgent: context.userAgent || null,
+      },
+      { transaction: t, registry },
+    );
     const issued = await issueSession(user, {
       ipAddress: context.ip,
       userAgent: context.userAgent,
@@ -170,19 +191,40 @@ export async function registerTraveller(input, context = {}) {
   });
 
   authLog('AUTH_REGISTER', { userId: result.user.id, role: 'traveller', ip: context.ip });
+  authLog('AUTH_EMAIL_VERIFICATION_OTP_ISSUED', { userId: result.user.id, ip: context.ip });
+
+  const sender = emailSender || sendVerificationOtpEmail;
+  try {
+    await sender({
+      to: result.user.email,
+      name: result.user.name,
+      otp,
+      role: 'traveller',
+      expiresInMinutes: 15,
+    });
+  } catch (err) {
+    console.error('[AuthService] Could not send verification OTP on traveller registration:', err.message);
+  }
+
   return {
     user: toPublicUser(result.user, { profile: result.profile }),
     accessToken: result.accessToken,
     refreshToken: result.refreshToken,
+    verificationPending: true,
   };
 }
 
-export async function registerAgency(input, context = {}) {
+export async function registerAgency(input, context = {}, { emailSender = null } = {}) {
   const registry = initModels();
   const email = normalizeEmail(input.email);
 
   assertCorporateEmail(email);
   await assertEmailAvailable(email, { registry });
+
+  // Generate cryptographically secure 6-digit numeric verification OTP
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const otpHash = sha256Hex(otp);
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes expiry
 
   const result = await withTransaction(async (t) => {
     const user = await repository.createUser(
@@ -192,6 +234,7 @@ export async function registerAgency(input, context = {}) {
         passwordHash: await hashPassword(input.password),
         role: 'agency',
         status: 'active',
+        isEmailVerified: false,
       },
       { transaction: t, registry },
     );
@@ -209,6 +252,19 @@ export async function registerAgency(input, context = {}) {
       },
       { transaction: t, registry },
     );
+    await repository.createEmailVerification(
+      {
+        userId: user.id,
+        email,
+        otpHash,
+        attempts: 0,
+        maxAttempts: 5,
+        expiresAt,
+        ipAddress: context.ip || null,
+        userAgent: context.userAgent || null,
+      },
+      { transaction: t, registry },
+    );
     const issued = await issueSession(user, {
       ipAddress: context.ip,
       userAgent: context.userAgent,
@@ -218,10 +274,26 @@ export async function registerAgency(input, context = {}) {
   });
 
   authLog('AUTH_REGISTER', { userId: result.user.id, role: 'agency', ip: context.ip });
+  authLog('AUTH_EMAIL_VERIFICATION_OTP_ISSUED', { userId: result.user.id, ip: context.ip });
+
+  const sender = emailSender || sendVerificationOtpEmail;
+  try {
+    await sender({
+      to: result.user.email,
+      name: input.contactPerson || result.user.name,
+      otp,
+      role: 'agency',
+      expiresInMinutes: 15,
+    });
+  } catch (err) {
+    console.error('[AuthService] Could not send verification OTP on agency registration:', err.message);
+  }
+
   return {
     user: toPublicUser(result.user, { profile: result.profile }),
     accessToken: result.accessToken,
     refreshToken: result.refreshToken,
+    verificationPending: true,
   };
 }
 
@@ -828,4 +900,210 @@ export async function resetPasswordWithOtp(
     message: 'Password has been reset successfully. You may now sign in with your new password.',
   };
 }
+
+/* ------------------------------------------------------------------ */
+/* Email Verification (Traveller & Agency)                            */
+/* ------------------------------------------------------------------ */
+
+export async function requestEmailVerificationOtp(
+  { email = null, userId = null },
+  context = {},
+  { emailSender = null } = {},
+) {
+  const registry = initModels();
+  let user = null;
+
+  if (userId) {
+    user = await repository.findUserById(userId, { registry });
+  } else if (email) {
+    user = await repository.findUserByEmail(normalizeEmail(email), { registry });
+  }
+
+  const UNIFORM_VERIFY_RESPONSE = {
+    success: true,
+    message: 'If that email address is registered and unverified, a verification code has been sent.',
+  };
+
+  // Anti-enumeration: if account not found or inactive, return generic success
+  if (!user || user.status !== 'active') {
+    authLog('AUTH_EMAIL_VERIFY_REQUEST_UNMATCHED', { email, userId, ip: context.ip });
+    return UNIFORM_VERIFY_RESPONSE;
+  }
+
+  // If already verified, return uniform success without disclosing account existence or verification state
+  if (user.isEmailVerified) {
+    authLog('AUTH_EMAIL_VERIFY_ALREADY_VERIFIED', { userId: user.id, ip: context.ip });
+    return UNIFORM_VERIFY_RESPONSE;
+  }
+
+  // 60-second cooldown check on existing active challenge
+  const existingChallenge = await repository.findLatestActiveEmailVerification(user.id, { registry });
+  if (existingChallenge && !existingChallenge.consumedAt) {
+    const elapsed = Date.now() - new Date(existingChallenge.createdAt).getTime();
+    if (elapsed < 60 * 1000) {
+      authLog('AUTH_EMAIL_VERIFY_COOLDOWN_REJECTED', { userId: user.id, elapsed, ip: context.ip });
+      throw new AuthError('Please wait a moment before requesting another verification code.', {
+        statusCode: 429,
+        code: AUTH_ERROR_CODES.OTP_COOLDOWN,
+      });
+    }
+  }
+
+  // Invalidate prior unconsumed challenges
+  await repository.invalidateUserEmailVerifications(user.id, { registry });
+
+  // Generate cryptographically secure 6-digit numeric OTP
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const otpHash = sha256Hex(otp);
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes expiry
+
+  await repository.createEmailVerification(
+    {
+      userId: user.id,
+      email: user.email,
+      otpHash,
+      attempts: 0,
+      maxAttempts: 5,
+      expiresAt,
+      ipAddress: context.ip || null,
+      userAgent: context.userAgent || null,
+    },
+    { registry },
+  );
+
+  authLog('AUTH_EMAIL_VERIFICATION_OTP_ISSUED', { userId: user.id, ip: context.ip });
+
+  const sender = emailSender || sendVerificationOtpEmail;
+  await sender({
+    to: user.email,
+    name: user.name,
+    otp,
+    role: user.role,
+    expiresInMinutes: 15,
+  });
+
+  return UNIFORM_VERIFY_RESPONSE;
+}
+
+export async function verifyEmailOtp(
+  { email = null, otp, userId = null },
+  context = {},
+  { emailSender = null } = {},
+) {
+  const registry = initModels();
+  let user = null;
+
+  if (userId) {
+    user = await repository.findUserById(userId, { registry });
+  } else if (email) {
+    user = await repository.findUserByEmail(normalizeEmail(email), { registry });
+  }
+
+  if (!user || user.status !== 'active') {
+    authLog('AUTH_EMAIL_VERIFY_UNMATCHED', { email, userId, ip: context.ip });
+    throw new AuthError('Invalid or expired verification code.', {
+      statusCode: 400,
+      code: AUTH_ERROR_CODES.OTP_INVALID,
+    });
+  }
+
+  if (user.isEmailVerified) {
+    return {
+      success: true,
+      alreadyVerified: true,
+      message: 'Your email address is already verified.',
+      user: toPublicUser(user),
+    };
+  }
+
+  const challenge = await repository.findLatestActiveEmailVerification(user.id, { registry });
+  if (!challenge || challenge.consumedAt) {
+    authLog('AUTH_EMAIL_VERIFY_NO_CHALLENGE', { userId: user.id, ip: context.ip });
+    throw new AuthError('Invalid or expired verification code.', {
+      statusCode: 400,
+      code: AUTH_ERROR_CODES.OTP_INVALID,
+    });
+  }
+
+  const now = new Date();
+  if (new Date(challenge.expiresAt) < now) {
+    authLog('AUTH_EMAIL_VERIFY_EXPIRED', { userId: user.id, ip: context.ip });
+    await repository.updateEmailVerification(challenge, { consumedAt: now });
+    throw new AuthError('Verification code has expired. Please request a new code.', {
+      statusCode: 400,
+      code: AUTH_ERROR_CODES.OTP_EXPIRED,
+    });
+  }
+
+  if (challenge.attempts >= challenge.maxAttempts) {
+    authLog('AUTH_EMAIL_VERIFY_MAX_ATTEMPTS', { userId: user.id, ip: context.ip });
+    await repository.updateEmailVerification(challenge, { consumedAt: now });
+    throw new AuthError('Too many incorrect attempts. Please request a new code.', {
+      statusCode: 400,
+      code: AUTH_ERROR_CODES.OTP_MAX_ATTEMPTS,
+    });
+  }
+
+  const submittedHash = sha256Hex(String(otp).trim());
+  const match = safeEqualHex(submittedHash, challenge.otpHash);
+
+  if (!match) {
+    const nextAttempts = challenge.attempts + 1;
+    const remaining = Math.max(0, challenge.maxAttempts - nextAttempts);
+    authLog('AUTH_EMAIL_VERIFY_MISMATCH', {
+      userId: user.id,
+      attempt: nextAttempts,
+      remaining,
+      ip: context.ip,
+    });
+
+    if (remaining <= 0) {
+      await repository.updateEmailVerification(challenge, { attempts: nextAttempts, consumedAt: now });
+      throw new AuthError('Too many incorrect attempts. Please request a new code.', {
+        statusCode: 400,
+        code: AUTH_ERROR_CODES.OTP_MAX_ATTEMPTS,
+      });
+    }
+
+    await repository.updateEmailVerification(challenge, { attempts: nextAttempts });
+    throw new AuthError(`Invalid verification code. ${remaining} attempt(s) remaining.`, {
+      statusCode: 400,
+      code: AUTH_ERROR_CODES.OTP_INVALID,
+    });
+  }
+
+  // Atomically mark challenge consumed and update user isEmailVerified
+  await withTransaction(async (t) => {
+    await repository.updateEmailVerification(
+      challenge,
+      { verifiedAt: now, consumedAt: now },
+      { transaction: t },
+    );
+    await repository.updateUser(
+      user,
+      { isEmailVerified: true, emailVerifiedAt: now },
+      { transaction: t },
+    );
+  });
+
+  authLog('AUTH_EMAIL_VERIFIED', { userId: user.id, ip: context.ip });
+
+  const sender = emailSender || sendVerificationSuccessEmail;
+  try {
+    await sender({ to: user.email, name: user.name, role: user.role });
+  } catch (err) {
+    console.error('[AuthService] Could not send verification success email:', err.message);
+  }
+
+  return {
+    success: true,
+    message: 'Email address verified successfully.',
+    user: toPublicUser(user),
+  };
+}
+
+export async function resendVerificationOtp(args, context = {}, options = {}) {
+  return requestEmailVerificationOtp(args, context, options);
+}
+
 
