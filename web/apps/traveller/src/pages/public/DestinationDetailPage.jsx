@@ -140,7 +140,10 @@ export function DestinationDetailPage() {
   }, [destination?.country, locale]);
 
   const localizedBestTime = useMemo(() => {
-    if (locale !== 'tr' || !destination?.bestTimeToVisit) return destination?.bestTimeToVisit || '';
+    if (!destination?.bestTimeToVisit || typeof destination.bestTimeToVisit !== 'string') {
+      return destination?.bestTimeToVisit || 'April - October';
+    }
+    if (locale !== 'tr') return destination.bestTimeToVisit;
     const months = {
       'January': 'Ocak',
       'February': 'Şubat',
@@ -182,7 +185,7 @@ export function DestinationDetailPage() {
     );
   }
 
-  const { relatedGuides, relevantServices } = data;
+  const { relatedGuides = [], relevantServices = [] } = data || {};
   const displayName = translatedName || destination.name;
   const displayTagline = translatedTagline || destination.shortDescription || destination.tagline;
 
@@ -227,24 +230,28 @@ export function DestinationDetailPage() {
               {translatedDescription || destination.description}
             </p>
 
-            <h3 style={{ fontSize: '1.4rem', marginTop: '2.5rem' }}>{t('destinations.highlights', 'Popular Highlights & Places')}</h3>
-            <ul className="tf-list" style={{ gap: '0.6rem' }}>
-              {destination.popularPlaces.map((place) => (
-                <li
-                  key={place}
-                  className="tf-card"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.75rem',
-                    padding: '0.8rem 1.25rem',
-                  }}
-                >
-                  <span style={{ fontSize: '1.2rem' }}>📍</span>
-                  <strong>{locale === 'tr' && HIGHLIGHTS_TR[place] ? HIGHLIGHTS_TR[place] : place}</strong>
-                </li>
-              ))}
-            </ul>
+            {Array.isArray(destination?.popularPlaces) && destination.popularPlaces.length > 0 && (
+              <>
+                <h3 style={{ fontSize: '1.4rem', marginTop: '2.5rem' }}>{t('destinations.highlights', 'Popular Highlights & Places')}</h3>
+                <ul className="tf-list" style={{ gap: '0.6rem' }}>
+                  {destination.popularPlaces.map((place) => (
+                    <li
+                      key={place}
+                      className="tf-card"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.75rem',
+                        padding: '0.8rem 1.25rem',
+                      }}
+                    >
+                      <span style={{ fontSize: '1.2rem' }}>📍</span>
+                      <strong>{locale === 'tr' && HIGHLIGHTS_TR[place] ? HIGHLIGHTS_TR[place] : place}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
 
           <div>

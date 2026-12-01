@@ -58,6 +58,7 @@ export {
 export { ToastProvider, useToast, toast } from './Toast.jsx';
 export { AnnouncementDetailModal } from './AnnouncementDetailModal.jsx';
 export { ForgotPasswordModal } from './ForgotPasswordModal.jsx';
+export { EmailVerificationModal } from './EmailVerificationModal.jsx';
 export {
   getTravelRequestDisplayName,
   formatRequestIdentifier,

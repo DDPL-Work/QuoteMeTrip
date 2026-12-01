@@ -20,6 +20,7 @@ import {
   createJobApi,
   createNotificationApi,
   createTranslationApi,
+  createBookingApi,
 } from '@troublefree/api-client';
 
 const rawUrl =
@@ -48,6 +49,7 @@ export const messagingApi = createMessagingApi(apiClient);
 export const jobApi = createJobApi(apiClient);
 export const notificationApi = createNotificationApi(apiClient);
 export const translationApi = createTranslationApi(apiClient);
+export const bookingApi = createBookingApi(apiClient);
 
 export { apiBaseUrl };
 

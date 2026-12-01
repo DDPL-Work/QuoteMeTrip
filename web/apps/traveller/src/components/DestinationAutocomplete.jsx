@@ -31,6 +31,8 @@ export function DestinationAutocomplete({
   onSelect = () => {},
   placeholder = 'Search city or destination (e.g. Istanbul, Bodrum)...',
   disabled = false,
+  types = ['(cities)'],
+  countryCode = null,
 }) {
   const [inputValue, setInputValue] = useState(value);
   const [suggestions, setSuggestions] = useState([]);
@@ -106,11 +108,18 @@ export function DestinationAutocomplete({
 
     if (autocompleteServiceRef.current && window.google?.maps?.places) {
       try {
+        const reqOptions = {
+          input: query,
+        };
+        if (Array.isArray(types) && types.length > 0) {
+          reqOptions.types = types;
+        }
+        if (countryCode && typeof countryCode === 'string') {
+          reqOptions.componentRestrictions = { country: countryCode.toLowerCase().trim() };
+        }
+
         autocompleteServiceRef.current.getPlacePredictions(
-          {
-            input: query,
-            types: ['(cities)'],
-          },
+          reqOptions,
           (predictions, status) => {
             setLoading(false);
             if (
@@ -195,14 +204,14 @@ export function DestinationAutocomplete({
       return;
     }
 
-    // Resolve coordinates via Google PlacesService or Geocoder
+    // Resolve coordinates & structured address components via Google PlacesService or Geocoder
     if (suggestion.placeId && (placesServiceRef.current || geocoderRef.current)) {
       setLoading(true);
       if (placesServiceRef.current) {
         placesServiceRef.current.getDetails(
           {
             placeId: suggestion.placeId,
-            fields: ['geometry', 'name', 'formatted_address'],
+            fields: ['geometry', 'name', 'formatted_address', 'address_components'],
           },
           (place, status) => {
             setLoading(false);
@@ -212,8 +221,39 @@ export function DestinationAutocomplete({
             ) {
               const lat = place.geometry.location.lat();
               const lng = place.geometry.location.lng();
+
+              // Parse address components
+              let resolvedCountry = '';
+              let resolvedCountryCode = '';
+              let resolvedCity = '';
+              let resolvedDistrict = '';
+
+              if (Array.isArray(place.address_components)) {
+                for (const comp of place.address_components) {
+                  const compTypes = comp.types || [];
+                  if (compTypes.includes('country')) {
+                    resolvedCountry = comp.long_name;
+                    resolvedCountryCode = comp.short_name;
+                  }
+                  if (compTypes.includes('locality') || compTypes.includes('postal_town')) {
+                    resolvedCity = comp.long_name;
+                  } else if (!resolvedCity && compTypes.includes('administrative_area_level_2')) {
+                    resolvedCity = comp.long_name;
+                  } else if (!resolvedCity && compTypes.includes('administrative_area_level_1')) {
+                    resolvedCity = comp.long_name;
+                  }
+                  if (compTypes.includes('sublocality') || compTypes.includes('neighborhood')) {
+                    resolvedDistrict = comp.long_name;
+                  }
+                }
+              }
+
               onSelect({
                 name: suggestion.mainText,
+                city: resolvedCity || suggestion.mainText,
+                country: resolvedCountry || 'Türkiye',
+                countryCode: resolvedCountryCode || 'TR',
+                district: resolvedDistrict,
                 formattedAddress: place.formatted_address || suggestion.description,
                 latitude: Number(lat.toFixed(5)),
                 longitude: Number(lng.toFixed(5)),
@@ -236,13 +276,37 @@ export function DestinationAutocomplete({
       geocoderRef.current.geocode({ address: suggestion.description }, (results, status) => {
         setLoading(false);
         if (status === 'OK' && results?.[0]?.geometry?.location) {
-          const loc = results[0].geometry.location;
+          const first = results[0];
+          const loc = first.geometry.location;
+
+          let resolvedCountry = '';
+          let resolvedCountryCode = '';
+          let resolvedCity = '';
+
+          if (Array.isArray(first.address_components)) {
+            for (const comp of first.address_components) {
+              const compTypes = comp.types || [];
+              if (compTypes.includes('country')) {
+                resolvedCountry = comp.long_name;
+                resolvedCountryCode = comp.short_name;
+              }
+              if (compTypes.includes('locality') || compTypes.includes('postal_town')) {
+                resolvedCity = comp.long_name;
+              } else if (!resolvedCity && compTypes.includes('administrative_area_level_2')) {
+                resolvedCity = comp.long_name;
+              }
+            }
+          }
+
           onSelect({
             name: suggestion.mainText,
-            formattedAddress: results[0].formatted_address,
+            city: resolvedCity || suggestion.mainText,
+            country: resolvedCountry || 'Türkiye',
+            countryCode: resolvedCountryCode || 'TR',
+            formattedAddress: first.formatted_address,
             latitude: Number(loc.lat().toFixed(5)),
             longitude: Number(loc.lng().toFixed(5)),
-            placeId: results[0].place_id || suggestion.placeId,
+            placeId: first.place_id || suggestion.placeId,
           });
         } else {
           // Last resort fallback
@@ -250,7 +314,12 @@ export function DestinationAutocomplete({
             (p) => p.name.toLowerCase() === suggestion.mainText.toLowerCase(),
           );
           if (preset) {
-            onSelect(preset);
+            onSelect({
+              ...preset,
+              city: preset.name,
+              country: 'Türkiye',
+              countryCode: 'TR',
+            });
           }
         }
       });

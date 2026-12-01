@@ -19,9 +19,11 @@ import {
   FiGlobe,
   FiKey,
   FiLock,
+  FiCalendar,
 } from 'react-icons/fi';
 import { useAuth } from '../features/auth/auth-context.js';
 import { useI18n, SUPPORTED_LOCALES } from '@troublefree/i18n';
+import { EmailVerificationModal } from '@troublefree/ui';
 import * as apiModule from '../lib/api.js';
 const notificationApi = apiModule?.notificationApi;
 const messagingApi = apiModule?.messagingApi;
@@ -34,7 +36,7 @@ import {
 import { connectMessagingSocket } from '../lib/socket.js';
 
 export function AgencyAppLayout({ children, activeItem = null, unreadRequestsCount = 0 }) {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const { locale, setLocale, t } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
@@ -52,6 +54,7 @@ export function AgencyAppLayout({ children, activeItem = null, unreadRequestsCou
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [notificationPanelOpen, setNotificationPanelOpen] = useState(false);
   const [changePasswordModalOpen, setChangePasswordModalOpen] = useState(false);
+  const [emailVerifyModalOpen, setEmailVerifyModalOpen] = useState(false);
 
   const toggleSidebarCollapsed = () => {
     setSidebarCollapsed((prev) => {
@@ -78,6 +81,15 @@ export function AgencyAppLayout({ children, activeItem = null, unreadRequestsCou
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Listen for backend 403 EMAIL_NOT_VERIFIED and open verification modal
+  useEffect(() => {
+    const handleEmailNotVerified = () => {
+      setEmailVerifyModalOpen(true);
+    };
+    window.addEventListener('qmt:auth:email-not-verified', handleEmailNotVerified);
+    return () => window.removeEventListener('qmt:auth:email-not-verified', handleEmailNotVerified);
   }, []);
 
   // Initialize FCM push registration, foreground listener, and Socket.IO real-time notifications
@@ -211,6 +223,12 @@ export function AgencyAppLayout({ children, activeItem = null, unreadRequestsCou
       label: t('agency.nav.quotations', 'My Quotations'),
       path: '/quotations',
       icon: FiFileText,
+    },
+    {
+      key: 'bookings',
+      label: t('agency.nav.bookings', 'Bookings'),
+      path: '/bookings',
+      icon: FiCalendar,
     },
     {
       key: 'messages',
@@ -584,6 +602,45 @@ export function AgencyAppLayout({ children, activeItem = null, unreadRequestsCou
             transition={{ duration: 0.3 }}
             style={isMessaging ? { display: 'flex', flexDirection: 'column', flex: 1, height: '100%', minHeight: 0 } : undefined}
           >
+            {user && !user.isEmailVerified && (
+              <div
+                style={{
+                  backgroundColor: '#fffbeb',
+                  border: '1px solid #fde68a',
+                  borderRadius: '8px',
+                  padding: '12px 16px',
+                  marginBottom: '1.25rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#92400e', fontSize: '14px' }}>
+                  <span style={{ fontSize: '18px' }}>⚠️</span>
+                  <span>
+                    <strong>Corporate Email Verification Required:</strong> Please verify your agency email address ({user.email}) to unlock all quotation bidding and messaging capabilities.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEmailVerifyModalOpen(true)}
+                  style={{
+                    background: '#d97706',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '6px',
+                    padding: '6px 14px',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Verify Email Now
+                </button>
+              </div>
+            )}
             {children}
           </motion.div>
         </main>
@@ -592,6 +649,18 @@ export function AgencyAppLayout({ children, activeItem = null, unreadRequestsCou
       <ChangePasswordModal
         isOpen={changePasswordModalOpen}
         onClose={() => setChangePasswordModalOpen(false)}
+      />
+
+      <EmailVerificationModal
+        isOpen={emailVerifyModalOpen}
+        email={user?.email || ''}
+        role="agency"
+        authApi={apiModule?.authApi}
+        onClose={() => setEmailVerifyModalOpen(false)}
+        onVerified={() => {
+          updateUser?.({ isEmailVerified: true });
+          setEmailVerifyModalOpen(false);
+        }}
       />
     </div>
   );

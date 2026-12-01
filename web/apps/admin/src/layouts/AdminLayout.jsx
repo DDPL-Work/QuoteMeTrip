@@ -23,6 +23,8 @@ import {
   FiGlobe,
   FiStar,
   FiBookOpen,
+  FiCompass,
+  FiCalendar,
 } from 'react-icons/fi';
 import { useAuth } from '../features/auth/auth-context.js';
 import { useI18n, SUPPORTED_LOCALES } from '@troublefree/i18n';
@@ -106,6 +108,7 @@ export function AdminLayout({ children }) {
       title: t('admin.nav.marketplace', 'MARKETPLACE'),
       items: [
         { key: 'travel-requests', label: t('admin.nav.travelRequests', 'Travel Requests'), path: '/travel-requests', icon: FiMap },
+        { key: 'bookings', label: t('admin.nav.bookings', 'Bookings'), path: '/bookings', icon: FiCalendar },
         { key: 'jobs', label: t('admin.nav.jobs', 'Jobs'), path: '/jobs', icon: FiBriefcase },
         { key: 'ratings', label: t('admin.nav.ratings', 'Ratings & Reviews'), path: '/ratings', icon: FiStar },
       ],
@@ -113,6 +116,12 @@ export function AdminLayout({ children }) {
     {
       title: t('admin.nav.content', 'CONTENT MANAGEMENT'),
       items: [
+        {
+          key: 'travel-services',
+          label: t('admin.nav.travelServices', 'Travel Services & Hero'),
+          path: '/travel-services',
+          icon: FiCompass,
+        },
         {
           key: 'travel-guide',
           label: t('admin.nav.travelGuide', 'Travel Guide'),
@@ -194,7 +203,20 @@ export function AdminLayout({ children }) {
                 e.target.style.display = 'none';
               }}
             />
-            <span className="admin-brand-title">
+            <span
+              className="admin-brand-title sr-only"
+              style={{
+                position: 'absolute',
+                width: '1px',
+                height: '1px',
+                padding: 0,
+                margin: '-1px',
+                overflow: 'hidden',
+                clip: 'rect(0, 0, 0, 0)',
+                whiteSpace: 'nowrap',
+                border: 0,
+              }}
+            >
               Quote<span style={{ color: '#FC7C00' }}>MyTrip</span>
             </span>
             <span className="admin-brand-badge">ADMIN</span>

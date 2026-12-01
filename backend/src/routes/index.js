@@ -37,6 +37,21 @@ import {
 } from '../modules/ratings/rating.routes.js';
 import translationRoutes from '../modules/translation/translation.routes.js';
 import announcementRoutes from '../modules/admin/announcements/announcement.routes.js';
+import {
+  travelServicePublicRoutes,
+  heroCtaPublicRoutes,
+  travelServiceAdminRoutes,
+  heroCtaAdminRoutes,
+} from '../modules/travel-services/travel-service.routes.js';
+import {
+  quoteRequestPublicRoutes,
+  quoteRequestAdminRoutes,
+  agencyAssignmentsRoutes,
+} from '../modules/quote-requests/quote-request.routes.js';
+import bookingRoutes, {
+  adminBookingChangeRequestRoutes,
+} from '../modules/bookings/booking.routes.js';
+import { agencyCommissionRouter } from '../modules/commissions/commission.routes.js';
 
 const router = Router();
 
@@ -54,6 +69,9 @@ router.use('/travel-requests', travelRequestRoutes);
 router.use('/agency/travel-requests', matchingRoutes);
 router.use('/agency', agencyProfileRoutes);
 router.use('/agency', agencyQuotationRouter);
+router.use('/agency/assignments', agencyAssignmentsRoutes);
+router.use('/agency/commissions', agencyCommissionRouter);
+router.use('/bookings', bookingRoutes);
 router.use('/', travellerQuotationRouter);
 router.use('/conversations', messageRoutes);
 router.use('/messages', messageRoutes);
@@ -62,6 +80,9 @@ router.use('/', acceptanceRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/weather', weatherRoutes);
 router.use('/travel-guide', travelGuidePublicRoutes);
+router.use('/travel-services', travelServicePublicRoutes);
+router.use('/hero-ctas', heroCtaPublicRoutes);
+router.use('/quote-requests', quoteRequestPublicRoutes);
 router.use('/', ratingRoutes);
 router.use('/agencies', agencyRatingRoutes);
 
@@ -77,6 +98,10 @@ router.use('/admin/jobs', jobVisibilityRouter);
 router.use('/admin/travel-guide', travelGuideAdminRoutes);
 router.use('/admin/ratings', adminRatingRoutes);
 router.use('/admin/announcements', announcementRoutes);
+router.use('/admin/travel-services', travelServiceAdminRoutes);
+router.use('/admin/hero-ctas', heroCtaAdminRoutes);
+router.use('/admin/quote-requests', quoteRequestAdminRoutes);
+router.use('/admin/booking-change-requests', adminBookingChangeRequestRoutes);
 router.use('/admin', dashboardRouter);
 
 export default router;

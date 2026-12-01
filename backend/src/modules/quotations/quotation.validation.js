@@ -5,7 +5,7 @@
  * line (`quantity × unit_price`) and both aggregates server-side.
  */
 import { ValidationError } from '../../utils/errors.js';
-import { QUOTATION_TYPES } from '../../db/models/Quotation.js';
+import { QUOTATION_TYPES, QUOTATION_OFFER_SCOPES } from '../../db/models/Quotation.js';
 import { QUOTATION_ITEM_TYPES } from '../../db/models/QuotationItem.js';
 import { QUOTATION_ERROR_CODES } from './quotation.constants.js';
 
@@ -208,6 +208,52 @@ function validateBranding(value) {
   };
 }
 
+function validateCoveredServiceIds(raw) {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw invalid('coveredServiceIds must be a non-empty array of positive integers.');
+  }
+  const seen = new Set();
+  const ids = [];
+  for (const val of raw) {
+    const id = Number(val);
+    if (!Number.isInteger(id) || id < 1) {
+      throw invalid(`Invalid service ID "${val}" in coveredServiceIds.`);
+    }
+    if (seen.has(id)) {
+      throw invalid(`Duplicate service ID ${id} in coveredServiceIds.`);
+    }
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+function validateOfferScope(raw) {
+  if (!QUOTATION_OFFER_SCOPES.includes(raw)) {
+    throw invalid(`offerScope must be one of: ${QUOTATION_OFFER_SCOPES.join(', ')}.`);
+  }
+  return raw;
+}
+
+function applyScopeValidation(body, output) {
+  const rawScope = body.offerScope ?? body.offer_scope;
+  if (rawScope !== undefined && rawScope !== null) {
+    output.offerScope = validateOfferScope(rawScope);
+  }
+  const rawServiceIds =
+    body.coveredServiceIds ?? body.covered_service_ids ?? body.serviceIds ?? body.service_ids;
+  if (rawServiceIds !== undefined && rawServiceIds !== null) {
+    output.coveredServiceIds = validateCoveredServiceIds(rawServiceIds);
+  }
+  if (
+    output.offerScope === 'single_service' &&
+    Array.isArray(output.coveredServiceIds) &&
+    output.coveredServiceIds.length > 1
+  ) {
+    throw invalid('A single_service quotation cannot cover more than one service.');
+  }
+}
+
 export function validateCreateQuotationInput(body = {}) {
   if (!body || typeof body !== 'object') {
     throw invalid('Request body must be an object.');
@@ -271,6 +317,39 @@ export function validateCreateQuotationInput(body = {}) {
     output.branding = validateBranding(body.branding);
   }
 
+  // Phase 3 Complete Package extensions
+  const quoteReqId = body.quoteRequestId ?? body.quote_request_id;
+  if (quoteReqId !== undefined && quoteReqId !== null) {
+    const qid = Number(quoteReqId);
+    if (!Number.isInteger(qid) || qid < 1)
+      throw invalid('quoteRequestId must be a positive integer.');
+    output.quoteRequestId = qid;
+  }
+  const assignmentId = body.quoteAssignmentId ?? body.quote_assignment_id;
+  if (assignmentId !== undefined && assignmentId !== null) {
+    const aid = Number(assignmentId);
+    if (!Number.isInteger(aid) || aid < 1)
+      throw invalid('quoteAssignmentId must be a positive integer.');
+    output.quoteAssignmentId = aid;
+  }
+  const cancelPolicy = body.cancellationPolicy ?? body.cancellation_policy;
+  if (cancelPolicy !== undefined && cancelPolicy !== null) {
+    output.cancellationPolicy = String(cancelPolicy).slice(0, 5000);
+  }
+  const termsCond = body.termsConditions ?? body.terms_conditions;
+  if (termsCond !== undefined && termsCond !== null) {
+    output.termsConditions = String(termsCond).slice(0, 5000);
+  }
+  const itinSummary = body.itinerarySummary ?? body.itinerary_summary;
+  if (itinSummary !== undefined && itinSummary !== null) {
+    output.itinerarySummary = String(itinSummary).slice(0, 5000);
+  }
+  if (Array.isArray(body.attachments)) {
+    output.attachments = body.attachments;
+  }
+
+  applyScopeValidation(body, output);
+
   // Explicitly rejected: client-supplied totals are never trusted.
   if (
     body.subtotal !== undefined ||
@@ -279,7 +358,9 @@ export function validateCreateQuotationInput(body = {}) {
     body.taxAmount !== undefined ||
     body.tax_amount !== undefined
   ) {
-    throw invalid('Totals are calculated by the server. Do not send subtotal, taxAmount, or totalAmount.');
+    throw invalid(
+      'Totals are calculated by the server. Do not send subtotal, taxAmount, or totalAmount.',
+    );
   }
   return output;
 }
@@ -312,6 +393,19 @@ export function validatePatchQuotationInput(body = {}) {
     'termsSections',
     'terms_sections',
     'branding',
+    'offerScope',
+    'offer_scope',
+    'coveredServiceIds',
+    'covered_service_ids',
+    'serviceIds',
+    'service_ids',
+    'cancellationPolicy',
+    'cancellation_policy',
+    'termsConditions',
+    'terms_conditions',
+    'itinerarySummary',
+    'itinerary_summary',
+    'attachments',
   ];
   // Totals are rejected first with the specific server-totals message
   if (
@@ -321,7 +415,9 @@ export function validatePatchQuotationInput(body = {}) {
     body.taxAmount !== undefined ||
     body.tax_amount !== undefined
   ) {
-    throw invalid('Totals are calculated by the server. Do not send subtotal, taxAmount, or totalAmount.');
+    throw invalid(
+      'Totals are calculated by the server. Do not send subtotal, taxAmount, or totalAmount.',
+    );
   }
   const unknown = Object.keys(body).filter((k) => !allowed.includes(k));
   if (unknown.length > 0) {
@@ -389,8 +485,137 @@ export function validatePatchQuotationInput(body = {}) {
     output.branding = validateBranding(body.branding);
   }
 
+  const cancelPolicy = body.cancellationPolicy ?? body.cancellation_policy;
+  if (cancelPolicy !== undefined && cancelPolicy !== null) {
+    output.cancellationPolicy = String(cancelPolicy).slice(0, 5000);
+  }
+  const termsCond = body.termsConditions ?? body.terms_conditions;
+  if (termsCond !== undefined && termsCond !== null) {
+    output.termsConditions = String(termsCond).slice(0, 5000);
+  }
+  const itinSummary = body.itinerarySummary ?? body.itinerary_summary;
+  if (itinSummary !== undefined && itinSummary !== null) {
+    output.itinerarySummary = String(itinSummary).slice(0, 5000);
+  }
+  if (Array.isArray(body.attachments)) {
+    output.attachments = body.attachments;
+  }
+
+  applyScopeValidation(body, output);
+
   if (Object.keys(output).length === 0) {
     throw invalid('Nothing to update.');
   }
+  return output;
+}
+
+export function validateReviseQuotationInput(body = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw invalid('Request body must be an object.');
+  }
+  if (
+    body.subtotal !== undefined ||
+    body.totalAmount !== undefined ||
+    body.total_amount !== undefined ||
+    body.taxAmount !== undefined ||
+    body.tax_amount !== undefined
+  ) {
+    throw invalid(
+      'Totals are calculated by the server. Do not send subtotal, taxAmount, or totalAmount.',
+    );
+  }
+  const allowed = [
+    'quotationType',
+    'quotation_type',
+    'currency',
+    'validUntil',
+    'valid_until',
+    'notes',
+    'reason',
+    'items',
+    'taxRate',
+    'tax_rate',
+    'taxLabel',
+    'tax_label',
+    'greeting',
+    'packageOverview',
+    'package_overview',
+    'itineraryDays',
+    'itinerary_days',
+    'paymentDetails',
+    'payment_details',
+    'inclusions',
+    'exclusions',
+    'termsSections',
+    'terms_sections',
+    'branding',
+    'offerScope',
+    'offer_scope',
+    'coveredServiceIds',
+    'covered_service_ids',
+    'serviceIds',
+    'service_ids',
+    'cancellationPolicy',
+    'cancellation_policy',
+    'termsConditions',
+    'terms_conditions',
+    'itinerarySummary',
+    'itinerary_summary',
+  ];
+  const unknown = Object.keys(body).filter((k) => !allowed.includes(k));
+  if (unknown.length > 0) {
+    throw invalid(`Unknown quotation revision fields: ${unknown.join(', ')}.`);
+  }
+  const output = {};
+  const quotationType = body.quotationType ?? body.quotation_type;
+  if (quotationType !== undefined) {
+    if (!QUOTATION_TYPES.includes(quotationType)) {
+      throw invalid(`quotationType must be one of: ${QUOTATION_TYPES.join(', ')}.`);
+    }
+    output.quotationType = quotationType;
+  }
+  const currency = validateCurrency(body.currency);
+  if (currency !== undefined) output.currency = currency;
+  const validUntil = validateValidUntil(body.validUntil ?? body.valid_until);
+  if (validUntil !== undefined) output.validUntil = validUntil;
+  if (body.notes !== undefined) {
+    output.notes = body.notes === null ? null : String(body.notes).slice(0, 5000);
+  }
+  if (body.reason !== undefined && body.reason !== null) {
+    output.reason = String(body.reason).slice(0, 1000);
+  }
+  const items = validateItemsList(body.items);
+  if (items !== undefined) output.items = items;
+  const taxRateVal = body.taxRate ?? body.tax_rate;
+  if (taxRateVal !== undefined) output.taxRate = validateTaxRate(taxRateVal);
+  const taxLabelVal = body.taxLabel ?? body.tax_label;
+  if (taxLabelVal !== undefined) output.taxLabel = validateTaxLabel(taxLabelVal);
+  if (body.greeting !== undefined) output.greeting = validateGreeting(body.greeting);
+  const pkgVal = body.packageOverview ?? body.package_overview;
+  if (pkgVal !== undefined) output.packageOverview = validatePackageOverview(pkgVal);
+  const itinVal = body.itineraryDays ?? body.itinerary_days;
+  if (itinVal !== undefined) output.itineraryDays = validateItineraryDays(itinVal);
+  const paymentVal = body.paymentDetails ?? body.payment_details;
+  if (paymentVal !== undefined) output.paymentDetails = validatePaymentDetails(paymentVal);
+  if (body.inclusions !== undefined)
+    output.inclusions = validateStringList(body.inclusions, 'inclusions');
+  if (body.exclusions !== undefined)
+    output.exclusions = validateStringList(body.exclusions, 'exclusions');
+  const termsVal = body.termsSections ?? body.terms_sections;
+  if (termsVal !== undefined) output.termsSections = validateTermsSections(termsVal);
+  if (body.branding !== undefined) output.branding = validateBranding(body.branding);
+  const cancelPolicy = body.cancellationPolicy ?? body.cancellation_policy;
+  if (cancelPolicy !== undefined && cancelPolicy !== null) {
+    output.cancellationPolicy = String(cancelPolicy).slice(0, 5000);
+  }
+  const termsCond = body.termsConditions ?? body.terms_conditions;
+  if (termsCond !== undefined && termsCond !== null) {
+    output.termsConditions = String(termsCond).slice(0, 5000);
+  }
+  const itinSummary = body.itinerarySummary ?? body.itinerary_summary;
+  if (itinSummary !== undefined && itinSummary !== null) {
+    output.itinerarySummary = String(itinSummary).slice(0, 5000);
+  }
+  applyScopeValidation(body, output);
   return output;
 }

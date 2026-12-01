@@ -67,10 +67,10 @@ export function RoutePlanner({
 
   const TRAVEL_MODES = [
     { id: 'DRIVE', icon: FaCar, name: t('route.modeDrive', 'Drive'), hint: t('route.modeDriveHint', 'Highway road route') },
-    { id: 'TWO_WHEELER', icon: FaMotorcycle, name: t('route.modeMoto', 'Motorcycle'), hint: t('route.modeMotoHint', 'Two-wheeler routing') },
-    { id: 'WALK', icon: FaWalking, name: t('route.modeWalk', 'Walk'), hint: t('route.modeWalkHint', 'Pedestrian route') },
-    { id: 'BICYCLE', icon: FaBicycle, name: t('route.modeCycle', 'Bicycle'), hint: t('route.modeCycleHint', 'Cycling path') },
-    { id: 'TRANSIT', icon: FaBus, name: t('route.modeTransit', 'Transit'), hint: t('route.modeTransitHint', 'Public transit (2 stops)') },
+    // { id: 'TWO_WHEELER', icon: FaMotorcycle, name: t('route.modeMoto', 'Motorcycle'), hint: t('route.modeMotoHint', 'Two-wheeler routing') },
+    // { id: 'WALK', icon: FaWalking, name: t('route.modeWalk', 'Walk'), hint: t('route.modeWalkHint', 'Pedestrian route') },
+    // { id: 'BICYCLE', icon: FaBicycle, name: t('route.modeCycle', 'Bicycle'), hint: t('route.modeCycleHint', 'Cycling path') },
+     { id: 'TRANSIT', icon: FaBus, name: t('route.modeTransit', 'Transit'), hint: t('route.modeTransitHint', 'Public transit (2 stops)') },
     { id: 'AIR', icon: FaPlane, name: t('route.modeAir', 'Air'), hint: t('route.modeAirHint', 'Straight-line great-circle') },
   ];
 

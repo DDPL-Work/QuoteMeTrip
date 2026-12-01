@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FormField, PasswordInput, LoadingButton, AuthError } from '@troublefree/ui';
+import { FormField, PasswordInput, LoadingButton, AuthError, EmailVerificationModal } from '@troublefree/ui';
 import { useAuth } from './auth-context.js';
 import { friendlyAuthMessage } from './friendly-message.js';
 import { authApi } from '../../lib/api.js';
@@ -12,11 +12,14 @@ import { getSafeRedirect } from './LoginForm.jsx';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function RegisterForm() {
-  const { register } = useAuth();
+  const { register, updateUser } = useAuth();
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  const [showVerifyModal, setShowVerifyModal] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState('');
+  const [pendingRedirect, setPendingRedirect] = useState('/');
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -48,7 +51,10 @@ export function RegisterForm() {
       );
       const rawRedirect = searchParams.get('redirect') || '/';
       const redirect = getSafeRedirect(rawRedirect);
-      navigate(redirect, { replace: true });
+
+      setRegisteredEmail(input.email);
+      setPendingRedirect(redirect);
+      setShowVerifyModal(true);
     } catch (err) {
       setError(friendlyAuthMessage(err));
     } finally {
@@ -127,6 +133,22 @@ export function RegisterForm() {
       <p className="auth-switch">
         Already have an account? <Link to="/login">Sign in</Link>
       </p>
+
+      <EmailVerificationModal
+        isOpen={showVerifyModal}
+        email={registeredEmail}
+        role="traveller"
+        authApi={authApi}
+        onClose={() => {
+          setShowVerifyModal(false);
+          navigate(pendingRedirect, { replace: true });
+        }}
+        onVerified={() => {
+          updateUser?.({ isEmailVerified: true });
+          setShowVerifyModal(false);
+          navigate(pendingRedirect, { replace: true });
+        }}
+      />
     </form>
   );
 }

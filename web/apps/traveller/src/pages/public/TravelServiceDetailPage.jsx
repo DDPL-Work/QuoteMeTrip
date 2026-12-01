@@ -112,7 +112,7 @@ export function TravelServiceDetailPage() {
       <section
         className="tf-detail-hero"
         style={{
-          backgroundImage: `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.75)), url(${service.image})`,
+          backgroundImage: `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.75)), url(${service.image || service.featuredImage || '/images/services/default.jpg'})`,
         }}
       >
         <div className="tf-detail-hero-content">
@@ -150,7 +150,7 @@ export function TravelServiceDetailPage() {
               {t('services.inclusions', 'What Is Included')}
             </h3>
             <ul className="tf-list" style={{ gap: '0.75rem' }}>
-              {service.inclusions.map((item, idx) => (
+              {(service.inclusions || []).map((item, idx) => (
                 <li
                   key={idx}
                   className="tf-card"
@@ -167,7 +167,7 @@ export function TravelServiceDetailPage() {
               ))}
             </ul>
 
-            {service.highlights && (
+            {Array.isArray(service.highlights) && service.highlights.length > 0 && (
               <div style={{ marginTop: '2.5rem' }}>
                 <h3 style={{ fontSize: '1.4rem', marginBottom: '1rem' }}>{t('services.standards', 'Service Standards & Guarantees')}</h3>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '1rem' }}>
@@ -198,7 +198,7 @@ export function TravelServiceDetailPage() {
                   {t('services.availableRegions', 'Available in Regions:')}
                 </strong>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                  {service.destinations.map((d) => (
+                  {(service.destinations || ['Istanbul', 'Cappadocia', 'Antalya', 'Aegean Coast']).map((d) => (
                     <span
                       key={d}
                       style={{
@@ -215,12 +215,28 @@ export function TravelServiceDetailPage() {
                 </div>
               </div>
 
+              <Link
+                to={
+                  serviceSlug?.includes('cruise') ? '/book/blue-cruise' :
+                  serviceSlug?.includes('hotel') ? '/book/hotels' :
+                  serviceSlug?.includes('vehicle') || serviceSlug?.includes('driver') ? '/book/vehicle-driver' :
+                  serviceSlug?.includes('guide') || serviceSlug?.includes('activit') ? '/book/guide-activities' :
+                  serviceSlug?.includes('transfer') || serviceSlug?.includes('airport') ? '/book/airport-transfer' :
+                  serviceSlug?.includes('full') || serviceSlug?.includes('package') ? '/book/full-turkey' :
+                  '/book/multi-service'
+                }
+                className="tf-btn tf-btn-primary"
+                style={{ width: '100%', textAlign: 'center', boxSizing: 'border-box', marginBottom: '0.75rem' }}
+              >
+                {t('services.requestQuoteDirect', `Request Quotes for ${serviceName} →`)}
+              </Link>
+
               <a
                 href={planTripHref}
-                className="tf-btn tf-btn-primary"
+                className="tf-btn tf-btn-ghost"
                 style={{ width: '100%', textAlign: 'center', boxSizing: 'border-box' }}
               >
-                {t('services.planWith', { name: serviceName }, `Plan Trip with ${serviceName} →`)}
+                {t('services.planWith', { name: serviceName }, `Customize in Full Itinerary Builder`)}
               </a>
             </div>
           </div>

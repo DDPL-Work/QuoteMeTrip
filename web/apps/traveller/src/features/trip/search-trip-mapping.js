@@ -95,6 +95,53 @@ export function isValidDateStr(val) {
 }
 
 /**
+ * Safely resolves numeric duration days from diverse trip object representations.
+ */
+export function resolveDuration(trip = {}) {
+  // 1. If explicit duration field is present and valid
+  const candidates = [
+    trip.cruiseDays,
+    trip.chosenDuration,
+    trip.daysCount,
+    trip.duration,
+    typeof trip.days === 'number' || (typeof trip.days === 'string' && /^\d+$/.test(trip.days.trim()))
+      ? trip.days
+      : null,
+  ];
+
+  for (const field of candidates) {
+    if (field === null || field === undefined || field === '') continue;
+    const num = Number(field);
+    if (Number.isInteger(num) && num >= 1 && num <= 30) {
+      return num;
+    }
+  }
+
+  // 2. If trip.days is an array with multiple items
+  if (Array.isArray(trip.days) && trip.days.length > 1 && trip.days.length <= 30) {
+    return trip.days.length;
+  }
+
+  return 7;
+}
+
+export function resolveTravellers(trip = {}) {
+  const candidates = [
+    trip.travellers,
+    trip.numberOfTravellers,
+    trip.travellerCount,
+  ];
+  for (const field of candidates) {
+    if (field === null || field === undefined || field === '') continue;
+    const num = Number(field);
+    if (Number.isInteger(num) && num >= 1 && num <= 100) {
+      return num;
+    }
+  }
+  return 2;
+}
+
+/**
  * Serializes public search state to query string for /plan-trip.
  */
 export function serializeSearchToQuery(trip = {}, scope = 'Full package') {
@@ -110,19 +157,11 @@ export function serializeSearchToQuery(trip = {}, scope = 'Full package') {
     params.set('startDate', startDate.trim());
   }
 
-  const days = Number(trip.days ?? trip.daysCount ?? trip.chosenDuration ?? 7);
-  if (Number.isInteger(days) && days >= 1 && days <= 30) {
-    params.set('days', String(days));
-  } else {
-    params.set('days', '7');
-  }
+  const days = resolveDuration(trip);
+  params.set('days', String(days));
 
-  const travellers = Number(trip.travellers ?? trip.numberOfTravellers ?? 2);
-  if (Number.isInteger(travellers) && travellers >= 1 && travellers <= 100) {
-    params.set('travellers', String(travellers));
-  } else {
-    params.set('travellers', '2');
-  }
+  const travellers = resolveTravellers(trip);
+  params.set('travellers', String(travellers));
 
   const canonicalScope = normalizeScope(scope);
   params.set('scope', canonicalScope);
@@ -182,7 +221,13 @@ export function parseSearchParams(searchStringOrParams) {
   const startDate = isValidDateStr(rawStartDate) ? rawStartDate.trim() : '';
 
   // 3. Duration Days
-  const rawDays = params.get('days') || params.get('duration') || params.get('daysCount') || '7';
+  const rawDays =
+    params.get('days') ||
+    params.get('chosenDuration') ||
+    params.get('cruiseDays') ||
+    params.get('duration') ||
+    params.get('daysCount') ||
+    '7';
   const parsedDays = parseInt(rawDays, 10);
   const days =
     Number.isInteger(parsedDays) && parsedDays >= 1 && parsedDays <= 30 ? parsedDays : 7;

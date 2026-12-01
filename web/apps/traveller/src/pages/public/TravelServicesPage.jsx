@@ -157,7 +157,7 @@ export function TravelServicesPage() {
                     {t('services.popularLocations', 'Popular Locations:')}
                   </span>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.35rem' }}>
-                    {svc.destinations.slice(0, 3).map((d) => (
+                    {(svc.destinations || ['Istanbul', 'Cappadocia', 'Antalya', 'Aegean Coast']).slice(0, 3).map((d) => (
                       <span
                         key={d}
                         style={{
@@ -177,16 +177,25 @@ export function TravelServicesPage() {
                 <div style={{ display: 'flex', gap: '0.75rem', marginTop: 'auto' }}>
                   <Link
                     to={`/travel-services/${svc.slug}`}
+                    className="tf-btn tf-btn-ghost tf-btn-sm"
+                    style={{ textAlign: 'center' }}
+                  >
+                    {t('services.viewDetails', 'Details')}
+                  </Link>
+                  <Link
+                    to={
+                      svc.slug?.includes('cruise') ? '/book/blue-cruise' :
+                      svc.slug?.includes('hotel') ? '/book/hotels' :
+                      svc.slug?.includes('vehicle') || svc.slug?.includes('driver') ? '/book/vehicle-driver' :
+                      svc.slug?.includes('guide') || svc.slug?.includes('activit') ? '/book/guide-activities' :
+                      svc.slug?.includes('transfer') || svc.slug?.includes('airport') ? '/book/airport-transfer' :
+                      svc.slug?.includes('full') || svc.slug?.includes('package') ? '/book/full-turkey' :
+                      '/book/multi-service'
+                    }
                     className="tf-btn tf-btn-primary tf-btn-sm"
                     style={{ flex: 1, textAlign: 'center' }}
                   >
-                    {t('services.viewDetails', 'View Details →')}
-                  </Link>
-                  <Link
-                    to={`/plan-trip?service=${svc.slug}`}
-                    className="tf-btn tf-btn-ghost tf-btn-sm"
-                  >
-                    {t('header.planTrip', 'Plan Trip')}
+                    {t('services.requestQuote', 'Request Quote →')}
                   </Link>
                 </div>
               </div>

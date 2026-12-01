@@ -213,12 +213,20 @@ export function CommissionsPage() {
                     {comm.agency?.agencyName || `Agency #${comm.agencyId}`}
                   </td>
                   <td style={{ padding: '0.75rem 1rem' }}>
-                    Job #{comm.jobId} (Q #{comm.quotationId})
+                    {comm.bookingId ? (
+                      <span>Booking #{comm.bookingId} {comm.quotationId ? `(Q #${comm.quotationId})` : ''}</span>
+                    ) : (
+                      <span>Job #{comm.jobId} (Q #{comm.quotationId})</span>
+                    )}
                   </td>
                   <td style={{ padding: '0.75rem 1rem' }}>
-                    ${comm.jobAmount} {comm.currency}
+                    ${comm.jobAmount || comm.bookingAmount || 0} {comm.currency}
                   </td>
-                  <td style={{ padding: '0.75rem 1rem' }}>{comm.commissionRate}%</td>
+                  <td style={{ padding: '0.75rem 1rem' }}>
+                    {comm.commissionType === 'fixed'
+                      ? `$${comm.fixedAmount || comm.commissionAmount} (Fixed)`
+                      : `${comm.commissionRate || comm.rate || 10}%`}
+                  </td>
                   <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: '#2E9E5B' }}>
                     ${comm.commissionAmount}
                   </td>

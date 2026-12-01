@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
+import { requireVerifiedEmail } from '../../middleware/requireVerifiedEmail.js';
 import { ratingService } from './rating.service.js';
 
 export const ratingRoutes = Router();
@@ -9,6 +10,7 @@ ratingRoutes.post(
   '/jobs/:jobId/rating',
   authenticate,
   authorize('traveller'),
+  requireVerifiedEmail,
   async (req, res, next) => {
     try {
       const { rating } = req.body;

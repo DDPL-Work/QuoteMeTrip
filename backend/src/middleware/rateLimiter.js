@@ -42,6 +42,22 @@ export function createPasswordResetRateLimiter() {
   });
 }
 
+export function createEmailVerificationRateLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 15,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: {
+      success: false,
+      error: {
+        code: AUTH_ERROR_CODES.RATE_LIMITED,
+        message: 'Too many email verification attempts from this IP. Please try again later.',
+      },
+    },
+  });
+}
+
 export function createQuotationRateLimiter() {
   return rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -117,6 +133,38 @@ export function createTransientTranslationRateLimiter() {
       error: {
         code: 'TOO_MANY_REQUESTS',
         message: 'Transient translation rate limit exceeded. Please try again later.',
+      },
+    },
+  });
+}
+
+export function createRegistrationRateLimiter(options = {}) {
+  return rateLimit({
+    windowMs: options.windowMs ?? 15 * 60 * 1000,
+    max: options.max ?? 20,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: {
+      success: false,
+      error: {
+        code: AUTH_ERROR_CODES.RATE_LIMITED,
+        message: 'Too many registration attempts from this IP. Please try again later.',
+      },
+    },
+  });
+}
+
+export function createQuoteRequestRateLimiter(options = {}) {
+  return rateLimit({
+    windowMs: options.windowMs ?? 15 * 60 * 1000,
+    max: options.max ?? 20,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: {
+      success: false,
+      error: {
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Too many quote request submissions. Please try again later.',
       },
     },
   });

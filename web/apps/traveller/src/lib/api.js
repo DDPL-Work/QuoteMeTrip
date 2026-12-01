@@ -23,6 +23,10 @@ import {
   createTravelGuideApi,
   createWeatherApi,
   createTranslationApi,
+  createTravelServicesApi,
+  createQuoteRequestApi,
+  createBookingApi,
+  toApiError,
 } from '@troublefree/api-client';
 
 const rawUrl =
@@ -52,6 +56,51 @@ export const notificationApi = createNotificationApi(apiClient);
 export const travelGuideApi = createTravelGuideApi(apiClient);
 export const weatherApi = createWeatherApi(apiClient);
 export const translationApi = createTranslationApi(apiClient);
+export const travelServicesApi = createTravelServicesApi(apiClient);
+const baseQuoteRequestApi = createQuoteRequestApi(apiClient);
+
+async function unwrapQuoteRequest(promise) {
+  try {
+    const response = await promise;
+    return response.data?.data !== undefined ? response.data.data : response.data;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export const quoteRequestApi = {
+  ...baseQuoteRequestApi,
+  createDraft: (payload, idempotencyKey = null) =>
+    unwrapQuoteRequest(
+      apiClient.http.post('/api/v1/quote-requests/drafts', payload, {
+        headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+      }),
+    ),
+  updateDraft: (idOrRef, payload) =>
+    unwrapQuoteRequest(apiClient.http.patch(`/api/v1/quote-requests/${idOrRef}`, payload)),
+  submitDraft: (idOrRef, idempotencyKey = null) =>
+    unwrapQuoteRequest(
+      apiClient.http.post(
+        `/api/v1/quote-requests/${idOrRef}/submit`,
+        {},
+        {
+          headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+        },
+      ),
+    ),
+  listQuotations: (idOrRef) =>
+    unwrapQuoteRequest(
+      apiClient.http.get(`/api/v1/quote-requests/${encodeURIComponent(idOrRef)}/quotations`),
+    ),
+  selectQuotation: (quoteRequestId, quotationId) =>
+    unwrapQuoteRequest(
+      apiClient.http.post(
+        `/api/v1/quote-requests/${encodeURIComponent(quoteRequestId)}/quotations/${encodeURIComponent(quotationId)}/select`,
+        {},
+      ),
+    ),
+};
+export const bookingApi = createBookingApi(apiClient);
 
 export { apiBaseUrl };
 

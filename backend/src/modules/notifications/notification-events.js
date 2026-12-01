@@ -10,7 +10,13 @@
 
 export const NOTIFICATION_EVENTS = {
   REQUEST_MATCHED: 'REQUEST_MATCHED',
+  PARTNER_ASSIGNED: 'PARTNER_ASSIGNED',
+  PARTNER_ACCEPTED: 'PARTNER_ACCEPTED',
+  PARTNER_DECLINED: 'PARTNER_DECLINED',
   QUOTATION_SUBMITTED: 'QUOTATION_SUBMITTED',
+  QUOTATION_REVISED: 'QUOTATION_REVISED',
+  QUOTATION_EXPIRED: 'QUOTATION_EXPIRED',
+  QUOTATION_SELECTED: 'QUOTATION_SELECTED',
   MESSAGE_RECEIVED: 'MESSAGE_RECEIVED',
   QUOTATION_ACCEPTED: 'QUOTATION_ACCEPTED',
   JOB_CREATED: 'JOB_CREATED',
@@ -25,6 +31,23 @@ export const NOTIFICATION_EVENTS = {
   MEMBERSHIP_EXPIRING: 'MEMBERSHIP_EXPIRING',
   MEMBERSHIP_SUSPENDED: 'MEMBERSHIP_SUSPENDED',
   PAYMENT_CONFIRMED: 'PAYMENT_CONFIRMED',
+  BOOKING_INITIATED: 'BOOKING_INITIATED',
+  BOOKING_PARTIALLY_CONFIRMED: 'BOOKING_PARTIALLY_CONFIRMED',
+  BOOKING_CONFIRMED: 'BOOKING_CONFIRMED',
+  BOOKING_REJECTED: 'BOOKING_REJECTED',
+  BOOKING_STATUS_CHANGED: 'BOOKING_STATUS_CHANGED',
+  BOOKING_SERVICE_ITEM_CONFIRMED: 'BOOKING_SERVICE_ITEM_CONFIRMED',
+  BOOKING_SERVICE_ITEM_REJECTED: 'BOOKING_SERVICE_ITEM_REJECTED',
+  BOOKING_SERVICE_ITEM_COMPLETED: 'BOOKING_SERVICE_ITEM_COMPLETED',
+  BOOKING_COMPLETED: 'BOOKING_COMPLETED',
+  BOOKING_PAYMENT_RECONCILED: 'BOOKING_PAYMENT_RECONCILED',
+  BOOKING_MODIFICATION_REQUESTED: 'BOOKING_MODIFICATION_REQUESTED',
+  BOOKING_CANCELLATION_REQUESTED: 'BOOKING_CANCELLATION_REQUESTED',
+  BOOKING_CHANGE_REQUEST_APPROVED: 'BOOKING_CHANGE_REQUEST_APPROVED',
+  BOOKING_CHANGE_REQUEST_DECLINED: 'BOOKING_CHANGE_REQUEST_DECLINED',
+  BOOKING_CHANGE_REQUEST_WITHDRAWN: 'BOOKING_CHANGE_REQUEST_WITHDRAWN',
+  COMMISSION_RECORDED: 'COMMISSION_RECORDED',
+  PAYMENT_RECORDED: 'PAYMENT_RECORDED',
 };
 
 const listeners = new Map();
@@ -44,6 +67,7 @@ export function clearNotificationListeners() {
 }
 
 import { handleDomainNotificationEvent } from './domain-notification-handler.js';
+import { handleEmailNotificationEvent } from './email-notification-handler.js';
 
 export function emitNotificationEvent(event, payload = {}) {
   console.log(
@@ -55,12 +79,17 @@ export function emitNotificationEvent(event, payload = {}) {
     }),
   );
 
-  // Invoke domain notification handler asynchronously (failsafe)
-  setImmediate(() => {
+  // Invoke domain in-app/push notification handler asynchronously (failsafe)
+  setImmediate(async () => {
     try {
-      handleDomainNotificationEvent(event, payload);
+      await handleDomainNotificationEvent(event, payload);
     } catch (err) {
       console.error('[NotificationEventBus] Failed to process domain notification:', err.message);
+    }
+    try {
+      await handleEmailNotificationEvent(event, payload);
+    } catch (err) {
+      console.error('[NotificationEventBus] Failed to process email notification:', err.message);
     }
   });
 

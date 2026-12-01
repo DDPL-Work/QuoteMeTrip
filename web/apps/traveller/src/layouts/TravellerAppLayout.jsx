@@ -5,6 +5,8 @@ import { MobileHeader } from '../components/MobileHeader.jsx';
 import { MobileBottomNav } from '../components/MobileBottomNav.jsx';
 import { ErrorBoundary } from '../components/ErrorBoundary.jsx';
 import { ToastProvider, useToast } from '../components/feedback/ToastProvider.jsx';
+import { EmailVerificationModal } from '@troublefree/ui';
+import { useAuth } from '../features/auth/auth-context.js';
 import { useEffect, useState } from 'react';
 import * as apiModule from '../lib/api.js';
 const notificationApi = apiModule?.notificationApi;
@@ -81,8 +83,10 @@ function TravellerNotificationManager({ unreadCount, setUnreadCount, setUnreadMe
 }
 
 export function TravellerAppLayout({ children }) {
+  const { user, updateUser } = useAuth();
   const [unreadCount, setUnreadCount] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const [verifyModalOpen, setVerifyModalOpen] = useState(false);
   const location = useLocation();
   const isMessaging = location.pathname.includes('/messages');
   const messagingApi = apiModule?.messagingApi;
@@ -121,6 +125,14 @@ export function TravellerAppLayout({ children }) {
     };
   }, [location.pathname]);
 
+  useEffect(() => {
+    const handleEmailNotVerified = () => {
+      setVerifyModalOpen(true);
+    };
+    window.addEventListener('qmt:auth:email-not-verified', handleEmailNotVerified);
+    return () => window.removeEventListener('qmt:auth:email-not-verified', handleEmailNotVerified);
+  }, []);
+
   return (
     <ErrorBoundary>
       <ToastProvider>
@@ -135,6 +147,46 @@ export function TravellerAppLayout({ children }) {
             onNotificationCountChange={setUnreadCount}
           />
 
+          {user && !user.isEmailVerified && (
+            <div
+              className="email-verification-alert-banner"
+              style={{
+                backgroundColor: '#fffbeb',
+                borderBottom: '1px solid #fef3c7',
+                padding: '10px 20px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '8px',
+                zIndex: 40,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#92400e', fontSize: '13px' }}>
+                <span style={{ fontSize: '16px' }}>⚠️</span>
+                <span>
+                  <strong>Please verify your email address.</strong> Confirm your email ({user.email}) to unlock all travel request features.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVerifyModalOpen(true)}
+                style={{
+                  background: '#d97706',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '4px',
+                  padding: '5px 12px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Verify Email
+              </button>
+            </div>
+          )}
+
           <div className="tf-portal-shell">
             <AppSidebar badges={{ messages: unreadMessages > 0 ? unreadMessages : null }} />
             <main
@@ -146,6 +198,18 @@ export function TravellerAppLayout({ children }) {
           </div>
 
           <MobileBottomNav />
+
+          <EmailVerificationModal
+            isOpen={verifyModalOpen}
+            email={user?.email || ''}
+            role="traveller"
+            authApi={apiModule?.authApi}
+            onClose={() => setVerifyModalOpen(false)}
+            onVerified={() => {
+              updateUser?.({ isEmailVerified: true });
+              setVerifyModalOpen(false);
+            }}
+          />
         </div>
       </ToastProvider>
     </ErrorBoundary>

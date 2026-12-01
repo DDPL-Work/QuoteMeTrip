@@ -8,7 +8,6 @@ import { PopularRoutesSection } from '../../components/home/PopularRoutesSection
 import { HowItWorksSection } from '../../components/home/HowItWorksSection.jsx';
 import { TravelGuideSection } from '../../components/home/TravelGuideSection.jsx';
 import { FaqSection } from '../../components/home/FaqSection.jsx';
-import { TripRequestModal } from '../../components/home/TripRequestModal.jsx';
 import './HomePage.css';
 
 /**
@@ -16,6 +15,18 @@ import './HomePage.css';
  * Modernized, highly maintainable composition root for the Traveller Public Homepage.
  * Composes dedicated section components with central Framer Motion & 3D tilt interactions.
  */
+const SCOPE_ROUTE_MAP = {
+  'blue cruise': '/book/blue-cruise',
+  'full package': '/book/full-turkey',
+  'full turkey package': '/book/full-turkey',
+  'hotel only': '/book/hotels',
+  'hotel reservation': '/book/hotels',
+  'vehicle + driver': '/book/vehicle-driver',
+  'vehicle with driver': '/book/vehicle-driver',
+  'guide & activities': '/book/guide-activities',
+  'airport transfer': '/book/airport-transfer',
+};
+
 export function PublicHomePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -30,11 +41,18 @@ export function PublicHomePage() {
   });
   const [scope, setScope] = useState('Blue Cruise');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
 
-  const handleSelectScope = (newScope) => {
-    setScope(newScope);
-    setIsServiceModalOpen(true);
+  // Requirement B: Replace service booking modals with dedicated full-page booking navigation
+  const handleSelectScope = (tabOrScope) => {
+    const rawLabel = typeof tabOrScope === 'string' ? tabOrScope : tabOrScope?.label || '';
+    setScope(rawLabel);
+
+    const destinationUrl =
+      (typeof tabOrScope === 'object' && tabOrScope?.destinationUrl) ||
+      SCOPE_ROUTE_MAP[rawLabel.toLowerCase().trim()] ||
+      '/book/multi-service';
+
+    navigate(destinationUrl);
   };
 
   const handleSearchSubmit = (e) => {
@@ -42,27 +60,6 @@ export function PublicHomePage() {
     setIsSubmitting(true);
 
     const queryString = serializeSearchToQuery(trip, scope);
-    const targetPath = `/plan-trip${queryString ? '?' + queryString : ''}`;
-
-    if (user) {
-      navigate(targetPath);
-    } else {
-      navigate(`/login?redirect=${encodeURIComponent(targetPath)}`);
-    }
-  };
-
-  const handleModalSubmit = (customizedTrip) => {
-    setIsServiceModalOpen(false);
-    setTrip((prev) => ({
-      ...prev,
-      country: customizedTrip.country || prev.country,
-      days: customizedTrip.days || prev.days,
-      daysCount: customizedTrip.daysCount || prev.daysCount,
-      travellers: customizedTrip.travellers || prev.travellers,
-      flexible: customizedTrip.flexible !== undefined ? customizedTrip.flexible : prev.flexible,
-    }));
-
-    const queryString = serializeSearchToQuery(customizedTrip, customizedTrip.scope || scope);
     const targetPath = `/plan-trip${queryString ? '?' + queryString : ''}`;
 
     if (user) {
@@ -82,15 +79,6 @@ export function PublicHomePage() {
         setScope={handleSelectScope}
         onSubmit={handleSearchSubmit}
         isSubmitting={isSubmitting}
-      />
-
-      {/* SERVICE-SPECIFIC MODAL POPUP */}
-      <TripRequestModal
-        isOpen={isServiceModalOpen}
-        serviceName={scope}
-        initialData={trip}
-        onClose={() => setIsServiceModalOpen(false)}
-        onSubmit={handleModalSubmit}
       />
 
       {/* 2. TRUST SECTION */}

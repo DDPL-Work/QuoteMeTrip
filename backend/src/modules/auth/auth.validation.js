@@ -169,3 +169,27 @@ export function validateResetPasswordInput(body = {}) {
   return { email, resetToken, newPassword };
 }
 
+export function validateSendVerificationOtpInput(body = {}, authenticatedEmail = null) {
+  const targetEmail = authenticatedEmail || body.email;
+  if (!targetEmail) {
+    throw invalid('An email address is required.');
+  }
+  return {
+    email: validateEmail(targetEmail),
+  };
+}
+
+export function validateVerifyEmailInput(body = {}, authenticatedEmail = null) {
+  const targetEmail = authenticatedEmail || body.email;
+  if (!targetEmail) {
+    throw invalid('An email address is required.');
+  }
+  const email = validateEmail(targetEmail);
+  const otp = String(body.otp || '').trim();
+  if (!otp || !/^\d{6}$/.test(otp)) {
+    throw invalid('A valid 6-digit numeric verification code is required.');
+  }
+  return { email, otp };
+}
+
+

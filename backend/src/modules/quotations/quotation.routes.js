@@ -16,15 +16,19 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/authenticate.js';
 import { authorize } from '../../middleware/authorize.js';
+import { requireVerifiedEmail } from '../../middleware/requireVerifiedEmail.js';
 import * as controller from './quotation.controller.js';
 
 export const agencyQuotationRouter = Router();
-agencyQuotationRouter.use(authenticate, authorize('agency'));
+agencyQuotationRouter.use(authenticate, authorize('agency'), requireVerifiedEmail);
 agencyQuotationRouter.post('/travel-requests/:id/quotations', controller.createForRequest);
+agencyQuotationRouter.post('/quote-requests/:id/quotations', controller.createForRequest);
 agencyQuotationRouter.get('/quotations', controller.listMine);
 agencyQuotationRouter.get('/quotations/:id', controller.getMine);
 agencyQuotationRouter.patch('/quotations/:id', controller.patchMine);
 agencyQuotationRouter.post('/quotations/:id/submit', controller.submitMine);
+agencyQuotationRouter.post('/quotations/:id/revise', controller.reviseMine);
+agencyQuotationRouter.post('/quotations/:id/status', controller.updateStatus);
 agencyQuotationRouter.post('/quotations/:id/withdraw', controller.withdrawMine);
 
 export const travellerQuotationRouter = Router();
@@ -36,6 +40,18 @@ travellerQuotationRouter.get(
   authenticate,
   authorize('traveller'),
   controller.listForRequest,
+);
+travellerQuotationRouter.get(
+  '/quote-requests/:id/quotations',
+  authenticate,
+  authorize('traveller'),
+  controller.listForQuoteRequest,
+);
+travellerQuotationRouter.post(
+  '/quote-requests/:quoteRequestId/quotations/:quotationId/select',
+  authenticate,
+  authorize('traveller'),
+  controller.selectForQuoteRequest,
 );
 travellerQuotationRouter.get(
   '/quotations/:id',
