@@ -6,7 +6,18 @@
  */
 import { DataTypes, Model } from 'sequelize';
 
-export const QUOTATION_ITEM_TYPES = ['hotel', 'vehicle', 'driver', 'guide', 'service', 'other'];
+export const QUOTATION_ITEM_TYPES = [
+  'hotel',
+  'vehicle',
+  'driver',
+  'guide',
+  'blue_cruise',
+  'full_package',
+  'airport_transfer',
+  'activity',
+  'service',
+  'other',
+];
 
 export class QuotationItem extends Model {
   static initModel(sequelize) {

@@ -62,7 +62,7 @@ export class TravelRequest extends Model {
         },
         routeId: {
           type: DataTypes.INTEGER.UNSIGNED,
-          allowNull: false,
+          allowNull: true,
           references: { model: 'routes', key: 'id' },
           onDelete: 'RESTRICT',
           onUpdate: 'CASCADE',

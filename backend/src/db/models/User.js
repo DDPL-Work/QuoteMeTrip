@@ -46,6 +46,17 @@ export class User extends Model {
           allowNull: false,
           defaultValue: 'active',
         },
+        isEmailVerified: {
+          type: DataTypes.BOOLEAN,
+          allowNull: false,
+          defaultValue: false,
+          field: 'is_email_verified',
+        },
+        emailVerifiedAt: {
+          type: DataTypes.DATE,
+          allowNull: true,
+          field: 'email_verified_at',
+        },
       },
       {
         sequelize,

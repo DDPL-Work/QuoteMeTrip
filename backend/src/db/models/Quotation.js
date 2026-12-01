@@ -13,10 +13,14 @@ import { DataTypes, Model } from 'sequelize';
 export const QUOTATION_STATUSES = [
   'draft',
   'submitted',
-  'withdrawn',
-  'expired',
+  'under_review',
+  'revision_requested',
+  'revised',
+  'accepted_by_customer',
   'accepted',
   'rejected',
+  'expired',
+  'withdrawn',
 ];
 
 export const QUOTATION_TYPES = [
@@ -25,16 +29,41 @@ export const QUOTATION_TYPES = [
   'hotel_only',
   'vehicle_driver',
   'guide_activities',
+  'package',
+  'custom',
+  'itemized',
 ];
 
-/** Phase 5 transitions only. Later phases extend this map. */
+export const QUOTATION_OFFER_SCOPES = ['single_service', 'multi_service', 'consolidated'];
+
+/** Phase 3 Quotation Lifecycle transitions. */
 export const QUOTATION_TRANSITIONS = {
   draft: ['submitted', 'withdrawn'],
-  submitted: ['withdrawn'],
-  withdrawn: [],
-  expired: [],
+  submitted: [
+    'under_review',
+    'revision_requested',
+    'revised',
+    'accepted_by_customer',
+    'accepted',
+    'rejected',
+    'expired',
+    'withdrawn',
+  ],
+  under_review: [
+    'revision_requested',
+    'accepted_by_customer',
+    'accepted',
+    'rejected',
+    'expired',
+    'withdrawn',
+  ],
+  revision_requested: ['revised', 'submitted', 'withdrawn', 'expired'],
+  revised: ['under_review', 'accepted_by_customer', 'accepted', 'rejected', 'expired', 'withdrawn'],
+  accepted_by_customer: [],
   accepted: [],
   rejected: [],
+  expired: [],
+  withdrawn: [],
 };
 
 export class Quotation extends Model {
@@ -51,9 +80,25 @@ export class Quotation extends Model {
         },
         travelRequestId: {
           type: DataTypes.INTEGER.UNSIGNED,
-          allowNull: false,
+          allowNull: true,
           references: { model: 'travel_requests', key: 'id' },
           onDelete: 'CASCADE',
+          onUpdate: 'CASCADE',
+        },
+        quoteRequestId: {
+          type: DataTypes.INTEGER.UNSIGNED,
+          allowNull: true,
+          field: 'quote_request_id',
+          references: { model: 'quote_requests', key: 'id' },
+          onDelete: 'SET NULL',
+          onUpdate: 'CASCADE',
+        },
+        quoteAssignmentId: {
+          type: DataTypes.INTEGER.UNSIGNED,
+          allowNull: true,
+          field: 'quote_assignment_id',
+          references: { model: 'quote_assignments', key: 'id' },
+          onDelete: 'SET NULL',
           onUpdate: 'CASCADE',
         },
         agencyId: {
@@ -71,6 +116,12 @@ export class Quotation extends Model {
         quotationType: {
           type: DataTypes.ENUM(...QUOTATION_TYPES),
           allowNull: false,
+        },
+        offerScope: {
+          type: DataTypes.ENUM(...QUOTATION_OFFER_SCOPES),
+          allowNull: false,
+          defaultValue: 'single_service',
+          field: 'offer_scope',
         },
         currency: {
           type: DataTypes.CHAR(3),
@@ -140,6 +191,21 @@ export class Quotation extends Model {
         branding: {
           type: DataTypes.JSON,
           allowNull: true,
+        },
+        cancellationPolicy: {
+          type: DataTypes.TEXT,
+          allowNull: true,
+          field: 'cancellation_policy',
+        },
+        termsConditions: {
+          type: DataTypes.TEXT,
+          allowNull: true,
+          field: 'terms_conditions',
+        },
+        itinerarySummary: {
+          type: DataTypes.TEXT,
+          allowNull: true,
+          field: 'itinerary_summary',
         },
         submittedAt: {
           type: DataTypes.DATE,

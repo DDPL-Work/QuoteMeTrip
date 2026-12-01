@@ -87,6 +87,29 @@ export class AgencyProfile extends Model {
           type: DataTypes.STRING(50),
           allowNull: true,
         },
+        commissionRate: {
+          type: DataTypes.DECIMAL(5, 2),
+          allowNull: false,
+          defaultValue: 10.0,
+          field: 'commission_rate',
+        },
+        commissionType: {
+          type: DataTypes.ENUM('percentage', 'fixed'),
+          allowNull: false,
+          defaultValue: 'percentage',
+          field: 'commission_type',
+        },
+        fixedCommissionAmount: {
+          type: DataTypes.DECIMAL(10, 2),
+          allowNull: true,
+          field: 'fixed_commission_amount',
+        },
+        isAcceptingRequests: {
+          type: DataTypes.BOOLEAN,
+          allowNull: false,
+          defaultValue: true,
+          field: 'is_accepting_requests',
+        },
       },
       {
         sequelize,

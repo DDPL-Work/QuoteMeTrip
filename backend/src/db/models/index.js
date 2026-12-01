@@ -71,6 +71,25 @@ import { Rating } from './Rating.js';
 import { TranslationCache } from './TranslationCache.js';
 import { Announcement } from './Announcement.js';
 import { PasswordReset } from './PasswordReset.js';
+import { EmailVerification } from './EmailVerification.js';
+import { TravelService } from './TravelService.js';
+import { HeroCtaConfig } from './HeroCtaConfig.js';
+import { QuoteRequest } from './QuoteRequest.js';
+import { QuoteRequestService } from './QuoteRequestService.js';
+import { QuoteDestination } from './QuoteDestination.js';
+import { QuoteTraveler } from './QuoteTraveler.js';
+import { QuoteStatusHistory } from './QuoteStatusHistory.js';
+import { QuoteAssignment } from './QuoteAssignment.js';
+import { QuoteAssignmentService } from './QuoteAssignmentService.js';
+import { QuotationServiceScope } from './QuotationServiceScope.js';
+import { QuotationStatusHistory } from './QuotationStatusHistory.js';
+import { Attachment } from './Attachment.js';
+import { Booking } from './Booking.js';
+import { BookingServiceItem } from './BookingServiceItem.js';
+import { BookingChangeRequest } from './BookingChangeRequest.js';
+import { BookingStatusHistory } from './BookingStatusHistory.js';
+import { CommissionStatusHistory } from './CommissionStatusHistory.js';
+import { BookingPayment } from './BookingPayment.js';
 
 let registry = null;
 
@@ -111,6 +130,25 @@ export function initModels(sequelize = getSequelize()) {
   TranslationCache.initModel(sequelize);
   Announcement.initModel(sequelize);
   PasswordReset.initModel(sequelize);
+  EmailVerification.initModel(sequelize);
+  TravelService.initModel(sequelize);
+  HeroCtaConfig.initModel(sequelize);
+  QuoteRequest.initModel(sequelize);
+  QuoteRequestService.initModel(sequelize);
+  QuoteDestination.initModel(sequelize);
+  QuoteTraveler.initModel(sequelize);
+  QuoteStatusHistory.initModel(sequelize);
+  QuoteAssignment.initModel(sequelize);
+  QuoteAssignmentService.initModel(sequelize);
+  QuotationServiceScope.initModel(sequelize);
+  QuotationStatusHistory.initModel(sequelize);
+  Attachment.initModel(sequelize);
+  Booking.initModel(sequelize);
+  BookingServiceItem.initModel(sequelize);
+  BookingChangeRequest.initModel(sequelize);
+  BookingStatusHistory.initModel(sequelize);
+  CommissionStatusHistory.initModel(sequelize);
+  BookingPayment.initModel(sequelize);
 
   // User 1:1 TravellerProfile
   User.hasOne(TravellerProfile, {
@@ -557,11 +595,365 @@ export function initModels(sequelize = getSequelize()) {
   });
   Announcement.belongsTo(User, { foreignKey: 'createdBy', as: 'creator' });
 
+  // User 1:N EmailVerification
+  User.hasMany(EmailVerification, {
+    foreignKey: 'userId',
+    as: 'emailVerifications',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE',
+  });
+  EmailVerification.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
+  // TravelService 1:N HeroCtaConfig
+  TravelService.hasMany(HeroCtaConfig, {
+    foreignKey: 'serviceId',
+    as: 'heroCtas',
+    onDelete: 'SET NULL',
+    onUpdate: 'CASCADE',
+  });
+  HeroCtaConfig.belongsTo(TravelService, {
+    foreignKey: 'serviceId',
+    as: 'service',
+  });
+
+  // QuoteRequest 1:N QuoteRequestService
+  QuoteRequest.hasMany(QuoteRequestService, {
+    foreignKey: 'quoteRequestId',
+    as: 'services',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE',
+  });
+  QuoteRequestService.belongsTo(QuoteRequest, {
+    foreignKey: 'quoteRequestId',
+    as: 'quoteRequest',
+  });
+  QuoteRequestService.belongsTo(TravelService, {
+    foreignKey: 'serviceId',
+    as: 'travelService',
+  });
+
+  // QuoteRequest 1:N QuoteDestination
+  QuoteRequest.hasMany(QuoteDestination, {
+    foreignKey: 'quoteRequestId',
+    as: 'destinations',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE',
+  });
+  QuoteDestination.belongsTo(QuoteRequest, {
+    foreignKey: 'quoteRequestId',
+    as: 'quoteRequest',
+  });
+
+  // QuoteRequest 1:N QuoteTraveler
+  QuoteRequest.hasMany(QuoteTraveler, {
+    foreignKey: 'quoteRequestId',
+    as: 'travelers',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE',
+  });
+  QuoteTraveler.belongsTo(QuoteRequest, {
+    foreignKey: 'quoteRequestId',
+    as: 'quoteRequest',
+  });
+
+  // QuoteRequest 1:N QuoteStatusHistory
+  QuoteRequest.hasMany(QuoteStatusHistory, {
+    foreignKey: 'quoteRequestId',
+    as: 'statusHistory',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE',
+  });
+  QuoteStatusHistory.belongsTo(QuoteRequest, {
+    foreignKey: 'quoteRequestId',
+    as: 'quoteRequest',
+  });
+
+  // QuoteRequest <-> User
+  QuoteRequest.belongsTo(User, {
+    foreignKey: 'travellerId',
+    as: 'traveller',
+  });
+  User.hasMany(QuoteRequest, {
+    foreignKey: 'travellerId',
+    as: 'quoteRequests',
+  });
+
+  // QuoteRequest <-> TravelRequest
+  QuoteRequest.belongsTo(TravelRequest, {
+    foreignKey: 'travelRequestId',
+    as: 'travelRequest',
+  });
+  TravelRequest.hasOne(QuoteRequest, {
+    foreignKey: 'travelRequestId',
+    as: 'quoteRequest',
+  });
+
+  // QuoteAssignment associations (Phase 3)
+  QuoteRequest.hasMany(QuoteAssignment, {
+    foreignKey: 'quoteRequestId',
+    as: 'assignments',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE',
+  });
+  QuoteAssignment.belongsTo(QuoteRequest, {
+    foreignKey: 'quoteRequestId',
+    as: 'quoteRequest',
+  });
+
+  AgencyProfile.hasMany(QuoteAssignment, {
+    foreignKey: 'partnerId',
+    as: 'quoteAssignments',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE',
+  });
+  QuoteAssignment.belongsTo(AgencyProfile, {
+    foreignKey: 'partnerId',
+    as: 'partner',
+  });
+
+  User.hasMany(QuoteAssignment, {
+    foreignKey: 'assignedBy',
+    as: 'managedQuoteAssignments',
+    onDelete: 'SET NULL',
+    onUpdate: 'CASCADE',
+  });
+  QuoteAssignment.belongsTo(User, {
+    foreignKey: 'assignedBy',
+    as: 'assigner',
+  });
+
+  // Quotation <-> QuoteRequest & QuoteAssignment (Phase 3)
+  QuoteRequest.hasMany(Quotation, {
+    foreignKey: 'quoteRequestId',
+    as: 'quoteRequestQuotations',
+    onDelete: 'SET NULL',
+    onUpdate: 'CASCADE',
+  });
+  Quotation.belongsTo(QuoteRequest, {
+    foreignKey: 'quoteRequestId',
+    as: 'quoteRequest',
+  });
+
+  QuoteAssignment.hasOne(Quotation, {
+    foreignKey: 'quoteAssignmentId',
+    as: 'quotation',
+    onDelete: 'SET NULL',
+    onUpdate: 'CASCADE',
+  });
+  Quotation.belongsTo(QuoteAssignment, {
+    foreignKey: 'quoteAssignmentId',
+    as: 'assignment',
+  });
+
+  QuoteAssignment.hasMany(QuoteAssignmentService, {
+    foreignKey: 'quoteAssignmentId',
+    as: 'serviceLinks',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE',
+  });
+  QuoteAssignmentService.belongsTo(QuoteAssignment, {
+    foreignKey: 'quoteAssignmentId',
+    as: 'assignment',
+  });
+
+  QuoteRequestService.hasMany(QuoteAssignmentService, {
+    foreignKey: 'quoteRequestServiceId',
+    as: 'assignmentLinks',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE',
+  });
+  QuoteAssignmentService.belongsTo(QuoteRequestService, {
+    foreignKey: 'quoteRequestServiceId',
+    as: 'quoteRequestService',
+  });
+
+  QuoteAssignment.belongsToMany(QuoteRequestService, {
+    through: QuoteAssignmentService,
+    foreignKey: 'quoteAssignmentId',
+    otherKey: 'quoteRequestServiceId',
+    as: 'assignedServices',
+  });
+  QuoteRequestService.belongsToMany(QuoteAssignment, {
+    through: QuoteAssignmentService,
+    foreignKey: 'quoteRequestServiceId',
+    otherKey: 'quoteAssignmentId',
+    as: 'assignments',
+  });
+
+  Quotation.hasMany(QuotationServiceScope, {
+    foreignKey: 'quotationId',
+    as: 'serviceScopes',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE',
+  });
+  QuotationServiceScope.belongsTo(Quotation, {
+    foreignKey: 'quotationId',
+    as: 'quotation',
+  });
+
+  QuoteRequestService.hasMany(QuotationServiceScope, {
+    foreignKey: 'quoteRequestServiceId',
+    as: 'quotationScopes',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE',
+  });
+  QuotationServiceScope.belongsTo(QuoteRequestService, {
+    foreignKey: 'quoteRequestServiceId',
+    as: 'quoteRequestService',
+  });
+
+  Quotation.belongsToMany(QuoteRequestService, {
+    through: QuotationServiceScope,
+    foreignKey: 'quotationId',
+    otherKey: 'quoteRequestServiceId',
+    as: 'coveredServices',
+  });
+  QuoteRequestService.belongsToMany(Quotation, {
+    through: QuotationServiceScope,
+    foreignKey: 'quoteRequestServiceId',
+    otherKey: 'quotationId',
+    as: 'quotations',
+  });
+
+  // QuotationStatusHistory associations (Phase 3)
+  Quotation.hasMany(QuotationStatusHistory, {
+    foreignKey: 'quotationId',
+    as: 'statusHistories',
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE',
+  });
+  QuotationStatusHistory.belongsTo(Quotation, {
+    foreignKey: 'quotationId',
+    as: 'quotation',
+  });
+
+  User.hasMany(QuotationStatusHistory, {
+    foreignKey: 'changedBy',
+    as: 'quotationStatusChanges',
+    onDelete: 'SET NULL',
+    onUpdate: 'CASCADE',
+  });
+  QuotationStatusHistory.belongsTo(User, {
+    foreignKey: 'changedBy',
+    as: 'author',
+  });
+
+  // Attachment polymorphic associations (Phase 3)
+  Quotation.hasMany(Attachment, {
+    foreignKey: 'attachableId',
+    constraints: false,
+    scope: { attachable_type: 'quotation' },
+    as: 'attachments',
+  });
+  QuoteRequest.hasMany(Attachment, {
+    foreignKey: 'attachableId',
+    constraints: false,
+    scope: { attachable_type: 'quote_request' },
+    as: 'attachments',
+  });
+  Attachment.belongsTo(User, {
+    foreignKey: 'uploadedBy',
+    as: 'uploader',
+  });
+
+  // Phase 4: Booking, Commission & Payment Associations
+  // Booking 1:1 QuoteRequest (optional)
+  Booking.belongsTo(QuoteRequest, { foreignKey: 'quoteRequestId', as: 'quoteRequest' });
+  QuoteRequest.hasOne(Booking, { foreignKey: 'quoteRequestId', as: 'booking' });
+
+  // Booking 1:1 TravelRequest (optional legacy)
+  Booking.belongsTo(TravelRequest, { foreignKey: 'travelRequestId', as: 'travelRequest' });
+  TravelRequest.hasOne(Booking, { foreignKey: 'travelRequestId', as: 'booking' });
+
+  // Booking 1:1 Quotation
+  Booking.belongsTo(Quotation, { foreignKey: 'quotationId', as: 'quotation' });
+  Quotation.hasOne(Booking, { foreignKey: 'quotationId', as: 'booking' });
+
+  // Booking N:1 Partner (AgencyProfile)
+  Booking.belongsTo(AgencyProfile, { foreignKey: 'partnerId', as: 'partner' });
+  AgencyProfile.hasMany(Booking, { foreignKey: 'partnerId', as: 'bookings' });
+
+  // Booking N:1 Customer (User)
+  Booking.belongsTo(User, { foreignKey: 'customerId', as: 'customer' });
+  User.hasMany(Booking, { foreignKey: 'customerId', as: 'bookings' });
+
+  // Booking N:1 Initiator (User)
+  Booking.belongsTo(User, { foreignKey: 'initiatedByUserId', as: 'initiator' });
+
+  // Booking 1:N BookingStatusHistory
+  Booking.hasMany(BookingStatusHistory, { foreignKey: 'bookingId', as: 'statusHistories' });
+  BookingStatusHistory.belongsTo(Booking, { foreignKey: 'bookingId', as: 'booking' });
+  BookingStatusHistory.belongsTo(User, { foreignKey: 'changedByUserId', as: 'changedBy' });
+
+  // Booking 1:N BookingServiceItem (Phase B7.1)
+  Booking.hasMany(BookingServiceItem, { foreignKey: 'bookingId', as: 'serviceItems' });
+  BookingServiceItem.belongsTo(Booking, { foreignKey: 'bookingId', as: 'booking' });
+  BookingServiceItem.belongsTo(QuoteRequest, { foreignKey: 'quoteRequestId', as: 'quoteRequest' });
+  BookingServiceItem.belongsTo(Quotation, { foreignKey: 'quotationId', as: 'quotation' });
+  BookingServiceItem.belongsTo(AgencyProfile, { foreignKey: 'partnerId', as: 'partner' });
+  BookingServiceItem.belongsTo(QuoteRequestService, {
+    foreignKey: 'quoteRequestServiceId',
+    as: 'quoteRequestService',
+  });
+  QuoteRequestService.hasMany(BookingServiceItem, {
+    foreignKey: 'quoteRequestServiceId',
+    as: 'bookingServiceItems',
+  });
+
+  // Booking / BookingServiceItem 1:N BookingChangeRequest (Phase B7.1)
+  Booking.hasMany(BookingChangeRequest, { foreignKey: 'bookingId', as: 'changeRequests' });
+  BookingChangeRequest.belongsTo(Booking, { foreignKey: 'bookingId', as: 'booking' });
+  BookingServiceItem.hasMany(BookingChangeRequest, {
+    foreignKey: 'bookingServiceItemId',
+    as: 'changeRequests',
+  });
+  BookingChangeRequest.belongsTo(BookingServiceItem, {
+    foreignKey: 'bookingServiceItemId',
+    as: 'serviceItem',
+  });
+  BookingChangeRequest.belongsTo(User, { foreignKey: 'requestedByUserId', as: 'requestedBy' });
+  BookingChangeRequest.belongsTo(User, { foreignKey: 'respondedByUserId', as: 'respondedBy' });
+
+  // BookingServiceItem 1:N BookingStatusHistory (Phase B7.1)
+  BookingServiceItem.hasMany(BookingStatusHistory, {
+    foreignKey: 'bookingServiceItemId',
+    as: 'statusHistories',
+  });
+  BookingStatusHistory.belongsTo(BookingServiceItem, {
+    foreignKey: 'bookingServiceItemId',
+    as: 'serviceItem',
+  });
+
+  // Booking 1:1 Commission
+  Booking.hasOne(Commission, { foreignKey: 'bookingId', as: 'commission' });
+  Commission.belongsTo(Booking, { foreignKey: 'bookingId', as: 'booking' });
+
+  // Commission 1:N CommissionStatusHistory
+  Commission.hasMany(CommissionStatusHistory, {
+    foreignKey: 'commissionId',
+    as: 'statusHistories',
+  });
+  CommissionStatusHistory.belongsTo(Commission, { foreignKey: 'commissionId', as: 'commission' });
+  CommissionStatusHistory.belongsTo(User, { foreignKey: 'changedByUserId', as: 'changedBy' });
+
+  // Booking 1:N BookingPayment
+  Booking.hasMany(BookingPayment, { foreignKey: 'bookingId', as: 'payments' });
+  BookingPayment.belongsTo(Booking, { foreignKey: 'bookingId', as: 'booking' });
+  BookingPayment.belongsTo(User, { foreignKey: 'recordedByUserId', as: 'recordedBy' });
+  BookingPayment.belongsTo(User, { foreignKey: 'reconciledByUserId', as: 'reconciledBy' });
+
+  // Aliases for domain terminology
+  const Partner = AgencyProfile;
+  const PartnerService = AgencyCapability;
+  const PartnerQuote = Quotation;
+  const QuoteItem = QuotationItem;
+
   registry = {
     sequelize,
     User,
     TravellerProfile,
     AgencyProfile,
+    Partner,
     AgencyDocument,
     MembershipPlan,
     AgencyMembership,
@@ -573,7 +965,9 @@ export function initModels(sequelize = getSequelize()) {
     TravelRequestDay,
     TravelRequestAgency,
     Quotation,
+    PartnerQuote,
     QuotationItem,
+    QuoteItem,
     Conversation,
     Message,
     Job,
@@ -588,9 +982,29 @@ export function initModels(sequelize = getSequelize()) {
     Rating,
     AgencyCoverage,
     AgencyCapability,
+    PartnerService,
     TranslationCache,
     Announcement,
     PasswordReset,
+    EmailVerification,
+    TravelService,
+    HeroCtaConfig,
+    QuoteRequest,
+    QuoteRequestService,
+    QuoteDestination,
+    QuoteTraveler,
+    QuoteStatusHistory,
+    QuoteAssignment,
+    QuoteAssignmentService,
+    QuotationServiceScope,
+    QuotationStatusHistory,
+    Attachment,
+    Booking,
+    BookingServiceItem,
+    BookingChangeRequest,
+    BookingStatusHistory,
+    CommissionStatusHistory,
+    BookingPayment,
   };
 
   return registry;
@@ -629,4 +1043,28 @@ export {
   TranslationCache,
   Announcement,
   PasswordReset,
+  EmailVerification,
+  TravelService,
+  HeroCtaConfig,
+  QuoteRequest,
+  QuoteRequestService,
+  QuoteDestination,
+  QuoteTraveler,
+  QuoteStatusHistory,
+  QuoteAssignment,
+  QuoteAssignmentService,
+  QuotationServiceScope,
+  QuotationStatusHistory,
+  Attachment,
+  Booking,
+  BookingServiceItem,
+  BookingChangeRequest,
+  BookingStatusHistory,
+  CommissionStatusHistory,
+  BookingPayment,
 };
+
+export const Partner = AgencyProfile;
+export const PartnerService = AgencyCapability;
+export const PartnerQuote = Quotation;
+export const QuoteItem = QuotationItem;
