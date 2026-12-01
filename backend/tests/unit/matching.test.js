@@ -397,15 +397,27 @@ describe('calculateTotals', () => {
 });
 
 describe('quotation lifecycle', () => {
-  test('draft → submitted/withdrawn, submitted → withdrawn', () => {
+  test('draft → submitted/withdrawn, submitted → Phase 3 review/decision transitions', () => {
     assert.deepStrictEqual([...QUOTATION_TRANSITIONS.draft].sort(), ['submitted', 'withdrawn']);
-    assert.deepStrictEqual(QUOTATION_TRANSITIONS.submitted, ['withdrawn']);
+    assert.deepStrictEqual(
+      [...QUOTATION_TRANSITIONS.submitted].sort(),
+      [
+        'accepted',
+        'accepted_by_customer',
+        'expired',
+        'rejected',
+        'revision_requested',
+        'revised',
+        'under_review',
+        'withdrawn',
+      ].sort(),
+    );
   });
 
-  test('submitted → accepted is rejected; terminal states have no transitions', () => {
-    assert.ok(!QUOTATION_TRANSITIONS.submitted.includes('accepted'));
-    assert.ok(!QUOTATION_TRANSITIONS.submitted.includes('rejected'));
-    for (const state of ['withdrawn', 'expired', 'accepted', 'rejected']) {
+  test('terminal states have no outgoing transitions', () => {
+    assert.ok(QUOTATION_TRANSITIONS.submitted.includes('accepted'));
+    assert.ok(QUOTATION_TRANSITIONS.submitted.includes('rejected'));
+    for (const state of ['accepted_by_customer', 'withdrawn', 'expired', 'accepted', 'rejected']) {
       assert.deepStrictEqual(QUOTATION_TRANSITIONS[state], [], `${state} should be terminal`);
     }
   });
