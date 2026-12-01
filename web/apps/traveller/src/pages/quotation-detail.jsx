@@ -15,7 +15,7 @@ import {
   FiFileText,
   FiBriefcase,
 } from 'react-icons/fi';
-import { travellerQuotationApi, agencyRatingApi, messagingApi } from '../lib/api.js';
+import { travellerQuotationApi, agencyRatingApi, messagingApi, bookingApi } from '../lib/api.js';
 import { QuotationDetail } from '../components/QuotationDetail.jsx';
 import { toast } from '../components/feedback/ToastProvider.jsx';
 
@@ -99,7 +99,14 @@ export function QuotationDetailPage() {
         ...acceptedQuotation,
         status: 'accepted',
       }));
-      toast.success('Quotation accepted successfully!');
+
+      // Automatically initiate booking handoff
+      try {
+        await bookingApi.initiateBooking({ quotationId: id });
+        toast.success('Quotation accepted and booking handoff initiated successfully!');
+      } catch (bkErr) {
+        toast.success('Quotation accepted successfully!');
+      }
     } catch (err) {
       const msg = err.message || 'Failed to accept quotation.';
       setError(msg);
@@ -355,6 +362,13 @@ export function QuotationDetailPage() {
               <Button variant="primary" onClick={handleAccept} disabled={accepting}>
                 <FiCheckCircle style={{ marginRight: '8px' }} />
                 {accepting ? 'Accepting...' : 'Accept Quotation'}
+              </Button>
+            )}
+
+            {isAccepted && (
+              <Button variant="primary" onClick={() => navigate('/bookings')}>
+                <FiBriefcase style={{ marginRight: '8px' }} />
+                View Booking
               </Button>
             )}
           </div>

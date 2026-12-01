@@ -11,10 +11,12 @@ import { MembershipsPage } from './pages/MembershipsPage.jsx';
 import { MembershipPlansPage } from './pages/MembershipPlansPage.jsx';
 import { CommissionsPage } from './pages/CommissionsPage.jsx';
 import { AdminTravelRequestsPage } from './pages/AdminTravelRequestsPage.jsx';
+import { AdminBookingsPage } from './pages/AdminBookingsPage.jsx';
 import { AdminJobsPage } from './pages/AdminJobsPage.jsx';
 import { AuditLogsPage } from './pages/AuditLogsPage.jsx';
 import { AnnouncementsPage } from './pages/AnnouncementsPage.jsx';
 import { TravelGuideManagementPage } from './pages/TravelGuideManagementPage.jsx';
+import { TravelServicesManagementPage } from './pages/TravelServicesManagementPage.jsx';
 import { RatingOverviewPage } from './pages/RatingOverviewPage.jsx';
 import { AdminProfilePage } from './pages/AdminProfilePage.jsx';
 
@@ -50,9 +52,11 @@ function App() {
               <Route path="membership-plans" element={<MembershipPlansPage />} />
               <Route path="commissions" element={<CommissionsPage />} />
               <Route path="travel-requests" element={<AdminTravelRequestsPage />} />
+              <Route path="bookings" element={<AdminBookingsPage />} />
               <Route path="jobs" element={<AdminJobsPage />} />
               <Route path="ratings" element={<RatingOverviewPage />} />
               <Route path="travel-guide" element={<TravelGuideManagementPage />} />
+              <Route path="travel-services" element={<TravelServicesManagementPage />} />
               <Route path="announcements" element={<AnnouncementsPage />} />
               <Route path="audit-logs" element={<AuditLogsPage />} />
               <Route path="profile" element={<AdminProfilePage />} />

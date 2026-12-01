@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+import React from 'react';
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -138,6 +140,39 @@ describe('Search-to-Trip Mapping & Canonical Categories (Phase 6 Master Prompt)'
     expect(query).toContain('scope=blue_cruise');
     expect(query).toContain('flexible=true');
     expect(query).toContain('suggest=true');
+  });
+
+  test('serializeSearchToQuery correctly serializes duration when days is an itinerary array and daysCount is filled by traveller', () => {
+    // Exact scenario from Blue Cruise Modal: days is [{ date: '2026-11-07' }], daysCount is 3
+    const query = serializeSearchToQuery(
+      {
+        country: 'Türkiye',
+        startDate: '2026-11-07',
+        days: [{ date: '2026-11-07' }],
+        daysCount: 3,
+        chosenDuration: 3,
+        travellers: 2,
+      },
+      'Blue Cruise'
+    );
+
+    expect(query).toContain('days=3');
+    expect(query).not.toContain('days=7');
+  });
+
+  test('serializeSearchToQuery correctly serializes cruiseDays or chosenDuration without falling back to 7', () => {
+    const query = serializeSearchToQuery(
+      {
+        country: 'Türkiye',
+        startDate: '2026-11-07',
+        cruiseDays: 4,
+        travellers: 2,
+      },
+      'Blue Cruise'
+    );
+
+    expect(query).toContain('days=4');
+    expect(query).not.toContain('days=7');
   });
 
   test('parseSearchParams parses, validates, and sets correct service requirement defaults', () => {

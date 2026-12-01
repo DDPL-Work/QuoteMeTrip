@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useI18n } from '@troublefree/i18n';
 import { useTrip } from '../features/trip/useTrip.js';
@@ -71,8 +71,13 @@ export function PlanTripPage() {
     specialRequests: initialSearchState.specialRequests || '',
   }));
 
-  // Synchronize search params to TripContext once on mount or URL change
+  const appliedSearchRef = useRef('');
+
+  // Synchronize search params to TripContext and form state on mount or URL change
   useEffect(() => {
+    if (appliedSearchRef.current === location.search) return;
+    appliedSearchRef.current = location.search;
+
     if (initialSearchState.country && trip.setDestinationCountry) {
       trip.setDestinationCountry(initialSearchState.country);
     }
@@ -85,10 +90,25 @@ export function PlanTripPage() {
     if (initialSearchState.scope && trip.setPackageScope) {
       trip.setPackageScope(initialSearchState.scope);
     }
-    if (initialSearchState.days && trip.setOverriddenDays && !trip.overriddenDays) {
+    if (initialSearchState.days && trip.setOverriddenDays) {
       trip.setOverriddenDays(initialSearchState.days);
     }
-  }, [initialSearchState, trip]);
+
+    setRequestForm((prev) => ({
+      ...prev,
+      destinationCountry: initialSearchState.country || prev.destinationCountry,
+      travelStartDate: initialSearchState.startDate || prev.travelStartDate,
+      travelEndDate: initialSearchState.travelEndDate || prev.travelEndDate,
+      chosenDuration: initialSearchState.days || prev.chosenDuration,
+      numberOfTravellers: initialSearchState.travellers || prev.numberOfTravellers,
+      luggageCount: Math.max(1, initialSearchState.travellers || prev.numberOfTravellers),
+      packageType: initialSearchState.scope || prev.packageType,
+      cruiseDuration: initialSearchState.cruiseDuration || prev.cruiseDuration,
+      isFlexibleDates: initialSearchState.flexible !== undefined ? initialSearchState.flexible : prev.isFlexibleDates,
+      suggestRoute: initialSearchState.suggest !== undefined ? initialSearchState.suggest : prev.suggestRoute,
+      specialRequests: initialSearchState.specialRequests || prev.specialRequests,
+    }));
+  }, [initialSearchState, location.search, trip]);
 
   const [days, setDays] = useState([]);
 
@@ -537,7 +557,7 @@ export function PlanTripPage() {
               onAddDay={handleAddDay}
               onUpdateDay={handleUpdateDay}
               onDeleteDay={handleDeleteDay}
-              targetDuration={trip.overriddenDays || trip.recommendedDays || 3}
+              targetDuration={trip.overriddenDays || requestForm.chosenDuration || initialSearchState.days || trip.recommendedDays || 7}
               stops={trip.stops}
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '16px' }}>

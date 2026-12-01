@@ -14,6 +14,9 @@ import {
   createAuthApi,
   createAdminApi,
   createTranslationApi,
+  createTravelServicesApi,
+  createQuoteRequestApi,
+  createBookingApi,
 } from '@troublefree/api-client';
 
 const rawUrl =
@@ -36,6 +39,9 @@ export function setUnauthorizedListener(listener) {
 export const authApi = createAuthApi(apiClient);
 export const adminApi = createAdminApi(apiClient);
 export const translationApi = createTranslationApi(apiClient);
+export const travelServicesApi = createTravelServicesApi(apiClient);
+export const quoteRequestApi = createQuoteRequestApi(apiClient);
+export const bookingApi = createBookingApi(apiClient);
 
 // Resilient fallback for Travel Guide media upload in case Vite dependency prebundle cache lagged
 if (typeof adminApi.uploadTravelGuideImage !== 'function') {

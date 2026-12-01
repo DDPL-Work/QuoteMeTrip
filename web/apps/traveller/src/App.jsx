@@ -15,8 +15,10 @@ import { ProfilePage } from './pages/profile.jsx';
 import { PlanTripPage } from './pages/plan-trip.jsx';
 import { TravelRequestsPage } from './pages/travel-requests.jsx';
 import { TravelRequestDetailPage } from './pages/travel-request-detail.jsx';
+import { TravellerBookingsPage } from './pages/TravellerBookingsPage.jsx';
 import { QuotationDetailPage } from './pages/quotation-detail.jsx';
 import { QuotationComparisonPage } from './pages/quotation-comparison.jsx';
+import { QuoteRequestQuotationsPage } from './pages/quote-request-quotations.jsx';
 
 import { MessagesPage } from './pages/messages.jsx';
 import { ConversationDetailPage } from './pages/conversation-detail.jsx';
@@ -40,6 +42,16 @@ import { NotFoundPage } from './pages/public/NotFoundPage.jsx';
 
 import { AppPreloader } from './components/loading/AppPreloader.jsx';
 import { useAuth } from './features/auth/auth-context.js';
+import { BookingRequestProvider } from './features/booking/BookingRequestContext.jsx';
+
+import { BlueCruiseBookingPage } from './pages/book/BlueCruiseBookingPage.jsx';
+import { FullTurkeyBookingPage } from './pages/book/FullTurkeyBookingPage.jsx';
+import { HotelsBookingPage } from './pages/book/HotelsBookingPage.jsx';
+import { VehicleDriverBookingPage } from './pages/book/VehicleDriverBookingPage.jsx';
+import { GuideActivitiesBookingPage } from './pages/book/GuideActivitiesBookingPage.jsx';
+import { AirportTransferBookingPage } from './pages/book/AirportTransferBookingPage.jsx';
+import { MultiServiceBookingPage } from './pages/book/MultiServiceBookingPage.jsx';
+import { BookingSuccessPage } from './pages/book/BookingSuccessPage.jsx';
 
 function AppBootstrapWrapper({ children }) {
   const { isLoading } = useAuth();
@@ -111,120 +123,155 @@ function App() {
         <AuthProvider role="traveller">
           <ToastProvider>
             <AppBootstrapWrapper>
-              <TripProvider>
-                <Routes>
-                  {/* Public Website Routes */}
-                  <Route element={<PublicLayout />}>
-                    {/* Main public pages */}
-                    <Route path="/" element={<PublicHomePage />} />
-                    <Route path="/how-it-works" element={<HowItWorksPage />} />
-                    <Route path="/about-us" element={<AboutPage />} />
-                    <Route path="/contact" element={<ContactPage />} />
+              <BookingRequestProvider>
+                <TripProvider>
+                  <Routes>
+                    {/* Public Website Routes */}
+                    <Route element={<PublicLayout />}>
+                      {/* Main public pages */}
+                      <Route path="/" element={<PublicHomePage />} />
+                      <Route path="/how-it-works" element={<HowItWorksPage />} />
+                      <Route path="/about-us" element={<AboutPage />} />
+                      <Route path="/contact" element={<ContactPage />} />
 
-                    {/* Destinations */}
-                    <Route path="/destinations" element={<DestinationsPage />} />
-                    <Route path="/destinations/:countrySlug" element={<DestinationCountryOrRedirect />} />
+                      {/* Destinations */}
+                      <Route path="/destinations" element={<DestinationsPage />} />
+                      <Route
+                        path="/destinations/:countrySlug"
+                        element={<DestinationCountryOrRedirect />}
+                      />
+                      <Route
+                        path="/destinations/:countrySlug/:destinationSlug"
+                        element={<DestinationDetailPage />}
+                      />
+
+                      {/* Travel services */}
+                      <Route path="/travel-services" element={<TravelServicesPage />} />
+                      <Route
+                        path="/travel-services/:serviceSlug"
+                        element={<TravelServiceDetailPage />}
+                      />
+
+                      {/* Dedicated Service Booking Forms & Multi-Service Quote Request 2.0 */}
+                      <Route path="/book/blue-cruise" element={<BlueCruiseBookingPage />} />
+                      <Route path="/book/full-turkey" element={<FullTurkeyBookingPage />} />
+                      <Route path="/book/hotels" element={<HotelsBookingPage />} />
+                      <Route path="/book/vehicle-driver" element={<VehicleDriverBookingPage />} />
+                      <Route
+                        path="/book/guide-activities"
+                        element={<GuideActivitiesBookingPage />}
+                      />
+                      <Route
+                        path="/book/airport-transfer"
+                        element={<AirportTransferBookingPage />}
+                      />
+                      <Route path="/book/multi-service" element={<MultiServiceBookingPage />} />
+                      <Route path="/book" element={<MultiServiceBookingPage />} />
+                      <Route path="/book/success/:referenceNo" element={<BookingSuccessPage />} />
+
+                      {/* Travel guides */}
+                      <Route path="/travel-guides" element={<TravelGuidePage />} />
+                      <Route path="/travel-guides/:guideSlug" element={<TravelGuideDetailPage />} />
+
+                      {/* Agencies */}
+                      <Route path="/agencies" element={<AgenciesPage />} />
+                      <Route
+                        path="/agencies/turkey"
+                        element={<AgenciesPage locationFilter="turkey" />}
+                      />
+                      <Route
+                        path="/agencies/istanbul"
+                        element={<AgenciesPage locationFilter="istanbul" />}
+                      />
+                      <Route
+                        path="/agencies/cappadocia"
+                        element={<AgenciesPage locationFilter="cappadocia" />}
+                      />
+                      <Route path="/agencies/:locationOrId" element={<AgencyRouteResolver />} />
+
+                      {/* Backward compatibility redirects */}
+                      <Route path="/about" element={<Navigate to="/about-us" replace />} />
+                      <Route
+                        path="/travel-guide"
+                        element={<Navigate to="/travel-guides" replace />}
+                      />
+                      <Route path="/travel-guide/:slug" element={<LegacyTravelGuideRedirect />} />
+
+                      {/* Public 404 Catch-All */}
+                      <Route path="*" element={<NotFoundPage />} />
+                    </Route>
+
+                    {/* Public Auth Entry */}
                     <Route
-                      path="/destinations/:countrySlug/:destinationSlug"
-                      element={<DestinationDetailPage />}
-                    />
-
-                    {/* Travel services */}
-                    <Route path="/travel-services" element={<TravelServicesPage />} />
-                    <Route
-                      path="/travel-services/:serviceSlug"
-                      element={<TravelServiceDetailPage />}
-                    />
-
-                    {/* Travel guides */}
-                    <Route path="/travel-guides" element={<TravelGuidePage />} />
-                    <Route
-                      path="/travel-guides/:guideSlug"
-                      element={<TravelGuideDetailPage />}
-                    />
-
-                    {/* Agencies */}
-                    <Route path="/agencies" element={<AgenciesPage />} />
-                    <Route
-                      path="/agencies/turkey"
-                      element={<AgenciesPage locationFilter="turkey" />}
-                    />
-                    <Route
-                      path="/agencies/istanbul"
-                      element={<AgenciesPage locationFilter="istanbul" />}
-                    />
-                    <Route
-                      path="/agencies/cappadocia"
-                      element={<AgenciesPage locationFilter="cappadocia" />}
-                    />
-                    <Route path="/agencies/:locationOrId" element={<AgencyRouteResolver />} />
-
-                    {/* Backward compatibility redirects */}
-                    <Route path="/about" element={<Navigate to="/about-us" replace />} />
-                    <Route path="/travel-guide" element={<Navigate to="/travel-guides" replace />} />
-                    <Route path="/travel-guide/:slug" element={<LegacyTravelGuideRedirect />} />
-
-                    {/* Public 404 Catch-All */}
-                    <Route path="*" element={<NotFoundPage />} />
-                  </Route>
-
-                  {/* Public Auth Entry */}
-                  <Route
-                    path="/login"
-                    element={
-                      <PublicOnly>
-                        <LoginPage />
-                      </PublicOnly>
-                    }
-                  />
-                  <Route
-                    path="/register"
-                    element={
-                      <PublicOnly>
-                        <RegisterPage />
-                      </PublicOnly>
-                    }
-                  />
-
-                  {/* Authenticated Portal Routes */}
-                  <Route
-                    element={
-                      <Guarded>
-                        <TravellerAppLayout />
-                      </Guarded>
-                    }
-                  >
-                    <Route path="/app" element={<DashboardPage />} />
-                    <Route path="/dashboard" element={<DashboardPage />} />
-                    <Route path="/profile" element={<ProfilePage />} />
-                    <Route path="/app/profile" element={<ProfilePage />} />
-                    <Route path="/plan-trip" element={<PlanTripPage />} />
-                    <Route path="/app/plan-trip" element={<PlanTripPage />} />
-                    <Route path="/travel-requests" element={<TravelRequestsPage />} />
-                    <Route path="/app/travel-requests" element={<TravelRequestsPage />} />
-                    <Route path="/travel-requests/:id" element={<TravelRequestDetailPage />} />
-                    <Route path="/app/travel-requests/:id" element={<TravelRequestDetailPage />} />
-                    <Route
-                      path="/travel-requests/:requestId/compare"
-                      element={<QuotationComparisonPage />}
+                      path="/login"
+                      element={
+                        <PublicOnly>
+                          <LoginPage />
+                        </PublicOnly>
+                      }
                     />
                     <Route
-                      path="/app/travel-requests/:requestId/compare"
-                      element={<QuotationComparisonPage />}
+                      path="/register"
+                      element={
+                        <PublicOnly>
+                          <RegisterPage />
+                        </PublicOnly>
+                      }
                     />
-                    <Route path="/quotations/:id" element={<QuotationDetailPage />} />
-                    <Route path="/app/quotations/:id" element={<QuotationDetailPage />} />
-                    <Route path="/messages" element={<MessagesPage />} />
-                    <Route path="/app/messages" element={<MessagesPage />} />
-                    <Route path="/messages/:id" element={<ConversationDetailPage />} />
-                    <Route path="/app/messages/:id" element={<ConversationDetailPage />} />
-                    <Route path="/jobs" element={<JobsPage />} />
-                    <Route path="/app/jobs" element={<JobsPage />} />
-                    <Route path="/jobs/:id" element={<JobDetailPage />} />
-                    <Route path="/app/jobs/:id" element={<JobDetailPage />} />
-                  </Route>
-                </Routes>
-              </TripProvider>
+
+                    {/* Authenticated Portal Routes */}
+                    <Route
+                      element={
+                        <Guarded>
+                          <TravellerAppLayout />
+                        </Guarded>
+                      }
+                    >
+                      <Route path="/app" element={<DashboardPage />} />
+                      <Route path="/dashboard" element={<DashboardPage />} />
+                      <Route path="/profile" element={<ProfilePage />} />
+                      <Route path="/app/profile" element={<ProfilePage />} />
+                      <Route path="/plan-trip" element={<PlanTripPage />} />
+                      <Route path="/app/plan-trip" element={<PlanTripPage />} />
+                      <Route path="/travel-requests" element={<TravelRequestsPage />} />
+                      <Route path="/app/travel-requests" element={<TravelRequestsPage />} />
+                      <Route path="/bookings" element={<TravellerBookingsPage />} />
+                      <Route path="/app/bookings" element={<TravellerBookingsPage />} />
+                      <Route path="/travel-requests/:id" element={<TravelRequestDetailPage />} />
+                      <Route
+                        path="/app/travel-requests/:id"
+                        element={<TravelRequestDetailPage />}
+                      />
+                      <Route
+                        path="/travel-requests/:requestId/compare"
+                        element={<QuotationComparisonPage />}
+                      />
+                      <Route
+                        path="/app/travel-requests/:requestId/compare"
+                        element={<QuotationComparisonPage />}
+                      />
+                      <Route path="/quotations/:id" element={<QuotationDetailPage />} />
+                      <Route path="/app/quotations/:id" element={<QuotationDetailPage />} />
+                      <Route
+                        path="/quote-requests/:quoteRequestId/quotations"
+                        element={<QuoteRequestQuotationsPage />}
+                      />
+                      <Route
+                        path="/app/quote-requests/:quoteRequestId/quotations"
+                        element={<QuoteRequestQuotationsPage />}
+                      />
+                      <Route path="/messages" element={<MessagesPage />} />
+                      <Route path="/app/messages" element={<MessagesPage />} />
+                      <Route path="/messages/:id" element={<ConversationDetailPage />} />
+                      <Route path="/app/messages/:id" element={<ConversationDetailPage />} />
+                      <Route path="/jobs" element={<JobsPage />} />
+                      <Route path="/app/jobs" element={<JobsPage />} />
+                      <Route path="/jobs/:id" element={<JobDetailPage />} />
+                      <Route path="/app/jobs/:id" element={<JobDetailPage />} />
+                    </Route>
+                  </Routes>
+                </TripProvider>
+              </BookingRequestProvider>
             </AppBootstrapWrapper>
           </ToastProvider>
         </AuthProvider>

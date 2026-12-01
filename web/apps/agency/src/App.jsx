@@ -11,6 +11,7 @@ import { IncomingRequestsPage } from './pages/incoming-requests.jsx';
 import { AgencyRequestDetailPage } from './pages/request-detail.jsx';
 import { CreateQuotationPage } from './pages/create-quotation.jsx';
 import { MyQuotationsPage } from './pages/my-quotations.jsx';
+import { AgencyBookingsPage } from './pages/AgencyBookingsPage.jsx';
 import { QuotationDetailPage } from './pages/quotation-detail.jsx';
 import { QuotationEditPage } from './pages/quotation-edit.jsx';
 import { MessagesPage } from './pages/messages.jsx';
@@ -95,6 +96,14 @@ function App() {
               element={
                 <Guarded>
                   <MyQuotationsPage />
+                </Guarded>
+              }
+            />
+            <Route
+              path="/bookings"
+              element={
+                <Guarded>
+                  <AgencyBookingsPage />
                 </Guarded>
               }
             />

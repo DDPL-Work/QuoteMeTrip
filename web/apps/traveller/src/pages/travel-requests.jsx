@@ -28,8 +28,12 @@ import {
   getTravelRequestDisplayName,
   formatRequestIdentifier,
 } from '@troublefree/ui';
-import { travelRequestApi } from '../lib/api.js';
+import { travelRequestApi, quoteRequestApi } from '../lib/api.js';
 import { MotionPage } from '../components/motion/MotionPage.jsx';
+import {
+  QUOTE_REQUEST_STATUS_META,
+  SERVICE_DISPLAY_NAMES,
+} from '../features/booking/quoteRequestHelpers.js';
 
 function formatDateRange(start, end) {
   if (!start) return 'Flexible Dates';
@@ -39,6 +43,7 @@ function formatDateRange(start, end) {
 
 export function TravelRequestsPage() {
   const [items, setItems] = useState([]);
+  const [quoteRequests, setQuoteRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [filterStatus, setFilterStatus] = useState('ALL');
@@ -50,9 +55,26 @@ export function TravelRequestsPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await travelRequestApi.list();
-      const list = Array.isArray(data) ? data : data?.requests ?? data?.items ?? [];
-      setItems(list);
+      const [classicRes, masterRes] = await Promise.allSettled([
+        travelRequestApi.list(),
+        typeof quoteRequestApi?.getMyRequests === 'function'
+          ? quoteRequestApi.getMyRequests()
+          : Promise.resolve([]),
+      ]);
+
+      if (classicRes.status === 'fulfilled') {
+        const data = classicRes.value;
+        const list = Array.isArray(data) ? data : (data?.requests ?? data?.items ?? []);
+        setItems(list);
+      } else {
+        throw classicRes.reason;
+      }
+
+      if (masterRes.status === 'fulfilled') {
+        const qData = masterRes.value;
+        const qList = Array.isArray(qData) ? qData : (qData?.items ?? qData?.quoteRequests ?? []);
+        setQuoteRequests(qList);
+      }
     } catch (e) {
       setError(e?.message ?? 'Failed to load travel requests.');
     } finally {
@@ -67,15 +89,25 @@ export function TravelRequestsPage() {
   const metrics = useMemo(() => {
     const total = items.length;
     const submitted = items.filter((r) => r.status === 'submitted').length;
-    const quoted = items.filter((r) => r.status === 'quoted' || (r.quotesCount && r.quotesCount > 0) || (r.quotationsCount && r.quotationsCount > 0)).length;
-    const accepted = items.filter((r) => r.status === 'accepted' || r.status === 'job_created').length;
+    const quoted = items.filter(
+      (r) =>
+        r.status === 'quoted' ||
+        (r.quotesCount && r.quotesCount > 0) ||
+        (r.quotationsCount && r.quotationsCount > 0),
+    ).length;
+    const accepted = items.filter(
+      (r) => r.status === 'accepted' || r.status === 'job_created',
+    ).length;
     return { total, submitted, quoted, accepted };
   }, [items]);
 
   const filteredItems = useMemo(() => {
     return items.filter((r) => {
       if (filterStatus === 'QUOTED') {
-        const isQuoted = r.status === 'quoted' || (r.quotesCount && r.quotesCount > 0) || (r.quotationsCount && r.quotationsCount > 0);
+        const isQuoted =
+          r.status === 'quoted' ||
+          (r.quotesCount && r.quotesCount > 0) ||
+          (r.quotationsCount && r.quotationsCount > 0);
         if (!isQuoted) return false;
       } else if (filterStatus !== 'ALL' && r.status !== filterStatus.toLowerCase()) {
         return false;
@@ -86,7 +118,12 @@ export function TravelRequestsPage() {
         const idStr = String(r.id);
         const refStr = formatRequestIdentifier(r.id).toLowerCase();
         const pkg = (r.packageType || '').toLowerCase();
-        return disp.includes(query) || idStr.includes(query) || refStr.includes(query) || pkg.includes(query);
+        return (
+          disp.includes(query) ||
+          idStr.includes(query) ||
+          refStr.includes(query) ||
+          pkg.includes(query)
+        );
       }
       return true;
     });
@@ -101,7 +138,7 @@ export function TravelRequestsPage() {
       toast.success(
         isArchived
           ? `Request ${formatRequestIdentifier(requestToDelete.id)} archived from your workspace.`
-          : `Draft ${formatRequestIdentifier(requestToDelete.id)} deleted successfully.`
+          : `Draft ${formatRequestIdentifier(requestToDelete.id)} deleted successfully.`,
       );
       setRequestToDelete(null);
       await loadRequests();
@@ -120,12 +157,131 @@ export function TravelRequestsPage() {
           subtitle="Your central travel workspace: track requests, compare quotes, chat with agencies, and manage bookings."
           actions={
             <Link to="/plan-trip">
-              <Button variant="primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <Button
+                variant="primary"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+              >
                 <FiPlus size={16} /> Plan New Trip
               </Button>
             </Link>
           }
         />
+
+        {/* Multi-Service Master Quote Requests (B3) */}
+        {!loading && quoteRequests.length > 0 && (
+          <section
+            aria-label="Multi-Service Quote Requests"
+            style={{
+              background: '#fff',
+              border: '1px solid var(--tf-portal-border, #E2DCD1)',
+              borderRadius: '12px',
+              padding: '20px',
+              marginBottom: '24px',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '12px',
+                marginBottom: '14px',
+              }}
+            >
+              <h2 style={{ margin: 0, fontSize: '1.1rem', color: '#13291C' }}>
+                Multi-Service Quote Requests ({quoteRequests.length})
+              </h2>
+              <Link to="/book/multi-service">
+                <Button variant="secondary" style={{ fontSize: '0.85rem' }}>
+                  + New Multi-Service Request
+                </Button>
+              </Link>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {quoteRequests.map((qr) => {
+                const meta = QUOTE_REQUEST_STATUS_META[qr.status] || {
+                  label: qr.status,
+                  bg: '#F1F5F9',
+                  color: '#334155',
+                };
+                return (
+                  <div
+                    key={qr.id ?? qr.referenceNo}
+                    style={{
+                      border: '1px solid #E2E8F0',
+                      borderRadius: '10px',
+                      padding: '14px 16px',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      backgroundColor: '#F8FAFC',
+                    }}
+                  >
+                    <div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <strong style={{ color: '#0F172A' }}>{qr.referenceNo}</strong>
+                        <span
+                          style={{
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            padding: '2px 10px',
+                            borderRadius: '999px',
+                            backgroundColor: meta.bg,
+                            color: meta.color,
+                          }}
+                        >
+                          {meta.label}
+                        </span>
+                      </div>
+                      <div
+                        style={{
+                          fontSize: '0.9rem',
+                          fontWeight: 600,
+                          color: '#334155',
+                          marginTop: '4px',
+                        }}
+                      >
+                        {qr.title || 'Multi-Service Travel Request'}
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: '#64748B', marginTop: '4px' }}>
+                        {(qr.services || [])
+                          .map((s) => SERVICE_DISPLAY_NAMES[s.serviceType] || s.serviceType)
+                          .join(' • ') || 'No services added yet'}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      {qr.status === 'draft' ? (
+                        <Link
+                          to={`/book/multi-service?draft=${encodeURIComponent(qr.referenceNo)}`}
+                        >
+                          <Button variant="primary" style={{ fontSize: '0.85rem' }}>
+                            Resume Draft
+                          </Button>
+                        </Link>
+                      ) : (
+                        <Link to={`/quote-requests/${qr.id}/quotations`}>
+                          <Button variant="primary" style={{ fontSize: '0.85rem' }}>
+                            Compare & Select Offers
+                          </Button>
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Metrics Row */}
         <div
@@ -147,7 +303,13 @@ export function TravelRequestsPage() {
             <div style={{ color: 'var(--tf-portal-text-muted, #4E5754)', fontSize: '0.85rem' }}>
               Total Requests
             </div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--tf-portal-green, #147D33)' }}>
+            <div
+              style={{
+                fontSize: '1.6rem',
+                fontWeight: 700,
+                color: 'var(--tf-portal-green, #147D33)',
+              }}
+            >
               {metrics.total}
             </div>
           </div>
@@ -163,7 +325,13 @@ export function TravelRequestsPage() {
             <div style={{ color: 'var(--tf-portal-text-muted, #4E5754)', fontSize: '0.85rem' }}>
               Submitted / Open
             </div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--tf-portal-text-primary, #13291C)' }}>
+            <div
+              style={{
+                fontSize: '1.6rem',
+                fontWeight: 700,
+                color: 'var(--tf-portal-text-primary, #13291C)',
+              }}
+            >
               {metrics.submitted}
             </div>
           </div>
@@ -273,7 +441,11 @@ export function TravelRequestsPage() {
             <Skeleton height="130px" borderRadius="12px" />
           </div>
         ) : error ? (
-          <ErrorState title="Could not load travel requests" message={error} onRetry={loadRequests} />
+          <ErrorState
+            title="Could not load travel requests"
+            message={error}
+            onRetry={loadRequests}
+          />
         ) : filteredItems.length === 0 ? (
           <EmptyState
             icon={<FiInbox size={40} />}
@@ -294,8 +466,13 @@ export function TravelRequestsPage() {
             {filteredItems.map((r) => {
               const displayName = getTravelRequestDisplayName(r);
               const refId = formatRequestIdentifier(r.id);
-              const dateRange = formatDateRange(r.startDate || r.travelStartDate, r.endDate || r.travelEndDate);
-              const travellersCount = r.numberOfTravellers ? `${r.numberOfTravellers} Traveller(s)` : `${r.travellerCount || 1} Traveller(s)`;
+              const dateRange = formatDateRange(
+                r.startDate || r.travelStartDate,
+                r.endDate || r.travelEndDate,
+              );
+              const travellersCount = r.numberOfTravellers
+                ? `${r.numberOfTravellers} Traveller(s)`
+                : `${r.travellerCount || 1} Traveller(s)`;
               const quotesCount = r.quotesCount ?? r.quotationsCount ?? 0;
               const luggage = r.luggageCount ? `${r.luggageCount} bags` : null;
 
@@ -317,7 +494,15 @@ export function TravelRequestsPage() {
                   }}
                 >
                   <div style={{ flex: '1 1 min(100%, 320px)', minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '8px',
+                        marginBottom: '8px',
+                      }}
+                    >
                       <span
                         style={{
                           fontSize: '0.8rem',
@@ -332,7 +517,18 @@ export function TravelRequestsPage() {
                       >
                         {refId}
                       </span>
-                      <span style={{ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', border: 0 }}>
+                      <span
+                        style={{
+                          position: 'absolute',
+                          width: '1px',
+                          height: '1px',
+                          padding: 0,
+                          margin: '-1px',
+                          overflow: 'hidden',
+                          clip: 'rect(0, 0, 0, 0)',
+                          border: 0,
+                        }}
+                      >
                         {`Request #${r.id} (${r.status})`}
                       </span>
                       <StatusBadge status={r.status} />
@@ -424,18 +620,29 @@ export function TravelRequestsPage() {
                   >
                     {r.latestQuotePrice && (
                       <div style={{ textAlign: 'left', fontSize: '0.85rem', width: '100%' }}>
-                        <span style={{ color: '#717D79', display: 'block', fontSize: '0.75rem' }}>Latest Quote</span>
+                        <span style={{ color: '#717D79', display: 'block', fontSize: '0.75rem' }}>
+                          Latest Quote
+                        </span>
                         <strong style={{ fontSize: '1.15rem', color: '#147D33' }}>
-                          {r.latestQuoteCurrency || '$'} {Number(r.latestQuotePrice).toLocaleString()}
+                          {r.latestQuoteCurrency || '$'}{' '}
+                          {Number(r.latestQuotePrice).toLocaleString()}
                         </strong>
                       </div>
                     )}
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Link to={`/travel-requests/${r.id}`} aria-label={`Open Request ${refId} Workspace`}>
+                      <Link
+                        to={`/travel-requests/${r.id}`}
+                        aria-label={`Open Request ${refId} Workspace`}
+                      >
                         <Button
                           variant="primary"
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '9px 18px' }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '9px 18px',
+                          }}
                         >
                           <span>Open Workspace</span>
                           <FiArrowRight size={14} />
@@ -468,19 +675,19 @@ export function TravelRequestsPage() {
           <ConfirmDialog
             isOpen={Boolean(requestToDelete)}
             title={
-              (requestToDelete.quotesCount > 0 || requestToDelete.status !== 'draft')
+              requestToDelete.quotesCount > 0 || requestToDelete.status !== 'draft'
                 ? 'Archive Travel Request?'
                 : 'Delete Travel Request?'
             }
             message={
-              (requestToDelete.quotesCount > 0 || requestToDelete.status !== 'draft')
+              requestToDelete.quotesCount > 0 || requestToDelete.status !== 'draft'
                 ? `Request "${getTravelRequestDisplayName(requestToDelete)}" (${formatRequestIdentifier(requestToDelete.id)}) has received quotations or has been submitted. It will be safely archived from your active workspace.`
                 : `Are you sure you want to permanently delete draft request "${getTravelRequestDisplayName(requestToDelete)}" (${formatRequestIdentifier(requestToDelete.id)})?`
             }
             confirmText={
               deleting
                 ? 'Processing…'
-                : (requestToDelete.quotesCount > 0 || requestToDelete.status !== 'draft')
+                : requestToDelete.quotesCount > 0 || requestToDelete.status !== 'draft'
                   ? 'Archive Request'
                   : 'Delete Permanently'
             }

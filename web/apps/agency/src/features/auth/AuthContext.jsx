@@ -85,6 +85,10 @@ export function AuthProvider({ role, loginPath = '/login', children }) {
     }
   }, [clearSession, navigate, loginPath]);
 
+  const updateUser = useCallback((patch) => {
+    setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+  }, []);
+
   const value = useMemo(
     () => ({
       user,
@@ -97,8 +101,9 @@ export function AuthProvider({ role, loginPath = '/login', children }) {
       register,
       googleLogin,
       logout,
+      updateUser,
     }),
-    [user, role, isLoading, login, register, googleLogin, logout],
+    [user, role, isLoading, login, register, googleLogin, logout, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

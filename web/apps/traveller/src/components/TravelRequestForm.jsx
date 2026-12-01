@@ -16,6 +16,7 @@ import {
   FiMapPin,
 } from 'react-icons/fi';
 import { validateRequestInput } from '../features/trip/validation.js';
+import { CountryAutocomplete } from './CountryAutocomplete.jsx';
 
 function calculateEndDate(startDateStr, durationDays) {
   if (!startDateStr || !durationDays || durationDays < 1) return '';
@@ -222,7 +223,7 @@ export function TravelRequestForm({
           {/* Destination Country */}
           <div>
             <label
-              htmlFor="destination-country-select"
+              htmlFor="destination-country-autocomplete"
               style={{
                 fontSize: '13px',
                 fontWeight: '700',
@@ -231,32 +232,18 @@ export function TravelRequestForm({
                 marginBottom: '6px',
               }}
             >
-              Destination Country
+              Destination Country (Google Connected)
             </label>
-            <select
-              id="destination-country-select"
-              aria-label="Destination Country"
+            <CountryAutocomplete
+              id="destination-country-autocomplete"
               value={form.destinationCountry || 'Türkiye'}
-              onChange={(e) => setField('destinationCountry', e.target.value)}
-              style={{
-                width: '100%',
-                padding: '12px 14px',
-                borderRadius: '10px',
-                border: '1px solid #D5CDBF',
-                fontSize: '14px',
-                background: '#FFFBF3',
-                color: '#13291C',
-                outline: 'none',
-                boxSizing: 'border-box',
-                cursor: 'pointer',
+              onChange={(val) => setField('destinationCountry', val)}
+              onSelect={(countryObj) => {
+                if (countryObj?.name) {
+                  setField('destinationCountry', countryObj.name);
+                }
               }}
-            >
-              {['Türkiye', 'Italy', 'Greece'].map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           {/* Chosen Duration */}

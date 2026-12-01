@@ -100,6 +100,22 @@ export function createApiClient({ baseURL, onUnauthorized, transport } = {}) {
     (response) => response,
     async (error) => {
       const { config, response } = error || {};
+      const status = response?.status;
+      const errorCode = response?.data?.error?.code || response?.data?.code;
+
+      if (
+        status === 403 &&
+        (errorCode === 'AUTH_EMAIL_NOT_VERIFIED' || errorCode === 'EMAIL_NOT_VERIFIED')
+      ) {
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+          window.dispatchEvent(
+            new CustomEvent('qmt:auth:email-not-verified', {
+              detail: { message: response?.data?.error?.message || response?.data?.message },
+            }),
+          );
+        }
+      }
+
       const isUnauthorized = response?.status === UNAUTHORIZED;
       const canRetry =
         isUnauthorized &&
@@ -190,6 +206,9 @@ export function createAuthApi(client) {
     forgotPassword: (input) => unwrap(http.post('/api/v1/auth/forgot-password', input)),
     verifyResetOtp: (input) => unwrap(http.post('/api/v1/auth/verify-reset-otp', input)),
     resetPassword: (input) => unwrap(http.post('/api/v1/auth/reset-password', input)),
+    sendVerificationOtp: (input = {}) => unwrap(http.post('/api/v1/auth/send-verification-otp', input)),
+    verifyEmail: (input) => unwrap(http.post('/api/v1/auth/verify-email', input)),
+    resendVerification: (input = {}) => unwrap(http.post('/api/v1/auth/resend-verification', input)),
   };
 }
 
@@ -583,6 +602,36 @@ export function createAdminApi(client) {
       unwrap(http.get('/api/v1/admin/ratings', { params })),
     getRatingSummary: (params = {}) =>
       unwrap(http.get('/api/v1/admin/ratings/summary', { params })),
+
+    // Travel Services Admin (Phase 1)
+    listTravelServices: (params = {}) =>
+      unwrap(http.get('/api/v1/admin/travel-services', { params })),
+    getTravelServiceById: (id) =>
+      unwrap(http.get(`/api/v1/admin/travel-services/${id}`)),
+    createTravelService: (data) =>
+      unwrap(http.post('/api/v1/admin/travel-services', data)),
+    updateTravelService: (id, data) =>
+      unwrap(http.put(`/api/v1/admin/travel-services/${id}`, data)),
+    toggleTravelServiceStatus: (id, status) =>
+      unwrap(http.patch(`/api/v1/admin/travel-services/${id}/status`, status)),
+    deleteTravelService: (id) =>
+      unwrap(http.delete(`/api/v1/admin/travel-services/${id}`)),
+    reorderTravelServices: (items) =>
+      unwrap(http.put('/api/v1/admin/travel-services/reorder', { items })),
+
+    // Hero CTAs Admin (Phase 1)
+    listHeroCtas: () =>
+      unwrap(http.get('/api/v1/admin/hero-ctas')),
+    getHeroCtaById: (id) =>
+      unwrap(http.get(`/api/v1/admin/hero-ctas/${id}`)),
+    createHeroCta: (data) =>
+      unwrap(http.post('/api/v1/admin/hero-ctas', data)),
+    updateHeroCta: (id, data) =>
+      unwrap(http.put(`/api/v1/admin/hero-ctas/${id}`, data)),
+    deleteHeroCta: (id) =>
+      unwrap(http.delete(`/api/v1/admin/hero-ctas/${id}`)),
+    reorderHeroCtas: (items) =>
+      unwrap(http.put('/api/v1/admin/hero-ctas/reorder', { items })),
   };
 }
 
@@ -691,5 +740,130 @@ export function createTranslationApi(client) {
     translateTransient: ({ text, sourceLanguage = 'en', targetLanguage = 'tr' }) =>
       unwrap(http.post('/api/v1/translations/transient', { text, sourceLanguage, targetLanguage })),
     getStats: () => unwrap(http.get('/api/v1/translations/stats')),
+
+    // Quote Requests (Phase 2)
+    listQuoteRequests: (params = {}) =>
+      unwrap(http.get('/api/v1/admin/quote-requests', { params })),
+    getQuoteRequestById: (id) =>
+      unwrap(http.get(`/api/v1/admin/quote-requests/${id}`)),
+    updateQuoteRequestStatus: (id, payload) =>
+      unwrap(http.patch(`/api/v1/admin/quote-requests/${id}/status`, payload)),
+  };
+}
+
+/**
+ * Travel Services & Hero CTA public resource calls (Phase 1).
+ */
+export function createTravelServicesApi(client) {
+  const { http } = client;
+
+  async function unwrap(promise) {
+    try {
+      const response = await promise;
+      return response.data?.data !== undefined ? response.data.data : response.data;
+    } catch (error) {
+      throw toApiError(error);
+    }
+  }
+
+  return {
+    getServices: () => unwrap(http.get('/api/v1/travel-services')),
+    getServiceBySlug: (slug) => unwrap(http.get(`/api/v1/travel-services/${slug}`)),
+    getHeroCtas: () => unwrap(http.get('/api/v1/hero-ctas')),
+  };
+}
+
+/**
+ * Quote Requests 2.0 public & customer API (Phase 2).
+ */
+export function createQuoteRequestApi(client) {
+  const { http } = client;
+
+  async function unwrap(promise) {
+    try {
+      const response = await promise;
+      return response.data?.data !== undefined ? response.data.data : response.data;
+    } catch (error) {
+      throw toApiError(error);
+    }
+  }
+
+  return {
+    create: (payload, idempotencyKey = null) =>
+      unwrap(
+        http.post('/api/v1/quote-requests', payload, {
+          headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+        }),
+      ),
+    getByReferenceOrId: (referenceOrId) =>
+      unwrap(http.get(`/api/v1/quote-requests/${referenceOrId}`)),
+    getMyRequests: () => unwrap(http.get('/api/v1/quote-requests/my')),
+  };
+}
+
+/**
+ * Booking Handoff, Commission & Payment workflow API (Phase 4).
+ */
+export function createBookingApi(client) {
+  const { http } = client;
+
+  async function unwrap(promise) {
+    try {
+      const response = await promise;
+      return response.data?.data !== undefined ? response.data.data : response.data;
+    } catch (error) {
+      throw toApiError(error);
+    }
+  }
+
+  return {
+    initiateBooking: (payload) => unwrap(http.post('/api/v1/bookings/initiate', payload)),
+    listBookings: (params = {}) => unwrap(http.get('/api/v1/bookings', { params })),
+    getBookingById: (id) => unwrap(http.get(`/api/v1/bookings/${id}`)),
+    confirmBooking: (id) => unwrap(http.post(`/api/v1/bookings/${id}/confirm`)),
+    rejectBooking: (id, payload) => unwrap(http.post(`/api/v1/bookings/${id}/reject`, payload)),
+    updateBookingStatus: (id, payload) => unwrap(http.patch(`/api/v1/bookings/${id}/status`, payload)),
+    recordPayment: (id, payload) => unwrap(http.post(`/api/v1/bookings/${id}/payments`, payload)),
+    // B7.3 Partner service-item lifecycle & retrieval
+    listPartnerAssignedBookings: (params = {}) =>
+      unwrap(http.get('/api/v1/bookings/partner/assigned', { params })),
+    getPartnerAssignedBooking: (bookingId) =>
+      unwrap(http.get(`/api/v1/bookings/partner/assigned/${bookingId}`)),
+    confirmServiceItem: (bookingId, serviceItemId, payload = {}) =>
+      unwrap(http.post(`/api/v1/bookings/${bookingId}/service-items/${serviceItemId}/confirm`, payload)),
+    rejectServiceItem: (bookingId, serviceItemId, payload) =>
+      unwrap(http.post(`/api/v1/bookings/${bookingId}/service-items/${serviceItemId}/reject`, payload)),
+    // B7.4 Modification & Cancellation Requests
+    createModificationRequest: (bookingId, payload) =>
+      unwrap(http.post(`/api/v1/bookings/${bookingId}/modification-requests`, payload)),
+    createCancellationRequest: (bookingId, payload) =>
+      unwrap(http.post(`/api/v1/bookings/${bookingId}/cancellation-requests`, payload)),
+    listBookingChangeRequests: (bookingId) =>
+      unwrap(http.get(`/api/v1/bookings/${bookingId}/change-requests`)),
+    withdrawChangeRequest: (bookingId, changeRequestId, payload = {}) =>
+      unwrap(http.post(`/api/v1/bookings/${bookingId}/change-requests/${changeRequestId}/withdraw`, payload)),
+    listPartnerChangeRequests: (bookingId) =>
+      unwrap(http.get(`/api/v1/bookings/partner/assigned/${bookingId}/change-requests`)),
+    respondPartnerChangeRequest: (bookingId, changeRequestId, payload) =>
+      unwrap(http.post(`/api/v1/bookings/partner/assigned/${bookingId}/change-requests/${changeRequestId}/respond`, payload)),
+    listAdminChangeRequests: (params = {}) =>
+      unwrap(http.get('/api/v1/admin/booking-change-requests', { params })),
+    approveAdminChangeRequest: (changeRequestId, payload = {}) =>
+      unwrap(http.post(`/api/v1/admin/booking-change-requests/${changeRequestId}/approve`, payload)),
+    declineAdminChangeRequest: (changeRequestId, payload) =>
+      unwrap(http.post(`/api/v1/admin/booking-change-requests/${changeRequestId}/decline`, payload)),
+    // B7.5 Service completion & payment visibility/reconciliation
+    completeServiceItem: (bookingId, serviceItemId, payload = {}) =>
+      unwrap(http.post(`/api/v1/bookings/${bookingId}/service-items/${serviceItemId}/complete`, payload)),
+    getBookingPayments: (bookingId) =>
+      unwrap(http.get(`/api/v1/bookings/${bookingId}/payments`)),
+    createPendingPayment: (bookingId, payload) =>
+      unwrap(http.post(`/api/v1/bookings/${bookingId}/payments/pending`, payload)),
+    reconcileBookingPayment: (bookingId, paymentId, payload) =>
+      unwrap(http.post(`/api/v1/bookings/${bookingId}/payments/${paymentId}/reconcile`, payload)),
+    getAgencyCommissions: (params = {}) => unwrap(http.get('/api/v1/agency/commissions', { params })),
+    getAgencyCommissionSummary: (params = {}) => unwrap(http.get('/api/v1/agency/commissions/summary', { params })),
+    getAdminCommissions: (params = {}) => unwrap(http.get('/api/v1/admin/commissions', { params })),
+    getAdminCommissionSummary: (params = {}) => unwrap(http.get('/api/v1/admin/commissions/summary', { params })),
   };
 }

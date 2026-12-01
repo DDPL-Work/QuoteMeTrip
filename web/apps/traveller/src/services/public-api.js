@@ -13,7 +13,7 @@ import {
   MOCK_GUIDES,
   MOCK_AGENCIES,
 } from '../data/public-data.js';
-import { travelGuideApi } from '../lib/api.js';
+import { travelGuideApi, travelServicesApi } from '../lib/api.js';
 
 // Normalized slug mapping for backward compatibility and aliases
 const DESTINATION_SLUG_ALIASES = {
@@ -102,7 +102,37 @@ export async function getDestinationBySlug(rawSlug, _countrySlug = 'turkey') {
       const related = Array.isArray(articles)
         ? articles.filter((a) => a.destinationId === liveItem.id || a.destinationSlug === slug)
         : [];
-      return { destination: liveItem, relatedGuides: related, services: MOCK_SERVICES };
+
+      const staticMatch = MOCK_DESTINATIONS.find(
+        (d) =>
+          d.slug === slug ||
+          d.slug === rawSlug ||
+          d.name?.toLowerCase() === liveItem.name?.toLowerCase()
+      ) || {};
+
+      const mergedDestination = {
+        country: 'Turkey',
+        countrySlug: 'turkey',
+        region: 'Turkey',
+        popularPlaces: [],
+        bestTimeToVisit: 'April - October',
+        relevantServiceSlugs: [],
+        ...staticMatch,
+        ...liveItem,
+        popularPlaces: Array.isArray(liveItem.popularPlaces) && liveItem.popularPlaces.length > 0
+          ? liveItem.popularPlaces
+          : (Array.isArray(staticMatch.popularPlaces) ? staticMatch.popularPlaces : []),
+      };
+
+      const relevantServices = (mergedDestination.relevantServiceSlugs || [])
+        .map((sSlug) => MOCK_SERVICES.find((s) => s.slug === sSlug))
+        .filter(Boolean);
+
+      return {
+        destination: mergedDestination,
+        relatedGuides: related.length > 0 ? related : MOCK_GUIDES.filter((g) => g.destinationSlug === mergedDestination.slug),
+        relevantServices: relevantServices.length > 0 ? relevantServices : MOCK_SERVICES.slice(0, 3),
+      };
     }
   } catch (_err) {
     // Fallback to static
@@ -137,8 +167,56 @@ export async function getDestinationBySlug(rawSlug, _countrySlug = 'turkey') {
   };
 }
 
+export function normalizeTravelService(s) {
+  if (!s) return null;
+  return {
+    id: s.id,
+    serviceCode: s.serviceCode || '',
+    slug: s.slug,
+    name: s.name,
+    title: s.name,
+    tagline: s.shortDescription || s.tagline || '',
+    summary: s.shortDescription || s.description || s.summary || '',
+    description: s.description || s.summary || '',
+    icon: s.icon || 'FiCompass',
+    image: s.featuredImage || s.image || '/images/services/default.jpg',
+    featuredImage: s.featuredImage || null,
+    galleryImages: s.galleryImages || [],
+    features: s.features || [],
+    inclusions: s.inclusions || [],
+    exclusions: s.exclusions || [],
+    highlights: s.features || s.highlights || [],
+    ctaLabel: s.ctaLabel || 'Request Quote',
+    ctaUrl: s.ctaUrl || `/travel-services/${s.slug}`,
+    serviceConfig: s.serviceConfig || {},
+    seoTitle: s.seoTitle || null,
+    seoDescription: s.seoDescription || null,
+    displayOrder: s.displayOrder || 0,
+  };
+}
+
 export async function getTravelServices({ search = '' } = {}) {
   const query = search.toLowerCase().trim();
+
+  try {
+    const liveServices = await travelServicesApi.getServices();
+    if (Array.isArray(liveServices) && liveServices.length > 0) {
+      let results = liveServices.map(normalizeTravelService);
+      if (query) {
+        results = results.filter(
+          (s) =>
+            s.name.toLowerCase().includes(query) ||
+            s.title.toLowerCase().includes(query) ||
+            s.summary.toLowerCase().includes(query) ||
+            s.serviceCode.toLowerCase().includes(query),
+        );
+      }
+      return results;
+    }
+  } catch (_err) {
+    // Graceful fallback to static repository
+  }
+
   if (!query) return MOCK_SERVICES;
   return MOCK_SERVICES.filter(
     (s) =>
@@ -149,14 +227,27 @@ export async function getTravelServices({ search = '' } = {}) {
 }
 
 export async function getTravelServiceBySlug(slug) {
-  const item = MOCK_SERVICES.find((s) => s.slug === slug);
+  const cleanSlug = (slug || '').trim();
+
+  try {
+    const liveService = await travelServicesApi.getServiceBySlug(cleanSlug);
+    if (liveService && liveService.slug) {
+      const normalized = normalizeTravelService(liveService);
+      const relatedDestinations = MOCK_DESTINATIONS.slice(0, 4);
+      return { service: normalized, relatedDestinations };
+    }
+  } catch (_err) {
+    // Graceful fallback to static repository
+  }
+
+  const item = MOCK_SERVICES.find((s) => s.slug === cleanSlug);
   if (!item) {
-    const error = new Error(`Travel service '${slug}' not found.`);
+    const error = new Error(`Travel service '${cleanSlug}' not found.`);
     error.status = 404;
     throw error;
   }
   const relatedDestinations = MOCK_DESTINATIONS.filter(
-    (d) => d.relevantServiceSlugs?.includes(slug) || true,
+    (d) => d.relevantServiceSlugs?.includes(cleanSlug) || true,
   ).slice(0, 4);
 
   return { service: item, relatedDestinations };

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   FiX,
   FiCompass,
@@ -17,9 +17,11 @@ import {
   FiChevronDown,
   FiMessageSquare,
   FiSearch,
+  FiNavigation,
 } from 'react-icons/fi';
 import { useI18n } from '@troublefree/i18n';
 import { normalizeScope, serializeSearchToQuery } from '../../features/trip/search-trip-mapping.js';
+import { CountryAutocomplete } from '../CountryAutocomplete.jsx';
 
 export const SUGGESTED_ACTIVITIES = [
   'Historical & Ancient Sites',
@@ -35,6 +37,16 @@ export const SUGGESTED_ACTIVITIES = [
 ];
 
 export const SERVICE_CONFIGS = {
+  'blue_cruise': {
+    id: 'blue_cruise',
+    title: 'Blue Cruise Charter',
+    icon: FiCompass,
+    tagline: 'Sail the turquoise Mediterranean & Aegean coast on private or cabin gulets.',
+    badge: 'Maritime Journey',
+    color: '#0284C7',
+    bgLight: '#F0F9FF',
+    borderLight: '#BAE6FD',
+  },
   'Blue Cruise': {
     id: 'blue_cruise',
     title: 'Blue Cruise Charter',
@@ -44,6 +56,26 @@ export const SERVICE_CONFIGS = {
     color: '#0284C7',
     bgLight: '#F0F9FF',
     borderLight: '#BAE6FD',
+  },
+  'full_package': {
+    id: 'full_package',
+    title: 'Full Custom Package',
+    icon: FiBriefcase,
+    tagline: 'Complete door-to-door itinerary with hotels, private transfers, and excursions.',
+    badge: 'All-Inclusive Planning',
+    color: '#15803D',
+    bgLight: '#F0FDF4',
+    borderLight: '#BBF7D0',
+  },
+  'Full Package': {
+    id: 'full_package',
+    title: 'Full Custom Package',
+    icon: FiBriefcase,
+    tagline: 'Complete door-to-door itinerary with hotels, private transfers, and excursions.',
+    badge: 'All-Inclusive Planning',
+    color: '#15803D',
+    bgLight: '#F0FDF4',
+    borderLight: '#BBF7D0',
   },
   'Full package': {
     id: 'full_package',
@@ -55,6 +87,26 @@ export const SERVICE_CONFIGS = {
     bgLight: '#F0FDF4',
     borderLight: '#BBF7D0',
   },
+  'hotel_only': {
+    id: 'hotel_only',
+    title: 'Hotel Only Booking',
+    icon: FiHome,
+    tagline: 'Hand-picked boutique stays, cave suites, beach resorts, and historic villas.',
+    badge: 'Accommodations',
+    color: '#B45309',
+    bgLight: '#FFFBEB',
+    borderLight: '#FDE68A',
+  },
+  'Hotel Only': {
+    id: 'hotel_only',
+    title: 'Hotel Only Booking',
+    icon: FiHome,
+    tagline: 'Hand-picked boutique stays, cave suites, beach resorts, and historic villas.',
+    badge: 'Accommodations',
+    color: '#B45309',
+    bgLight: '#FFFBEB',
+    borderLight: '#FDE68A',
+  },
   'Hotel only': {
     id: 'hotel_only',
     title: 'Hotel Only Booking',
@@ -64,6 +116,26 @@ export const SERVICE_CONFIGS = {
     color: '#B45309',
     bgLight: '#FFFBEB',
     borderLight: '#FDE68A',
+  },
+  'vehicle_driver': {
+    id: 'vehicle_driver',
+    title: 'Vehicle + Chauffeur Transfer',
+    icon: FiTruck,
+    tagline: 'Private executive vans and minivans with licensed professional drivers.',
+    badge: 'Private Transport',
+    color: '#7C3AED',
+    bgLight: '#F5F3FF',
+    borderLight: '#DDD6FE',
+  },
+  'Vehicle + Driver': {
+    id: 'vehicle_driver',
+    title: 'Vehicle + Chauffeur Transfer',
+    icon: FiTruck,
+    tagline: 'Private executive vans and minivans with licensed professional drivers.',
+    badge: 'Private Transport',
+    color: '#7C3AED',
+    bgLight: '#F5F3FF',
+    borderLight: '#DDD6FE',
   },
   'Vehicle + driver': {
     id: 'vehicle_driver',
@@ -75,6 +147,26 @@ export const SERVICE_CONFIGS = {
     bgLight: '#F5F3FF',
     borderLight: '#DDD6FE',
   },
+  'guide_activities': {
+    id: 'guide_activities',
+    title: 'Licensed Guide & Tours',
+    icon: FiMapPin,
+    tagline: 'Private historian guides, balloon flights, cooking classes, and outdoor adventures.',
+    badge: 'Experiences & Tours',
+    color: '#C2410C',
+    bgLight: '#FFF7ED',
+    borderLight: '#FFEDD5',
+  },
+  'Guide & Activities': {
+    id: 'guide_activities',
+    title: 'Licensed Guide & Tours',
+    icon: FiMapPin,
+    tagline: 'Private historian guides, balloon flights, cooking classes, and outdoor adventures.',
+    badge: 'Experiences & Tours',
+    color: '#C2410C',
+    bgLight: '#FFF7ED',
+    borderLight: '#FFEDD5',
+  },
   'Guide & activities': {
     id: 'guide_activities',
     title: 'Licensed Guide & Tours',
@@ -85,19 +177,54 @@ export const SERVICE_CONFIGS = {
     bgLight: '#FFF7ED',
     borderLight: '#FFEDD5',
   },
+  'airport_transfer': {
+    id: 'airport_transfer',
+    title: 'Private Airport Transfer',
+    icon: FiNavigation,
+    tagline: 'Seamless airport pick-up and drop-off with flight tracking and meet & greet.',
+    badge: 'Seamless Arrivals',
+    color: '#0D9488',
+    bgLight: '#F0FDFA',
+    borderLight: '#99F6E4',
+  },
+  'Airport Transfer': {
+    id: 'airport_transfer',
+    title: 'Private Airport Transfer',
+    icon: FiNavigation,
+    tagline: 'Seamless airport pick-up and drop-off with flight tracking and meet & greet.',
+    badge: 'Seamless Arrivals',
+    color: '#0D9488',
+    bgLight: '#F0FDFA',
+    borderLight: '#99F6E4',
+  },
+  'Airport transfer': {
+    id: 'airport_transfer',
+    title: 'Private Airport Transfer',
+    icon: FiNavigation,
+    tagline: 'Seamless airport pick-up and drop-off with flight tracking and meet & greet.',
+    badge: 'Seamless Arrivals',
+    color: '#0D9488',
+    bgLight: '#F0FDFA',
+    borderLight: '#99F6E4',
+  },
 };
+
+const DEFAULT_INITIAL_DATA = Object.freeze({});
 
 export function TripRequestModal({
   isOpen,
   serviceName,
-  initialData = {},
+  initialData = DEFAULT_INITIAL_DATA,
   onClose,
   onSubmit,
 }) {
   const { t } = useI18n();
 
+  const canonicalScope = normalizeScope(serviceName);
   const config =
     SERVICE_CONFIGS[serviceName] ||
+    SERVICE_CONFIGS[canonicalScope] ||
+    SERVICE_CONFIGS['full_package'] ||
     SERVICE_CONFIGS['Full package'];
 
   const Icon = config.icon;
@@ -120,15 +247,19 @@ export function TripRequestModal({
   // Common editable state
   const [destination, setDestination] = useState(initialData.country || 'Türkiye');
   const [startDate, setStartDate] = useState(initialData.startDate || initialData.days?.[0]?.date || '');
-  const [durationText, setDurationText] = useState(String(resolveDurationValue(initialData)));
+  const [durationText, setDurationText] = useState(
+    config.id === 'blue_cruise'
+      ? String(initialData.cruiseDays || 4)
+      : String(resolveDurationValue(initialData))
+  );
   const [travellersText, setTravellersText] = useState(String(resolveTravellersValue(initialData)));
   const [flexible, setFlexible] = useState(Boolean(initialData.flexible || initialData.isFlexibleDates));
   const [specialRequests, setSpecialRequests] = useState(initialData.specialRequests || '');
 
   // Service-specific states
-  const [cruiseDuration, setCruiseDuration] = useState('4d_3n');
-  const [cruiseDays, setCruiseDays] = useState(4);
-  const [cruiseNights, setCruiseNights] = useState(3);
+  const [cruiseDuration, setCruiseDuration] = useState(initialData.cruiseDuration || '4d_3n');
+  const [cruiseDays, setCruiseDays] = useState(initialData.cruiseDays || 4);
+  const [cruiseNights, setCruiseNights] = useState(initialData.cruiseNights !== undefined ? initialData.cruiseNights : 3);
   const [cruiseCabinType, setCruiseCabinType] = useState('standard_cabin');
   const [customCabinDetails, setCustomCabinDetails] = useState('');
   const [accommodationType, setAccommodationType] = useState('4_star');
@@ -142,22 +273,52 @@ export function TripRequestModal({
   const [selectedActivities, setSelectedActivities] = useState(['Historical & Archaeological']);
   const [activitySearch, setActivitySearch] = useState('');
   const [isActivityDropdownOpen, setIsActivityDropdownOpen] = useState(false);
+  const [airportName, setAirportName] = useState('Istanbul Airport (IST)');
+  const [flightNumber, setFlightNumber] = useState('');
+  const [transferType, setTransferType] = useState('arrival');
 
   const [validationError, setValidationError] = useState('');
 
-  // Keep state updated when initialData or modal changes
+  const modalActiveKeyRef = useRef('');
+
+  // Keep state initialized when modal opens or service changes
   useEffect(() => {
-    if (isOpen) {
+    const activeKey = `${serviceName}_${isOpen ? '1' : '0'}`;
+    if (isOpen && modalActiveKeyRef.current !== activeKey) {
+      modalActiveKeyRef.current = activeKey;
       setDestination(initialData.country || 'Türkiye');
       setStartDate(initialData.startDate || initialData.days?.[0]?.date || '');
-      setDurationText(String(resolveDurationValue(initialData)));
+
+      if (config.id === 'blue_cruise') {
+        const d = initialData.cruiseDays || 4;
+        const n = initialData.cruiseNights !== undefined ? initialData.cruiseNights : 3;
+        const dur =
+          initialData.cruiseDuration ||
+          (d === 4 && n === 3
+            ? '4d_3n'
+            : d === 6 && n === 5
+            ? '6d_5n'
+            : d === 7 && n === 6
+            ? '7d_6n'
+            : `${d}d_${n}n`);
+        setCruiseDays(d);
+        setCruiseNights(n);
+        setCruiseDuration(dur);
+        setDurationText(String(d));
+      } else {
+        const dur = resolveDurationValue(initialData);
+        setDurationText(String(dur));
+      }
+
       setTravellersText(String(resolveTravellersValue(initialData)));
       setFlexible(Boolean(initialData.flexible || initialData.isFlexibleDates));
       if (initialData.specialRequests) {
         setSpecialRequests(initialData.specialRequests);
       }
+    } else if (!isOpen) {
+      modalActiveKeyRef.current = '';
     }
-  }, [isOpen, initialData]);
+  }, [isOpen, serviceName, config.id, initialData]);
 
   if (!isOpen) return null;
 
@@ -168,7 +329,14 @@ export function TripRequestModal({
     const parsedDays = parseInt(durationText, 10);
     const parsedTravellers = parseInt(travellersText, 10);
 
-    if (isNaN(parsedDays) || parsedDays < 1 || parsedDays > 30) {
+    const effectiveDays =
+      config.id === 'blue_cruise'
+        ? Number(cruiseDays) || (Number.isInteger(parsedDays) ? parsedDays : 4)
+        : Number.isInteger(parsedDays)
+        ? parsedDays
+        : 7;
+
+    if (isNaN(effectiveDays) || effectiveDays < 1 || effectiveDays > 30) {
       setValidationError('Please enter a duration between 1 and 30 days.');
       return;
     }
@@ -211,6 +379,11 @@ export function TripRequestModal({
         ? `Custom: ${customAccommodationDetails.trim()}`
         : accommodationType;
       customNotes.push(`Accommodation Preference: ${hotelDesc}`);
+    } else if (config.id === 'airport_transfer') {
+      customNotes.push(`Airport: ${airportName}`);
+      if (flightNumber.trim()) customNotes.push(`Flight Number: ${flightNumber.trim()}`);
+      customNotes.push(`Transfer Direction: ${transferType === 'arrival' ? 'Arrival (Airport to Hotel)' : transferType === 'departure' ? 'Departure (Hotel to Airport)' : 'Round Trip'}`);
+      if (pickupLocation.trim()) customNotes.push(`Dropoff / Pickup Address: ${pickupLocation.trim()}`);
     }
 
     if (specialRequests.trim()) {
@@ -219,11 +392,13 @@ export function TripRequestModal({
 
     const payload = {
       country: destination,
-      days: [{ date: startDate }],
+      days: effectiveDays,
+      daysList: startDate ? [{ date: startDate }] : [],
       startDate: startDate,
       travelStartDate: startDate,
-      daysCount: parsedDays,
-      chosenDuration: parsedDays,
+      daysCount: effectiveDays,
+      chosenDuration: effectiveDays,
+      duration: effectiveDays,
       travellers: parsedTravellers,
       numberOfTravellers: parsedTravellers,
       flexible,
@@ -231,7 +406,7 @@ export function TripRequestModal({
       scope: serviceName,
       packageType: config.id,
       cruiseDuration: config.id === 'blue_cruise' ? cruiseDuration : undefined,
-      cruiseDays: config.id === 'blue_cruise' ? cruiseDays : undefined,
+      cruiseDays: config.id === 'blue_cruise' ? effectiveDays : undefined,
       cruiseNights: config.id === 'blue_cruise' ? cruiseNights : undefined,
       cruiseCabinType: config.id === 'blue_cruise' ? (cruiseCabinType === 'custom' && customCabinDetails.trim() ? customCabinDetails.trim() : cruiseCabinType) : undefined,
       activities: config.id === 'guide_activities' ? selectedActivities : undefined,
@@ -425,20 +600,16 @@ export function TripRequestModal({
           {/* Row 1: Destination & Start Date */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
             <div>
-              <label style={labelStyle}>Destination Country</label>
-              <div style={fieldWrapStyle}>
-                <FiGlobe size={18} style={{ color: config.color, flexShrink: 0 }} />
-                <select
-                  value={destination}
-                  onChange={(e) => setDestination(e.target.value)}
-                  style={{ ...inputStyle, cursor: 'pointer' }}
-                >
-                  <option value="Türkiye">Türkiye</option>
-                  <option value="Greece">Greece</option>
-                  <option value="Italy">Italy</option>
-                </select>
-                <FiChevronDown size={16} style={{ color: '#94A3B8', pointerEvents: 'none' }} />
-              </div>
+              <label style={labelStyle}>Destination Country (Google Connected)</label>
+              <CountryAutocomplete
+                value={destination}
+                onChange={(val) => setDestination(val)}
+                onSelect={(countryObj) => {
+                  if (countryObj?.name) {
+                    setDestination(countryObj.name);
+                  }
+                }}
+              />
             </div>
 
             <div>
@@ -466,14 +637,50 @@ export function TripRequestModal({
                   inputMode="numeric"
                   pattern="[0-9]*"
                   aria-label="Duration"
-                  value={durationText}
+                  value={config.id === 'blue_cruise' ? String(cruiseDays) : durationText}
                   onChange={(e) => {
                     const val = e.target.value;
-                    if (val === '' || /^\d+$/.test(val)) setDurationText(val);
+                    if (val === '' || /^\d+$/.test(val)) {
+                      setDurationText(val);
+                      if (config.id === 'blue_cruise' && val !== '') {
+                        const d = parseInt(val, 10);
+                        if (!isNaN(d) && d >= 1 && d <= 30) {
+                          setCruiseDays(d);
+                          const n = Math.max(0, d - 1);
+                          setCruiseNights(n);
+                          setCruiseDuration(
+                            d === 4 && n === 3
+                              ? '4d_3n'
+                              : d === 6 && n === 5
+                              ? '6d_5n'
+                              : d === 7 && n === 6
+                              ? '7d_6n'
+                              : `${d}d_${n}n`
+                          );
+                        }
+                      }
+                    }
                   }}
                   onBlur={() => {
-                    if (durationText === '' || parseInt(durationText, 10) < 1) setDurationText('1');
-                    else if (parseInt(durationText, 10) > 30) setDurationText('30');
+                    let finalVal = durationText;
+                    if (durationText === '' || parseInt(durationText, 10) < 1) finalVal = '1';
+                    else if (parseInt(durationText, 10) > 30) finalVal = '30';
+                    setDurationText(finalVal);
+                    if (config.id === 'blue_cruise') {
+                      const d = parseInt(finalVal, 10);
+                      setCruiseDays(d);
+                      const n = Math.max(0, d - 1);
+                      setCruiseNights(n);
+                      setCruiseDuration(
+                        d === 4 && n === 3
+                          ? '4d_3n'
+                          : d === 6 && n === 5
+                          ? '6d_5n'
+                          : d === 7 && n === 6
+                          ? '7d_6n'
+                          : `${d}d_${n}n`
+                      );
+                    }
                   }}
                   style={inputStyle}
                 />
@@ -569,6 +776,8 @@ export function TripRequestModal({
                             setCruiseNights(preset.nights);
                             setCruiseDuration(preset.val);
                             setDurationText(String(preset.days));
+                          } else {
+                            setCruiseDuration('custom');
                           }
                         }}
                         style={{
@@ -1126,6 +1335,107 @@ export function TripRequestModal({
                     <option value="3_star">3 Star / Value Oriented</option>
                   </select>
                   <FiChevronDown size={16} style={{ color: '#94A3B8' }} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {config.id === 'airport_transfer' && (
+            <div
+              style={{
+                backgroundColor: '#F8FAFC',
+                padding: '1.15rem',
+                borderRadius: '12px',
+                border: '1.5px solid #E2E8F0',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.85rem',
+              }}
+            >
+              <div
+                style={{
+                  fontWeight: 800,
+                  fontSize: '0.85rem',
+                  color: '#0F172A',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                }}
+              >
+                <FiNavigation size={17} style={{ color: config.color }} />
+                <span>Airport & Flight Details</span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.85rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#64748B', marginBottom: '0.3rem' }}>
+                    Airport
+                  </label>
+                  <div style={fieldWrapStyle}>
+                    <select
+                      value={airportName}
+                      onChange={(e) => setAirportName(e.target.value)}
+                      style={{ ...inputStyle, marginLeft: 0, cursor: 'pointer' }}
+                    >
+                      <option value="Istanbul Airport (IST)">Istanbul Airport (IST)</option>
+                      <option value="Istanbul Sabiha Gokcen (SAW)">Istanbul Sabiha Gokcen (SAW)</option>
+                      <option value="Antalya Airport (AYT)">Antalya Airport (AYT)</option>
+                      <option value="Milas-Bodrum Airport (BJV)">Milas-Bodrum Airport (BJV)</option>
+                      <option value="Dalaman Airport (DLM)">Dalaman Airport (DLM)</option>
+                      <option value="Cappadocia Nevsehir (NAV)">Cappadocia Nevsehir (NAV)</option>
+                      <option value="Cappadocia Kayseri (ASR)">Cappadocia Kayseri (ASR)</option>
+                    </select>
+                    <FiChevronDown size={16} style={{ color: '#94A3B8' }} />
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#64748B', marginBottom: '0.3rem' }}>
+                    Transfer Direction
+                  </label>
+                  <div style={fieldWrapStyle}>
+                    <select
+                      value={transferType}
+                      onChange={(e) => setTransferType(e.target.value)}
+                      style={{ ...inputStyle, marginLeft: 0, cursor: 'pointer' }}
+                    >
+                      <option value="arrival">Arrival (Airport → Hotel)</option>
+                      <option value="departure">Departure (Hotel → Airport)</option>
+                      <option value="round_trip">Round Trip</option>
+                    </select>
+                    <FiChevronDown size={16} style={{ color: '#94A3B8' }} />
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.85rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#64748B', marginBottom: '0.3rem' }}>
+                    Flight Number (Optional)
+                  </label>
+                  <div style={fieldWrapStyle}>
+                    <input
+                      type="text"
+                      placeholder="e.g. TK 1982"
+                      value={flightNumber}
+                      onChange={(e) => setFlightNumber(e.target.value)}
+                      style={inputStyle}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: '#64748B', marginBottom: '0.3rem' }}>
+                    Hotel or Destination Address
+                  </label>
+                  <div style={fieldWrapStyle}>
+                    <input
+                      type="text"
+                      placeholder="e.g. Hilton Bosphorus, Sultanahmet"
+                      value={pickupLocation}
+                      onChange={(e) => setPickupLocation(e.target.value)}
+                      style={inputStyle}
+                    />
+                  </div>
                 </div>
               </div>
             </div>

@@ -11,6 +11,7 @@ import {
   FiCheckCircle,
   FiChevronLeft,
   FiChevronRight,
+  FiCalendar,
 } from 'react-icons/fi';
 import { useAuth } from '../features/auth/auth-context.js';
 import { getMediaUrl } from '../lib/api.js';
@@ -57,6 +58,7 @@ export function AppSidebar({ badges = {}, onItemClick }) {
       heading: 'TRIPS',
       items: [
         { label: 'Travel Requests', to: '/travel-requests', badge: badges.requests, icon: FiInbox },
+        { label: 'Bookings', to: '/bookings', badge: badges.bookings, icon: FiCalendar },
         { label: 'Messages', to: '/messages', badge: badges.messages, icon: FiMessageSquare },
         { label: 'Jobs', to: '/jobs', badge: badges.jobs, icon: FiBriefcase },
       ],
