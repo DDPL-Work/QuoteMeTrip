@@ -1,9 +1,8 @@
+import crypto from 'node:crypto';
 import { initModels } from '../../db/models/index.js';
 import { withTransaction } from '../../db/transaction.js';
 import { NotFoundError, ForbiddenError, ValidationError } from '../../utils/errors.js';
 import {
-  BOOKING_STATUSES,
-  BOOKING_TRANSITIONS,
   BOOKING_ERROR_CODES,
 } from './booking.constants.js';
 import {
@@ -13,10 +12,29 @@ import {
 } from './booking.validation.js';
 import { emitNotificationEvent, NOTIFICATION_EVENTS } from '../notifications/notification-events.js';
 
+function round2(value) {
+  return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+}
+
 function generateBookingReference() {
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-  const rand = Math.floor(1000 + Math.random() * 9000);
+  const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
   return `BK-${dateStr}-${rand}`;
+}
+
+function isBookingReferenceCollisionError(err) {
+  const isUnique =
+    err?.name === 'SequelizeUniqueConstraintError' ||
+    err?.original?.code === 'ER_DUP_ENTRY' ||
+    err?.parent?.code === 'ER_DUP_ENTRY';
+  if (!isUnique) return false;
+  const fields = Object.keys(err?.fields || {});
+  const detail = String(err?.original?.sqlMessage || err?.message || '');
+  return (
+    fields.includes('booking_reference') ||
+    fields.includes('bookingReference') ||
+    detail.includes('booking_reference')
+  );
 }
 
 function generatePaymentReference() {
@@ -25,10 +43,98 @@ function generatePaymentReference() {
   return `PAY-${dateStr}-${rand}`;
 }
 
+export async function createCommissionSnapshotForBooking({
+  models,
+  booking,
+  quotation,
+  actorUserId,
+  transaction,
+  reason = 'Commission snapshot created on booking handoff',
+}) {
+  const existingCommission = await models.Commission.findOne({
+    where: { bookingId: booking.id },
+    transaction,
+  });
+  if (existingCommission) {
+    return { commission: existingCommission, created: false };
+  }
+
+  const agency = await models.AgencyProfile.findByPk(quotation.agencyId, { transaction });
+  const commissionType = agency?.commissionType || 'percentage';
+  const commissionRate =
+    agency?.commissionRate != null && agency.commissionRate !== ''
+      ? Number(agency.commissionRate)
+      : 10.0;
+  const rawFixed = agency?.fixedCommissionAmount;
+  const fixedAmount = rawFixed != null && rawFixed !== '' ? round2(rawFixed) : null;
+  const totalAmount = round2(booking.totalAmount ?? quotation.totalAmount ?? quotation.subtotal ?? 0.0);
+  const currency = (booking.currency || quotation.currency || 'USD').toUpperCase();
+
+  let commissionAmount = 0.0;
+  let calculationBasis = '';
+
+  if (commissionType === 'fixed') {
+    if (fixedAmount === null || !Number.isFinite(fixedAmount) || fixedAmount < 0) {
+      throw new ValidationError(
+        'Agency has fixed commission type configured without a valid fixedCommissionAmount.',
+        { code: BOOKING_ERROR_CODES.VALIDATION_ERROR },
+      );
+    }
+    commissionAmount = fixedAmount;
+    calculationBasis = `Fixed agreement: ${currency} ${commissionAmount.toFixed(2)}`;
+  } else {
+    if (!Number.isFinite(commissionRate) || commissionRate < 0 || commissionRate > 100) {
+      throw new ValidationError('Invalid agency commissionRate configured.', {
+        code: BOOKING_ERROR_CODES.VALIDATION_ERROR,
+      });
+    }
+    commissionAmount = round2((totalAmount * commissionRate) / 100);
+    calculationBasis = `${commissionRate}% of base package amount (${currency} ${totalAmount.toFixed(2)})`;
+  }
+
+  const commission = await models.Commission.create(
+    {
+      bookingId: booking.id,
+      agencyId: quotation.agencyId,
+      jobId: null,
+      quotationId: quotation.id,
+      commissionType,
+      commissionRate,
+      fixedAmount,
+      calculationBasis,
+      jobAmount: totalAmount,
+      commissionAmount,
+      expectedAmount: commissionAmount,
+      receivedAmount: 0.0,
+      outstandingAmount: commissionAmount,
+      adjustedAmount: 0.0,
+      currency,
+      status: 'pending',
+    },
+    { transaction },
+  );
+
+  if (models.CommissionStatusHistory) {
+    await models.CommissionStatusHistory.create(
+      {
+        commissionId: commission.id,
+        fromStatus: null,
+        toStatus: 'pending',
+        changedByUserId: actorUserId,
+        reason,
+      },
+      { transaction },
+    );
+  }
+
+  return { commission, created: true };
+}
+
 export async function initiateBookingFromQuotation(quotationId, initiatingUserId, { role = null } = {}) {
   const models = initModels();
+  const pendingEvents = [];
 
-  return withTransaction(async (t) => {
+  const result = await withTransaction(async (t) => {
     // 1. Fetch quotation with items and associations
     const quotation = await models.Quotation.findByPk(quotationId, {
       include: [
@@ -50,21 +156,14 @@ export async function initiateBookingFromQuotation(quotationId, initiatingUserId
       });
     }
 
-    // 2. Check if a booking already exists for this quotation (Idempotency)
-    const existing = await models.Booking.findOne({
-      where: { quotationId: quotation.id },
-      include: [
-        { model: models.BookingPayment, as: 'payments' },
-        { model: models.BookingStatusHistory, as: 'statusHistories' },
-        { model: models.Commission, as: 'commission' },
-      ],
-      transaction: t,
-    });
-    if (existing) {
-      return existing;
+    // Must not be expired
+    if (quotation.validUntil && new Date(quotation.validUntil) < new Date()) {
+      throw new ValidationError('Cannot initiate booking from an expired quotation.', {
+        code: BOOKING_ERROR_CODES.INVALID_QUOTATION,
+      });
     }
 
-    // 3. Resolve customer and request details
+    // 2. Resolve customer and request details BEFORE returning any existing booking
     let customerId = null;
     let quoteRequest = null;
     let travelRequest = null;
@@ -82,7 +181,7 @@ export async function initiateBookingFromQuotation(quotationId, initiatingUserId
         transaction: t,
       });
       if (quoteRequest) {
-        customerId = quoteRequest.userId;
+        customerId = quoteRequest.travellerId ?? quoteRequest.userId ?? null;
         servicesSummary = (quoteRequest.services || []).map((s) => s.serviceCode || s.name || s.id);
         destinationsSummary = (quoteRequest.destinations || []).map((d) => d.city || d.cityName || d.country);
         travelStartDate = quoteRequest.startDate || null;
@@ -94,51 +193,76 @@ export async function initiateBookingFromQuotation(quotationId, initiatingUserId
         transaction: t,
       });
       if (travelRequest) {
-        customerId = travelRequest.travellerId;
+        customerId = travelRequest.travellerId ?? null;
         servicesSummary = [travelRequest.packageType || 'custom'];
         travelStartDate = travelRequest.startDate || null;
       }
     }
 
-    // Default customerId fallback
     if (!customerId) {
-      customerId = initiatingUserId;
+      throw new ValidationError('Quotation request must have a valid customer owner before booking.', {
+        code: BOOKING_ERROR_CODES.INVALID_QUOTATION,
+      });
     }
 
     // If non-admin traveller initiating, verify they own the request
-    if (role === 'traveller' && customerId !== Number(initiatingUserId)) {
+    if (role === 'traveller' && Number(customerId) !== Number(initiatingUserId)) {
       throw new ForbiddenError('You can only initiate bookings for your own accepted requests.', {
         code: BOOKING_ERROR_CODES.UNAUTHORIZED,
       });
     }
 
-    const totalAmount = parseFloat(quotation.totalAmount || quotation.subtotal || 0.0);
-    const currency = quotation.currency || 'USD';
+    // 3. Check if a booking already exists for this quotation (Idempotency)
+    const existing = await models.Booking.findOne({
+      where: { quotationId: quotation.id },
+      include: [
+        { model: models.BookingPayment, as: 'payments' },
+        { model: models.BookingStatusHistory, as: 'statusHistories' },
+        { model: models.Commission, as: 'commission' },
+      ],
+      transaction: t,
+    });
+    if (existing) {
+      return existing;
+    }
 
-    // 4. Create Booking
-    const booking = await models.Booking.create(
-      {
-        bookingReference: generateBookingReference(),
-        quoteRequestId: quotation.quoteRequestId || null,
-        travelRequestId: quotation.travelRequestId || null,
-        quotationId: quotation.id,
-        partnerId: quotation.agencyId,
-        customerId,
-        status: 'pending_partner_confirmation',
-        totalAmount,
-        currency,
-        quotationVersion: quotation.version || 1,
-        packageType: quotation.quotationType || quoteRequest?.packageType || 'custom',
-        servicesSummary,
-        destinationsSummary,
-        travelStartDate,
-        travelEndDate,
-        agreedConditions: quotation.termsConditions || quotation.notes || null,
-        cancellationPolicy: quotation.cancellationPolicy || null,
-        initiatedByUserId: initiatingUserId,
-      },
-      { transaction: t },
-    );
+    const totalAmount = round2(quotation.totalAmount || quotation.subtotal || 0.0);
+    const currency = (quotation.currency || 'USD').toUpperCase();
+
+    // 4. Create Booking with bounded retry on bookingReference collision only
+    let booking = null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        booking = await models.Booking.create(
+          {
+            bookingReference: generateBookingReference(),
+            quoteRequestId: quotation.quoteRequestId || null,
+            travelRequestId: quotation.travelRequestId || null,
+            quotationId: quotation.id,
+            partnerId: quotation.agencyId,
+            customerId,
+            status: 'pending_partner_confirmation',
+            totalAmount,
+            currency,
+            quotationVersion: quotation.version || 1,
+            packageType: quotation.quotationType || quoteRequest?.packageType || 'custom',
+            servicesSummary,
+            destinationsSummary,
+            travelStartDate,
+            travelEndDate,
+            agreedConditions: quotation.termsConditions || quotation.notes || null,
+            cancellationPolicy: quotation.cancellationPolicy || null,
+            initiatedByUserId: initiatingUserId,
+          },
+          { transaction: t },
+        );
+        break;
+      } catch (err) {
+        if (!isBookingReferenceCollisionError(err) || attempt === 4) {
+          throw err;
+        }
+      }
+    }
 
     // 5. Initial BookingStatusHistory
     await models.BookingStatusHistory.create(
@@ -153,80 +277,51 @@ export async function initiateBookingFromQuotation(quotationId, initiatingUserId
     );
 
     // 6. Commission Snapshotting & Calculation
-    const agency = await models.AgencyProfile.findByPk(quotation.agencyId, { transaction: t });
-    const commissionType = agency?.commissionType || 'percentage';
-    const commissionRate = agency?.commissionRate ? parseFloat(agency.commissionRate) : 10.0;
-    const fixedAmount = agency?.fixedCommissionAmount ? parseFloat(agency.fixedCommissionAmount) : null;
-
-    let commissionAmount = 0.0;
-    let calculationBasis = '';
-
-    if (commissionType === 'fixed' && fixedAmount !== null) {
-      commissionAmount = Math.max(0, fixedAmount);
-      calculationBasis = `Fixed agreement: ${currency} ${commissionAmount.toFixed(2)}`;
-    } else {
-      commissionAmount = Math.round(totalAmount * (commissionRate / 100) * 100) / 100;
-      calculationBasis = `${commissionRate}% of base package amount (${currency} ${totalAmount.toFixed(2)})`;
-    }
-
-    const commission = await models.Commission.create(
-      {
-        bookingId: booking.id,
-        agencyId: quotation.agencyId,
-        jobId: null,
-        quotationId: quotation.id,
-        commissionType,
-        commissionRate,
-        fixedAmount,
-        calculationBasis,
-        jobAmount: totalAmount,
-        commissionAmount,
-        expectedAmount: commissionAmount,
-        receivedAmount: 0.0,
-        outstandingAmount: commissionAmount,
-        adjustedAmount: 0.0,
-        currency,
-        status: 'pending',
-      },
-      { transaction: t },
-    );
-
-    await models.CommissionStatusHistory.create(
-      {
-        commissionId: commission.id,
-        fromStatus: null,
-        toStatus: 'pending',
-        changedByUserId: initiatingUserId,
-        reason: 'Commission snapshot created on booking handoff',
-      },
-      { transaction: t },
-    );
-
-    // 7. Emit events
-    emitNotificationEvent(NOTIFICATION_EVENTS.BOOKING_INITIATED, {
-      bookingId: booking.id,
-      bookingReference: booking.bookingReference,
-      partnerId: booking.partnerId,
-      customerId: booking.customerId,
-      totalAmount,
-      currency,
+    const { commission } = await createCommissionSnapshotForBooking({
+      models,
+      booking,
+      quotation,
+      actorUserId: initiatingUserId,
+      transaction: t,
     });
+    const commissionAmount = Number(commission.commissionAmount);
 
-    emitNotificationEvent(NOTIFICATION_EVENTS.COMMISSION_RECORDED, {
-      commissionId: commission.id,
-      bookingId: booking.id,
-      partnerId: booking.partnerId,
-      commissionAmount,
-    });
+    pendingEvents.push(
+      [
+        NOTIFICATION_EVENTS.BOOKING_INITIATED,
+        {
+          bookingId: booking.id,
+          bookingReference: booking.bookingReference,
+          partnerId: booking.partnerId,
+          customerId: booking.customerId,
+          totalAmount,
+          currency,
+        },
+      ],
+      [
+        NOTIFICATION_EVENTS.COMMISSION_RECORDED,
+        {
+          commissionId: commission.id,
+          bookingId: booking.id,
+          partnerId: booking.partnerId,
+          commissionAmount,
+        },
+      ],
+    );
 
     return booking;
   });
+
+  for (const [event, payload] of pendingEvents) {
+    emitNotificationEvent(event, payload);
+  }
+  return result;
 }
 
 export async function partnerConfirmBooking(bookingId, partnerUserId, { notes = null } = {}) {
   const models = initModels();
 
-  return withTransaction(async (t) => {
+  const booking = await withTransaction(async (t) => {
     const agency = await models.AgencyProfile.findOne({
       where: { userId: partnerUserId },
       transaction: t,
@@ -290,22 +385,24 @@ export async function partnerConfirmBooking(bookingId, partnerUserId, { notes = 
       );
     }
 
-    emitNotificationEvent(NOTIFICATION_EVENTS.BOOKING_CONFIRMED, {
-      bookingId: booking.id,
-      bookingReference: booking.bookingReference,
-      partnerId: booking.partnerId,
-      customerId: booking.customerId,
-    });
-
     return booking;
   });
+
+  emitNotificationEvent(NOTIFICATION_EVENTS.BOOKING_CONFIRMED, {
+    bookingId: booking.id,
+    bookingReference: booking.bookingReference,
+    partnerId: booking.partnerId,
+    customerId: booking.customerId,
+  });
+
+  return booking;
 }
 
 export async function partnerRejectBooking(bookingId, partnerUserId, { rejectionReason }) {
   const valid = validatePartnerRejection({ rejectionReason });
   const models = initModels();
 
-  return withTransaction(async (t) => {
+  const booking = await withTransaction(async (t) => {
     const agency = await models.AgencyProfile.findOne({
       where: { userId: partnerUserId },
       transaction: t,
@@ -370,22 +467,24 @@ export async function partnerRejectBooking(bookingId, partnerUserId, { rejection
       );
     }
 
-    emitNotificationEvent(NOTIFICATION_EVENTS.BOOKING_REJECTED, {
-      bookingId: booking.id,
-      bookingReference: booking.bookingReference,
-      partnerId: booking.partnerId,
-      customerId: booking.customerId,
-      rejectionReason: valid.rejectionReason,
-    });
-
     return booking;
   });
+
+  emitNotificationEvent(NOTIFICATION_EVENTS.BOOKING_REJECTED, {
+    bookingId: booking.id,
+    bookingReference: booking.bookingReference,
+    partnerId: booking.partnerId,
+    customerId: booking.customerId,
+    rejectionReason: valid.rejectionReason,
+  });
+
+  return booking;
 }
 
 export async function updateBookingStatus(bookingId, nextStatus, actorUserId, { reason = null, role = null } = {}) {
   const models = initModels();
 
-  return withTransaction(async (t) => {
+  const result = await withTransaction(async (t) => {
     const booking = await models.Booking.findByPk(bookingId, {
       transaction: t,
       lock: t.LOCK.UPDATE,
@@ -426,7 +525,7 @@ export async function updateBookingStatus(bookingId, nextStatus, actorUserId, { 
           code: BOOKING_ERROR_CODES.VALIDATION_ERROR,
         });
       }
-    } else if (role !== 'admin' && role !== null) {
+    } else if (role !== 'admin') {
       throw new ForbiddenError('Unauthorized role for booking status transition.', {
         code: BOOKING_ERROR_CODES.UNAUTHORIZED,
       });
@@ -439,7 +538,6 @@ export async function updateBookingStatus(bookingId, nextStatus, actorUserId, { 
     if (nextStatus === 'confirmed') {
       updateData.partnerConfirmedAt = new Date();
     } else if (nextStatus === 'rejected') {
-      updateData.partnerRejectedAt = new Date();
       if (reason) updateData.rejectionReason = reason.trim();
     } else if (nextStatus === 'completed') {
       updateData.completedAt = new Date();
@@ -478,21 +576,23 @@ export async function updateBookingStatus(bookingId, nextStatus, actorUserId, { 
       }
     }
 
-    emitNotificationEvent(NOTIFICATION_EVENTS.BOOKING_STATUS_CHANGED, {
-      bookingId: booking.id,
-      fromStatus: prevStatus,
-      toStatus: nextStatus,
-    });
-
-    return booking;
+    return { booking, prevStatus };
   });
+
+  emitNotificationEvent(NOTIFICATION_EVENTS.BOOKING_STATUS_CHANGED, {
+    bookingId: result.booking.id,
+    fromStatus: result.prevStatus,
+    toStatus: nextStatus,
+  });
+
+  return result.booking;
 }
 
 export async function recordBookingPayment(bookingId, actorUserId, paymentData, { role = null } = {}) {
   const valid = validatePaymentPayload(paymentData);
   const models = initModels();
 
-  return withTransaction(async (t) => {
+  const result = await withTransaction(async (t) => {
     const booking = await models.Booking.findByPk(bookingId, {
       transaction: t,
       lock: t.LOCK.UPDATE,
@@ -511,6 +611,20 @@ export async function recordBookingPayment(bookingId, actorUserId, paymentData, 
       throw new ForbiddenError('Only administrators or assigned partners can record payments.', { code: BOOKING_ERROR_CODES.UNAUTHORIZED });
     }
 
+    if (['rejected', 'cancelled'].includes(booking.status) && valid.paymentType !== 'refund') {
+      throw new ValidationError(`Cannot record '${valid.paymentType}' payment on a ${booking.status} booking.`, {
+        code: BOOKING_ERROR_CODES.PAYMENT_ERROR,
+      });
+    }
+
+    const bookingCurrency = (booking.currency || 'USD').toUpperCase();
+    if (valid.currency !== bookingCurrency) {
+      throw new ValidationError(
+        `Payment currency (${valid.currency}) must match booking currency (${bookingCurrency}).`,
+        { code: BOOKING_ERROR_CODES.PAYMENT_ERROR },
+      );
+    }
+
     const ref = valid.paymentReference || generatePaymentReference();
 
     // Check uniqueness of payment reference
@@ -524,24 +638,32 @@ export async function recordBookingPayment(bookingId, actorUserId, paymentData, 
       });
     }
 
+    const existingPayments = await models.BookingPayment.findAll({
+      where: { bookingId: booking.id, status: 'completed' },
+      transaction: t,
+    });
+    let currentNet = 0.0;
+    for (const ep of existingPayments) {
+      const amt = parseFloat(ep.amount);
+      if (ep.paymentType === 'refund') currentNet -= amt;
+      else currentNet += amt;
+    }
+    currentNet = round2(currentNet);
+    const totalAmount = round2(booking.totalAmount);
+
     // If recording a refund, verify that refund does not exceed already paid amount
     if (valid.paymentType === 'refund') {
-      const existingPayments = await models.BookingPayment.findAll({
-        where: { bookingId: booking.id, status: 'completed' },
-        transaction: t,
-      });
-      let currentNet = 0.0;
-      for (const ep of existingPayments) {
-        const amt = parseFloat(ep.amount);
-        if (ep.paymentType === 'refund') currentNet -= amt;
-        else currentNet += amt;
-      }
       if (valid.amount > Math.max(0, currentNet)) {
         throw new ValidationError(
           `Refund amount (${valid.amount}) cannot exceed current net paid balance (${currentNet.toFixed(2)}).`,
           { code: BOOKING_ERROR_CODES.PAYMENT_ERROR },
         );
       }
+    } else if (round2(currentNet + valid.amount) > totalAmount) {
+      throw new ValidationError(
+        `Payment amount (${valid.amount}) exceeds remaining booking balance (${round2(Math.max(0, totalAmount - currentNet)).toFixed(2)}).`,
+        { code: BOOKING_ERROR_CODES.PAYMENT_ERROR },
+      );
     }
 
     const payment = await models.BookingPayment.create(
@@ -549,7 +671,7 @@ export async function recordBookingPayment(bookingId, actorUserId, paymentData, 
         bookingId: booking.id,
         paymentReference: ref,
         amount: valid.amount,
-        currency: valid.currency || booking.currency,
+        currency: bookingCurrency,
         paymentType: valid.paymentType,
         paymentMethod: valid.paymentMethod,
         paymentDate: valid.paymentDate,
@@ -579,11 +701,10 @@ export async function recordBookingPayment(bookingId, actorUserId, paymentData, 
         totalGrossPaid += amt;
       }
     }
-    totalGrossPaid = Math.round(totalGrossPaid * 100) / 100;
-    totalRefunded = Math.round(totalRefunded * 100) / 100;
-    const netPaid = Math.max(0, Math.round((totalGrossPaid - totalRefunded) * 100) / 100);
-    const totalAmount = parseFloat(booking.totalAmount);
-    const outstandingBalance = Math.max(0, Math.round((totalAmount - netPaid) * 100) / 100);
+    totalGrossPaid = round2(totalGrossPaid);
+    totalRefunded = round2(totalRefunded);
+    const netPaid = Math.max(0, round2(totalGrossPaid - totalRefunded));
+    const outstandingBalance = Math.max(0, round2(totalAmount - netPaid));
 
     let paymentStatus = 'unpaid';
     if (netPaid >= totalAmount) {
@@ -593,25 +714,6 @@ export async function recordBookingPayment(bookingId, actorUserId, paymentData, 
     } else if (totalRefunded > 0) {
       paymentStatus = 'refunded';
     }
-
-    // Persist updated balances to the booking record
-    await booking.update(
-      {
-        totalPaid: netPaid,
-        totalRefunded,
-        outstandingBalance,
-        paymentStatus,
-      },
-      { transaction: t },
-    );
-
-    emitNotificationEvent(NOTIFICATION_EVENTS.PAYMENT_RECORDED, {
-      paymentId: payment.id,
-      bookingId: booking.id,
-      paymentReference: payment.paymentReference,
-      amount: payment.amount,
-      currency: payment.currency,
-    });
 
     return {
       payment,
@@ -624,6 +726,16 @@ export async function recordBookingPayment(bookingId, actorUserId, paymentData, 
       },
     };
   });
+
+  emitNotificationEvent(NOTIFICATION_EVENTS.PAYMENT_RECORDED, {
+    paymentId: result.payment.id,
+    bookingId: result.payment.bookingId,
+    paymentReference: result.payment.paymentReference,
+    amount: result.payment.amount,
+    currency: result.payment.currency,
+  });
+
+  return result;
 }
 
 export async function getBookingById(bookingId, { userId, role }) {

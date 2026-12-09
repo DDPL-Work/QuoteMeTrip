@@ -819,6 +819,14 @@ export function createBookingApi(client) {
   return {
     initiateBooking: (payload) => unwrap(http.post('/api/v1/bookings/initiate', payload)),
     listBookings: (params = {}) => unwrap(http.get('/api/v1/bookings', { params })),
+    listBookingsWithPagination: async (params = {}) => {
+      try {
+        const response = await http.get('/api/v1/bookings', { params });
+        return response.data;
+      } catch (error) {
+        throw toApiError(error);
+      }
+    },
     getBookingById: (id) => unwrap(http.get(`/api/v1/bookings/${id}`)),
     confirmBooking: (id) => unwrap(http.post(`/api/v1/bookings/${id}/confirm`)),
     rejectBooking: (id, payload) => unwrap(http.post(`/api/v1/bookings/${id}/reject`, payload)),

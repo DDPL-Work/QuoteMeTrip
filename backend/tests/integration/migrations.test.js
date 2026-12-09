@@ -14,13 +14,17 @@ import 'dotenv/config';
 process.env.NODE_ENV = 'test';
 
 import assert from 'node:assert';
-import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { before, describe, test, after } from 'node:test';
 import { getSequelize, closeDatabase, resetSequelizeInstance } from '../../src/db/sequelize.js';
-import { isLoopbackHost } from '../../src/config/database.js';
-import { migrateUp, migrateDown } from '../../src/db/runner.js';
+import { migrateUp, migrateDown, HELD_MIGRATIONS } from '../../src/db/runner.js';
+import {
+  resolveMigrationsTestDbName,
+  ensureIsolatedTestDatabase,
+  assertConnectedDatabaseIdentity,
+  getMigrationPartition,
+} from '../helpers/db-test-guard.js';
 
 import * as translationCacheMigration from '../../src/db/migrations/202610230001-create-translation-cache.js';
 import * as announcementsMigration from '../../src/db/migrations/202610260001-create-announcements.js';
@@ -34,11 +38,6 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const MIGRATIONS_DIR = path.resolve(__dirname, '../../src/db/migrations');
-
-async function getExpectedMigrationCount() {
-  const files = await fs.readdir(MIGRATIONS_DIR);
-  return files.filter((f) => f.endsWith('.js')).length;
-}
 
 const EXPECTED_TABLES = [
   'users',
@@ -84,21 +83,43 @@ const EXPECTED_TABLES = [
 ];
 
 let db;
-let expectedMigrationCount = 0;
+let migrationsDbName = '';
+let migrationPartition;
+let permittedMigrationCount = 0;
+const allowHeldMigrations = process.env.ALLOW_HELD_MIGRATIONS === 'true';
+
+async function getAppliedMigrationCount() {
+  const [meta] = await db.query('SELECT COUNT(*) AS count FROM `SequelizeMeta`');
+  return Number(meta[0].count);
+}
+
+async function runPermittedMigrationsUp() {
+  if (allowHeldMigrations) {
+    return migrateUp(db, { allowHeldMigrations: true });
+  }
+  await assert.rejects(
+    () => migrateUp(db, { allowHeldMigrations: false }),
+    /currently held/,
+    'migrateUp must stop at held migration when ALLOW_HELD_MIGRATIONS is not true',
+  );
+  return [];
+}
+
+async function verifyPermittedSchemaState() {
+  const count = await getAppliedMigrationCount();
+  assert.strictEqual(
+    count,
+    permittedMigrationCount,
+    `Expected ${permittedMigrationCount} applied migrations in SequelizeMeta, found ${count}`,
+  );
+  const tables = await listTables();
+  for (const table of EXPECTED_TABLES) {
+    assert.ok(tables.includes(table), `table ${table} should exist`);
+  }
+}
 
 async function dropEverything() {
-  const dbName = db.config.database;
-  const host = db.config.host;
-
-  if (process.env.NODE_ENV !== 'test') {
-    throw new Error(`Refusing to drop tables: NODE_ENV is "${process.env.NODE_ENV}", must be "test"`);
-  }
-  if (!dbName || !dbName.endsWith('_test')) {
-    throw new Error(`Refusing to drop tables: database "${dbName}" does not end with "_test"`);
-  }
-  if (!isLoopbackHost(host)) {
-    throw new Error(`Refusing to drop tables: host "${host}" is not a verified loopback address`);
-  }
+  await assertConnectedDatabaseIdentity(db, migrationsDbName);
 
   const qi = db.getQueryInterface();
   const tables = await qi.showAllTables();
@@ -127,18 +148,29 @@ async function listTables() {
 }
 
 before(async () => {
-  expectedMigrationCount = await getExpectedMigrationCount();
-  assert.ok(expectedMigrationCount > 0, 'Expected at least one migration file to exist');
+  migrationPartition = await getMigrationPartition(MIGRATIONS_DIR, HELD_MIGRATIONS);
+  assert.strictEqual(migrationPartition.totalDiscovered, 66, 'Expected 66 discovered migration files');
+  assert.strictEqual(migrationPartition.heldMigrations.length, 1, 'Expected 1 held migration');
+  assert.strictEqual(migrationPartition.permittedBeforeHold.length, 47, 'Expected 47 pre-hold migrations');
+  assert.strictEqual(migrationPartition.downstreamAfterHold.length, 18, 'Expected 18 downstream migrations');
+
+  permittedMigrationCount = allowHeldMigrations
+    ? migrationPartition.totalDiscovered
+    : migrationPartition.permittedBeforeHold.length;
+
+  migrationsDbName = resolveMigrationsTestDbName(process.env);
+  await ensureIsolatedTestDatabase({ env: process.env, dbName: migrationsDbName });
+  process.env.DB_TEST_NAME = migrationsDbName;
 
   resetSequelizeInstance();
   db = getSequelize();
 
   try {
     await db.authenticate();
+    await assertConnectedDatabaseIdentity(db, migrationsDbName);
   } catch (err) {
     throw new Error(
-      `MySQL is unreachable for migration tests: ${err.message}. ` +
-        'Start it and run `npm run db:test:prepare --workspace=@troublefree/backend`.',
+      `MySQL is unreachable or failed safety verification for migration tests: ${err.message}.`,
     );
   }
 
@@ -146,22 +178,25 @@ before(async () => {
 });
 
 after(async () => {
-  await closeDatabase();
-  resetSequelizeInstance();
+  try {
+    if (db) {
+      await assertConnectedDatabaseIdentity(db, migrationsDbName);
+      const count = await getAppliedMigrationCount().catch(() => -1);
+      if (count >= 0 && count < permittedMigrationCount) {
+        await runPermittedMigrationsUp();
+        await verifyPermittedSchemaState();
+      }
+    }
+  } finally {
+    await closeDatabase();
+    resetSequelizeInstance();
+  }
 });
 
 describe('Phase 2 + Phase 3 + Phase 4 + Phase 5 migrations', () => {
   test('migrate up creates all foundation tables', async () => {
-    const applied = await migrateUp(db);
-    assert.strictEqual(applied.length, expectedMigrationCount);
-
-    const tables = await listTables();
-    for (const table of EXPECTED_TABLES) {
-      assert.ok(tables.includes(table), `table ${table} should exist`);
-    }
-
-    const [meta] = await db.query('SELECT COUNT(*) AS count FROM `SequelizeMeta`');
-    assert.strictEqual(Number(meta[0].count), expectedMigrationCount);
+    await runPermittedMigrationsUp();
+    await verifyPermittedSchemaState();
 
     const [indexes] = await db.query('SHOW INDEX FROM `users`');
     const names = indexes.map((idx) => idx.Key_name);
@@ -204,25 +239,29 @@ describe('Phase 2 + Phase 3 + Phase 4 + Phase 5 migrations', () => {
   });
 
   test('migrate up is idempotent (no pending work on re-run)', async () => {
-    const applied = await migrateUp(db);
-    assert.strictEqual(applied.length, 0);
+    await runPermittedMigrationsUp();
+    await verifyPermittedSchemaState();
   });
 
   test('migrate down reverts, migrate up restores', async () => {
-    const reverted = await migrateDown(db, expectedMigrationCount);
-    assert.strictEqual(reverted.length, expectedMigrationCount);
+    await assertConnectedDatabaseIdentity(db, migrationsDbName);
+    try {
+      const reverted = await migrateDown(db, permittedMigrationCount);
+      assert.strictEqual(reverted.length, permittedMigrationCount);
 
-    const tablesAfterDown = await listTables();
-    for (const table of EXPECTED_TABLES) {
-      assert.ok(!tablesAfterDown.includes(table), `table ${table} should be gone`);
-    }
+      const tablesAfterDown = await listTables();
+      for (const table of EXPECTED_TABLES) {
+        assert.ok(!tablesAfterDown.includes(table), `table ${table} should be gone`);
+      }
 
-    const restored = await migrateUp(db);
-    assert.strictEqual(restored.length, expectedMigrationCount);
-
-    const tablesAfterUp = await listTables();
-    for (const table of EXPECTED_TABLES) {
-      assert.ok(tablesAfterUp.includes(table), `table ${table} should be back`);
+      await runPermittedMigrationsUp();
+      await verifyPermittedSchemaState();
+    } finally {
+      const count = await getAppliedMigrationCount().catch(() => -1);
+      if (count !== permittedMigrationCount) {
+        await runPermittedMigrationsUp();
+        await verifyPermittedSchemaState();
+      }
     }
   });
 });

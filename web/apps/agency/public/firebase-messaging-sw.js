@@ -1,3 +1,4 @@
+/* global importScripts, firebase, clients */
 /**
  * QuoteMyTrip Firebase Cloud Messaging Service Worker
  *

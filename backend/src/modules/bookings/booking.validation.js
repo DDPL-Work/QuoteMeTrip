@@ -70,9 +70,9 @@ export function validatePaymentPayload(data) {
     });
   }
 
-  const amount = parseFloat(data.amount);
-  if (isNaN(amount) || amount === 0) {
-    throw new ValidationError('Payment amount must be a non-zero number.', {
+  const amount = Number(data.amount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new ValidationError('Payment amount must be a positive number.', {
       code: BOOKING_ERROR_CODES.PAYMENT_ERROR,
     });
   }

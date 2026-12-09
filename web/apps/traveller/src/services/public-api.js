@@ -114,7 +114,6 @@ export async function getDestinationBySlug(rawSlug, _countrySlug = 'turkey') {
         country: 'Turkey',
         countrySlug: 'turkey',
         region: 'Turkey',
-        popularPlaces: [],
         bestTimeToVisit: 'April - October',
         relevantServiceSlugs: [],
         ...staticMatch,

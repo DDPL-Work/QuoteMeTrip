@@ -571,17 +571,218 @@ async function applyDecision({
         nextBookingStatus = restoreBookingStatusFromItems(allItems, meta.previousBookingStatus);
       }
 
+      // Apply structured operational changes for approved modification requests (pricing & commission unchanged)
+      let appliedAuditDiff = null;
+      if (decision === 'approved' && cr.requestType === 'modification') {
+        const rawChanges =
+          cr.requestedChanges && typeof cr.requestedChanges === 'object'
+            ? { ...cr.requestedChanges }
+            : {};
+        delete rawChanges._meta;
+
+        const beforeValues = {};
+        const afterValues = {};
+
+        const validateIsoDate = (val, label) => {
+          const d = new Date(val);
+          if (!val || Number.isNaN(d.getTime())) {
+            throw new ValidationError(`Invalid modification ${label} date.`, {
+              code: BOOKING_ERROR_CODES.VALIDATION_ERROR,
+            });
+          }
+          return String(val).slice(0, 10);
+        };
+
+        if (rawChanges.startDate !== undefined && rawChanges.endDate !== undefined) {
+          const s = validateIsoDate(rawChanges.startDate, 'startDate');
+          const e = validateIsoDate(rawChanges.endDate, 'endDate');
+          if (s > e) {
+            throw new ValidationError('Modification startDate cannot be after endDate.', {
+              code: BOOKING_ERROR_CODES.VALIDATION_ERROR,
+            });
+          }
+        }
+
+        if (targetItem) {
+          const itemUpdates = {};
+          if (rawChanges.startDate !== undefined) {
+            const nextStart = validateIsoDate(rawChanges.startDate, 'startDate');
+            beforeValues.startDate = targetItem.startDate || null;
+            afterValues.startDate = nextStart;
+            itemUpdates.startDate = nextStart;
+          }
+          if (rawChanges.endDate !== undefined) {
+            const nextEnd = validateIsoDate(rawChanges.endDate, 'endDate');
+            beforeValues.endDate = targetItem.endDate || null;
+            afterValues.endDate = nextEnd;
+            itemUpdates.endDate = nextEnd;
+          }
+          if (rawChanges.durationDays !== undefined) {
+            const dur = Number(rawChanges.durationDays);
+            if (!Number.isInteger(dur) || dur < 1) {
+              throw new ValidationError('Modification durationDays must be a positive integer.', {
+                code: BOOKING_ERROR_CODES.VALIDATION_ERROR,
+              });
+            }
+            beforeValues.durationDays = targetItem.durationDays ?? null;
+            afterValues.durationDays = dur;
+            itemUpdates.durationDays = dur;
+          }
+          if (rawChanges.passengerCount !== undefined) {
+            const pax = Number(rawChanges.passengerCount);
+            if (!Number.isInteger(pax) || pax < 1) {
+              throw new ValidationError('Modification passengerCount must be a positive integer.', {
+                code: BOOKING_ERROR_CODES.VALIDATION_ERROR,
+              });
+            }
+            beforeValues.passengerCount = targetItem.passengerCount ?? null;
+            afterValues.passengerCount = pax;
+            itemUpdates.passengerCount = pax;
+          }
+          if (rawChanges.destinationCity !== undefined) {
+            const city = String(rawChanges.destinationCity || '').trim();
+            if (!city) {
+              throw new ValidationError('Modification destinationCity cannot be empty.', {
+                code: BOOKING_ERROR_CODES.VALIDATION_ERROR,
+              });
+            }
+            beforeValues.destinationCity = targetItem.destinationCity || null;
+            afterValues.destinationCity = city;
+            itemUpdates.destinationCity = city;
+          }
+          if (
+            rawChanges.notes !== undefined ||
+            rawChanges.specialRequests !== undefined ||
+            rawChanges.serviceDetails !== undefined
+          ) {
+            const prevSnap =
+              targetItem.serviceSnapshot && typeof targetItem.serviceSnapshot === 'object'
+                ? { ...targetItem.serviceSnapshot }
+                : {};
+            beforeValues.serviceSnapshot = prevSnap;
+            const nextSnap = {
+              ...prevSnap,
+              ...(rawChanges.notes !== undefined ? { operationalNotes: rawChanges.notes } : {}),
+              ...(rawChanges.specialRequests !== undefined
+                ? { specialRequests: rawChanges.specialRequests }
+                : {}),
+              ...(rawChanges.serviceDetails !== undefined
+                ? { serviceDetails: rawChanges.serviceDetails }
+                : {}),
+            };
+            afterValues.serviceSnapshot = nextSnap;
+            itemUpdates.serviceSnapshot = nextSnap;
+          }
+          if (Object.keys(itemUpdates).length > 0) {
+            await models.BookingServiceItem.update(itemUpdates, {
+              where: { id: targetItem.id },
+              transaction: t,
+            });
+          }
+        } else {
+          const bookingFieldUpdates = {};
+          if (rawChanges.startDate !== undefined) {
+            const nextStart = validateIsoDate(rawChanges.startDate, 'startDate');
+            beforeValues.travelStartDate = booking.travelStartDate || null;
+            afterValues.travelStartDate = nextStart;
+            bookingFieldUpdates.travelStartDate = nextStart;
+          }
+          if (rawChanges.endDate !== undefined) {
+            const nextEnd = validateIsoDate(rawChanges.endDate, 'endDate');
+            beforeValues.travelEndDate = booking.travelEndDate || null;
+            afterValues.travelEndDate = nextEnd;
+            bookingFieldUpdates.travelEndDate = nextEnd;
+          }
+          if (rawChanges.destinationCity !== undefined) {
+            const city = String(rawChanges.destinationCity || '').trim();
+            if (!city) {
+              throw new ValidationError('Modification destinationCity cannot be empty.', {
+                code: BOOKING_ERROR_CODES.VALIDATION_ERROR,
+              });
+            }
+            beforeValues.destinationsSummary = booking.destinationsSummary || [];
+            afterValues.destinationsSummary = [city];
+            bookingFieldUpdates.destinationsSummary = [city];
+          }
+          if (Object.keys(bookingFieldUpdates).length > 0) {
+            await models.Booking.update(bookingFieldUpdates, {
+              where: { id: booking.id },
+              transaction: t,
+            });
+          }
+        }
+
+        appliedAuditDiff = {
+          beforeValues,
+          afterValues,
+          pricingUnchanged: true,
+          commissionUnchanged: true,
+        };
+      }
+
       const prevBookingStatus = booking.status;
       if (nextBookingStatus !== prevBookingStatus) {
         validateBookingStatusTransition(prevBookingStatus, nextBookingStatus);
         const [affectedBooking] = await models.Booking.update(
-          { status: nextBookingStatus },
+          {
+            status: nextBookingStatus,
+            ...(nextBookingStatus === 'cancelled' ? { cancelledAt: now } : {}),
+          },
           { where: { id: booking.id, status: prevBookingStatus }, transaction: t },
         );
         if (affectedBooking === 0) {
           throw new ConflictError('Booking status changed concurrently.', {
             code: BOOKING_ERROR_CODES.INVALID_STATUS,
           });
+        }
+      }
+
+      // Synchronize commission on approved cancellation (never overwrite paid commission)
+      if (
+        decision === 'approved' &&
+        cr.requestType === 'cancellation' &&
+        typeof models.Commission?.findOne === 'function'
+      ) {
+        const commission = await models.Commission.findOne({
+          where: { bookingId: booking.id },
+          transaction: t,
+        });
+        if (commission) {
+          if (nextBookingStatus === 'cancelled') {
+            if (!['paid', 'cancelled'].includes(commission.status)) {
+              const prevCommStatus = commission.status;
+              await commission.update({ status: 'cancelled' }, { transaction: t });
+              if (typeof models.CommissionStatusHistory?.create === 'function') {
+                await models.CommissionStatusHistory.create(
+                  {
+                    commissionId: commission.id,
+                    fromStatus: prevCommStatus,
+                    toStatus: 'cancelled',
+                    changedByUserId: actorUserId,
+                    reason: 'Full booking cancellation approved',
+                  },
+                  { transaction: t },
+                );
+              }
+            }
+          } else if (targetItem) {
+            // Partial service-item cancellation: preserve commission amount and flag for manual review
+            const flagNote = `Manual review required: service item #${targetItem.id} cancelled.`;
+            const nextNotes = commission.notes ? `${commission.notes}\n${flagNote}` : flagNote;
+            await commission.update({ notes: nextNotes }, { transaction: t });
+            if (typeof models.CommissionStatusHistory?.create === 'function') {
+              await models.CommissionStatusHistory.create(
+                {
+                  commissionId: commission.id,
+                  fromStatus: commission.status,
+                  toStatus: commission.status,
+                  changedByUserId: actorUserId,
+                  reason: flagNote,
+                },
+                { transaction: t },
+              );
+            }
+          }
         }
       }
 
@@ -601,6 +802,7 @@ async function applyDecision({
               changeRequestId: cr.id,
               requestType: cr.requestType,
               decision,
+              ...(appliedAuditDiff ? { modificationAudit: appliedAuditDiff } : {}),
             },
           },
           { transaction: t },

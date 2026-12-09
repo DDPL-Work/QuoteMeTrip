@@ -11,58 +11,75 @@ export async function up(queryInterface, Sequelize) {
   `);
 
   // 2. Add booking_id to commissions
-  await queryInterface.addColumn('commissions', 'booking_id', {
-    type: DataTypes.INTEGER.UNSIGNED,
-    allowNull: true,
-    unique: true,
-    references: {
-      model: 'bookings',
-      key: 'id',
-    },
-    onDelete: 'CASCADE',
-    onUpdate: 'CASCADE',
-  });
+  const commCols = await queryInterface.describeTable('commissions');
+  if (!commCols.booking_id) {
+    await queryInterface.addColumn('commissions', 'booking_id', {
+      type: DataTypes.INTEGER.UNSIGNED,
+      allowNull: true,
+      unique: true,
+      references: {
+        model: 'bookings',
+        key: 'id',
+      },
+      onDelete: 'CASCADE',
+      onUpdate: 'CASCADE',
+    });
+  }
 
   // 3. Add commission structure columns
-  await queryInterface.addColumn('commissions', 'commission_type', {
-    type: DataTypes.ENUM('percentage', 'fixed'),
-    allowNull: false,
-    defaultValue: 'percentage',
-  });
+  if (!commCols.commission_type) {
+    await queryInterface.addColumn('commissions', 'commission_type', {
+      type: DataTypes.ENUM('percentage', 'fixed'),
+      allowNull: false,
+      defaultValue: 'percentage',
+    });
+  }
 
-  await queryInterface.addColumn('commissions', 'fixed_amount', {
-    type: DataTypes.DECIMAL(10, 2),
-    allowNull: true,
-  });
+  if (!commCols.fixed_amount) {
+    await queryInterface.addColumn('commissions', 'fixed_amount', {
+      type: DataTypes.DECIMAL(10, 2),
+      allowNull: true,
+    });
+  }
 
-  await queryInterface.addColumn('commissions', 'calculation_basis', {
-    type: DataTypes.TEXT,
-    allowNull: true,
-  });
+  if (!commCols.calculation_basis) {
+    await queryInterface.addColumn('commissions', 'calculation_basis', {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    });
+  }
 
-  await queryInterface.addColumn('commissions', 'expected_amount', {
-    type: DataTypes.DECIMAL(10, 2),
-    allowNull: false,
-    defaultValue: 0.00,
-  });
+  if (!commCols.expected_amount) {
+    await queryInterface.addColumn('commissions', 'expected_amount', {
+      type: DataTypes.DECIMAL(12, 2),
+      allowNull: false,
+      defaultValue: 0.00,
+    });
+  }
 
-  await queryInterface.addColumn('commissions', 'received_amount', {
-    type: DataTypes.DECIMAL(10, 2),
-    allowNull: false,
-    defaultValue: 0.00,
-  });
+  if (!commCols.received_amount) {
+    await queryInterface.addColumn('commissions', 'received_amount', {
+      type: DataTypes.DECIMAL(12, 2),
+      allowNull: false,
+      defaultValue: 0.00,
+    });
+  }
 
-  await queryInterface.addColumn('commissions', 'outstanding_amount', {
-    type: DataTypes.DECIMAL(10, 2),
-    allowNull: false,
-    defaultValue: 0.00,
-  });
+  if (!commCols.outstanding_amount) {
+    await queryInterface.addColumn('commissions', 'outstanding_amount', {
+      type: DataTypes.DECIMAL(12, 2),
+      allowNull: false,
+      defaultValue: 0.00,
+    });
+  }
 
-  await queryInterface.addColumn('commissions', 'adjusted_amount', {
-    type: DataTypes.DECIMAL(10, 2),
-    allowNull: false,
-    defaultValue: 0.00,
-  });
+  if (!commCols.adjusted_amount) {
+    await queryInterface.addColumn('commissions', 'adjusted_amount', {
+      type: DataTypes.DECIMAL(12, 2),
+      allowNull: false,
+      defaultValue: 0.00,
+    });
+  }
 
   // 4. Expand commissions.status ENUM
   await queryInterface.sequelize.query(`

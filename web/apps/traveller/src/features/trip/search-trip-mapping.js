@@ -166,11 +166,11 @@ export function serializeSearchToQuery(trip = {}, scope = 'Full package') {
   const canonicalScope = normalizeScope(scope);
   params.set('scope', canonicalScope);
 
-  if (Boolean(trip.flexible || trip.isFlexibleDates)) {
+  if (trip.flexible || trip.isFlexibleDates) {
     params.set('flexible', 'true');
   }
 
-  if (Boolean(trip.suggest || trip.suggestRoute)) {
+  if (trip.suggest || trip.suggestRoute) {
     params.set('suggest', 'true');
   }
 

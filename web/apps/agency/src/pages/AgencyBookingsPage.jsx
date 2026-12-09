@@ -174,7 +174,7 @@ export function AgencyBookingsPage() {
     try {
       setActionInProgress(true);
       setActionError(null);
-      await bookingApi.updateBookingStatus(id, { toStatus: 'completed', note: 'Trip completed by partner' });
+      await bookingApi.updateBookingStatus(id, { status: 'completed', reason: 'Trip completed by partner' });
       setActionSuccess('Booking marked as completed.');
       const updated = await bookingApi.getBookingById(id);
       setSelectedBooking(updated?.booking || updated?.data || updated);
@@ -255,7 +255,18 @@ export function AgencyBookingsPage() {
                 </thead>
                 <tbody>
                   {bookings.map((b) => {
-                    const customerName = b.customer?.name || b.quoteRequest?.contactName || 'Valued Traveller';
+                    const customerName =
+                      b.customer?.name ||
+                      b.quoteRequest?.contactName ||
+                      'Confirmed Traveller';
+                    const destinationLabel =
+                      b.quoteRequest?.destination ||
+                      (Array.isArray(b.destinationsSummary) && b.destinationsSummary.length > 0
+                        ? b.destinationsSummary.join(', ')
+                        : 'Türkiye');
+                    const displayTotal =
+                      b.totalAmount ?? b.commercialSnapshot?.quotation?.totalAmount ?? 0;
+                    const hasOutstanding = b.outstandingBalance != null && !Number.isNaN(parseFloat(b.outstandingBalance));
                     const isPending = b.status === 'pending_partner_confirmation';
 
                     return (
@@ -271,23 +282,25 @@ export function AgencyBookingsPage() {
                         <td style={{ padding: '14px 18px', color: '#1e293b' }}>
                           <div>{customerName}</div>
                           <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                            {b.quoteRequest?.destination || 'Türkiye'}
+                            {destinationLabel}
                           </div>
                         </td>
                         <td style={{ padding: '14px 18px', fontWeight: 700, color: '#1e293b' }}>
-                          {formatCurrency(b.totalAmount, b.currency)}
+                          {formatCurrency(displayTotal, b.currency)}
                         </td>
                         <td style={{ padding: '14px 18px' }}>
                           <span
                             style={{
                               fontSize: '0.8rem',
                               fontWeight: 600,
-                              color: parseFloat(b.outstandingBalance) <= 0 ? '#15803d' : '#b45309',
+                              color: !hasOutstanding || parseFloat(b.outstandingBalance) <= 0 ? '#15803d' : '#b45309',
                             }}
                           >
-                            {parseFloat(b.outstandingBalance) <= 0
-                              ? 'Fully Reconciled'
-                              : `Outstanding: ${formatCurrency(b.outstandingBalance, b.currency)}`}
+                            {!hasOutstanding
+                              ? 'Managed via Ledger'
+                              : parseFloat(b.outstandingBalance) <= 0
+                                ? 'Fully Reconciled'
+                                : `Outstanding: ${formatCurrency(b.outstandingBalance, b.currency)}`}
                           </span>
                         </td>
                         <td style={{ padding: '14px 18px' }}>
@@ -515,13 +528,13 @@ export function AgencyBookingsPage() {
                       Customer Contact
                     </div>
                     <div style={{ fontWeight: 600, color: '#1e293b', marginTop: '4px' }}>
-                      {selectedBooking.customer?.name || selectedBooking.quoteRequest?.contactName}
+                      {selectedBooking.customer?.name || selectedBooking.quoteRequest?.contactName || 'Confirmed Traveller'}
                     </div>
                     <div style={{ fontSize: '0.825rem', color: '#475569' }}>
-                      {selectedBooking.customer?.email || selectedBooking.quoteRequest?.contactEmail}
+                      {selectedBooking.customer?.email || selectedBooking.quoteRequest?.contactEmail || 'Protected until booking confirmation'}
                     </div>
                     <div style={{ fontSize: '0.825rem', color: '#475569' }}>
-                      {selectedBooking.quoteRequest?.contactPhone}
+                      {selectedBooking.quoteRequest?.contactPhone || ''}
                     </div>
                   </div>
 
@@ -530,15 +543,18 @@ export function AgencyBookingsPage() {
                       Trip Destination & Dates
                     </div>
                     <div style={{ fontWeight: 600, color: '#1e293b', marginTop: '4px' }}>
-                      {selectedBooking.quoteRequest?.destination || 'Türkiye'}
+                      {selectedBooking.quoteRequest?.destination ||
+                        (Array.isArray(selectedBooking.destinationsSummary) && selectedBooking.destinationsSummary.length > 0
+                          ? selectedBooking.destinationsSummary.join(', ')
+                          : 'Türkiye')}
                     </div>
                     <div style={{ fontSize: '0.825rem', color: '#475569' }}>
-                      {selectedBooking.quoteRequest?.departureDate
-                        ? `${new Date(selectedBooking.quoteRequest.departureDate).toLocaleDateString()} - ${new Date(selectedBooking.quoteRequest.returnDate || selectedBooking.quoteRequest.departureDate).toLocaleDateString()}`
+                      {(selectedBooking.quoteRequest?.departureDate || selectedBooking.travelStartDate)
+                        ? `${new Date(selectedBooking.quoteRequest?.departureDate || selectedBooking.travelStartDate).toLocaleDateString()} - ${new Date(selectedBooking.quoteRequest?.returnDate || selectedBooking.travelEndDate || selectedBooking.quoteRequest?.departureDate || selectedBooking.travelStartDate).toLocaleDateString()}`
                         : 'Dates flexible'}
                     </div>
                     <div style={{ fontSize: '0.825rem', color: '#475569' }}>
-                      {selectedBooking.quoteRequest?.adults || 1} Adults, {selectedBooking.quoteRequest?.children || 0} Children
+                      {selectedBooking.quoteRequest?.adults || selectedBooking.commercialSnapshot?.quoteRequest?.adultsCount || 1} Adults, {selectedBooking.quoteRequest?.children || selectedBooking.commercialSnapshot?.quoteRequest?.childrenCount || 0} Children
                     </div>
                   </div>
 
@@ -547,10 +563,12 @@ export function AgencyBookingsPage() {
                       Agreed Total Package
                     </div>
                     <div style={{ fontSize: '1.35rem', fontWeight: 700, color: '#0f766e', marginTop: '4px' }}>
-                      {formatCurrency(selectedBooking.totalAmount, selectedBooking.currency)}
+                      {formatCurrency(selectedBooking.totalAmount ?? selectedBooking.commercialSnapshot?.quotation?.totalAmount ?? 0, selectedBooking.currency)}
                     </div>
                     <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
-                      Outstanding balance: {formatCurrency(selectedBooking.outstandingBalance, selectedBooking.currency)}
+                      {selectedBooking.outstandingBalance != null
+                        ? `Outstanding balance: ${formatCurrency(selectedBooking.outstandingBalance, selectedBooking.currency)}`
+                        : 'Payment balance managed via booking ledger'}
                     </div>
                   </div>
                 </div>

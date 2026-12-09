@@ -8,6 +8,7 @@ export function CommissionsPage() {
   const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const [commissions, setCommissions] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, pageSize: 15, total: 0, totalPages: 1 });
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -22,7 +23,16 @@ export function CommissionsPage() {
       adminApi.getCommissionSummary(),
     ])
       .then(([listData, summaryData]) => {
-        setCommissions(listData.items || []);
+        const items = listData.items || [];
+        setCommissions(items);
+        setPagination(
+          listData.pagination || {
+            page: Number(page) || 1,
+            pageSize: 15,
+            total: items.length,
+            totalPages: 1,
+          },
+        );
         setSummary(summaryData);
         setLoading(false);
       })
@@ -220,15 +230,15 @@ export function CommissionsPage() {
                     )}
                   </td>
                   <td style={{ padding: '0.75rem 1rem' }}>
-                    ${comm.jobAmount || comm.bookingAmount || 0} {comm.currency}
+                    {Number(comm.jobAmount || comm.bookingAmount || 0).toFixed(2)} {comm.currency || 'USD'}
                   </td>
                   <td style={{ padding: '0.75rem 1rem' }}>
                     {comm.commissionType === 'fixed'
-                      ? `$${comm.fixedAmount || comm.commissionAmount} (Fixed)`
-                      : `${comm.commissionRate || comm.rate || 10}%`}
+                      ? `${Number(comm.fixedAmount ?? comm.commissionAmount ?? 0).toFixed(2)} ${comm.currency || 'USD'} (Fixed)`
+                      : `${comm.commissionRate ?? comm.rate ?? 10}%`}
                   </td>
                   <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: '#2E9E5B' }}>
-                    ${comm.commissionAmount}
+                    {Number(comm.commissionAmount ?? 0).toFixed(2)} {comm.currency || 'USD'}
                   </td>
                   <td style={{ padding: '0.75rem 1rem' }}>
                     <StatusBadge status={comm.status} label={t(`status.${comm.status}`, comm.status)} />
@@ -292,6 +302,43 @@ export function CommissionsPage() {
               ))}
             </tbody>
           </table>
+          {pagination.totalPages > 1 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.75rem 1rem', borderTop: '1px solid #E2E8F0' }}>
+              <span style={{ fontSize: '0.8rem', color: '#64748B' }}>
+                Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
+              </span>
+              <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <button
+                  type="button"
+                  disabled={Number(page) <= 1}
+                  onClick={() =>
+                    setSearchParams((prev) => {
+                      const p = new URLSearchParams(prev);
+                      p.set('page', String(Math.max(1, Number(page) - 1)));
+                      return p;
+                    })
+                  }
+                  style={{ padding: '0.35rem 0.75rem', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFF', cursor: Number(page) <= 1 ? 'not-allowed' : 'pointer' }}
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={Number(page) >= pagination.totalPages}
+                  onClick={() =>
+                    setSearchParams((prev) => {
+                      const p = new URLSearchParams(prev);
+                      p.set('page', String(Math.min(pagination.totalPages, Number(page) + 1)));
+                      return p;
+                    })
+                  }
+                  style={{ padding: '0.35rem 0.75rem', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFF', cursor: Number(page) >= pagination.totalPages ? 'not-allowed' : 'pointer' }}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

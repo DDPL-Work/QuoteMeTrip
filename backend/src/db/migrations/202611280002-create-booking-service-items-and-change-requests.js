@@ -5,7 +5,9 @@ import { tableExists } from '../migration-helpers.js';
 
 export async function up(queryInterface, Sequelize) {
   const bookingsExist = await tableExists(queryInterface, 'bookings');
-  if (!bookingsExist) return;
+  if (!bookingsExist) {
+    throw new Error('Cannot run 202611280002: prerequisite table "bookings" is missing.');
+  }
 
   const hasServiceItems = await tableExists(queryInterface, 'booking_service_items');
   if (!hasServiceItems) {

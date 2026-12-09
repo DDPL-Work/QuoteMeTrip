@@ -74,7 +74,7 @@ const EXPECTED_COLUMNS = {
 
 const EXPECTED_FOREIGN_KEYS = [
   {
-    column: 'user_id',
+    columnName: 'user_id',
     referencedTable: 'users',
     referencedColumn: 'id',
     onDelete: 'CASCADE',

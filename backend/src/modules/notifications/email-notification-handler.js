@@ -18,6 +18,7 @@
  * - Fail-safe execution: errors are logged and tracked without bubbling or corrupting caller transactions
  */
 
+import crypto from 'node:crypto';
 import { initModels } from '../../db/models/index.js';
 import { NOTIFICATION_EVENTS } from './notification-events.js';
 import {
@@ -33,6 +34,101 @@ import {
 
 // In-process lock to serialize concurrent async events within the same process
 const activeDispatchLocks = new Set();
+const dedupColumnSupportCache = new WeakMap();
+
+/**
+ * Enforce the 191-byte UTF-8 column limit deterministically without silent truncation.
+ */
+export function normalizeDeduplicationKey(rawKey) {
+  if (rawKey === null || rawKey === undefined) return rawKey;
+  const str = String(rawKey);
+  if (Buffer.byteLength(str, 'utf8') <= 191) {
+    return str;
+  }
+  const hash = crypto.createHash('sha256').update(str, 'utf8').digest('hex');
+  const maxPrefixBytes = 191 - 1 - hash.length; // 126 bytes
+  let prefix = '';
+  for (const ch of str) {
+    if (Buffer.byteLength(prefix + ch, 'utf8') > maxPrefixBytes) {
+      break;
+    }
+    prefix += ch;
+  }
+  return `${prefix}:${hash}`;
+}
+
+async function hasDeduplicationKeyColumn(models) {
+  if (models?.Notification?.rawAttributes?.deduplicationKey) {
+    return true;
+  }
+  const sequelize = models?.Notification?.sequelize;
+  if (!sequelize || typeof sequelize.getQueryInterface !== 'function') {
+    return false;
+  }
+  if (dedupColumnSupportCache.has(sequelize)) {
+    return dedupColumnSupportCache.get(sequelize);
+  }
+  let supported = false;
+  try {
+    const cols = await sequelize.getQueryInterface().describeTable('notifications');
+    supported = Boolean(cols && Object.prototype.hasOwnProperty.call(cols, 'deduplication_key'));
+  } catch {
+    supported = false;
+  }
+  dedupColumnSupportCache.set(sequelize, supported);
+  return supported;
+}
+
+function extractStoredDedupKey(row) {
+  if (!row) return undefined;
+  if (row.deduplicationKey) {
+    return row.deduplicationKey;
+  }
+  if (typeof row.get === 'function' && row.get('deduplicationKey')) {
+    return row.get('deduplicationKey');
+  }
+  return row.deduplication_key || row.data?.deduplicationKey;
+}
+
+async function claimFailedNotification(
+  models,
+  existingRecord,
+  { deduplicationKey, title, body, metadata, dispatchAttemptId },
+) {
+  const nextRetryCount = Number(existingRecord.data?.retryCount || 0) + 1;
+  const updatePayload = {
+    status: 'pending',
+    failureReason: null,
+    failedAt: null,
+    title,
+    body,
+    data: {
+      ...(existingRecord.data || {}),
+      deduplicationKey,
+      ...metadata,
+      dispatchAttemptId,
+      retriedAt: new Date().toISOString(),
+      retryCount: nextRetryCount,
+    },
+  };
+
+  const [rowsClaimed] = await models.Notification.update(updatePayload, {
+    where: {
+      id: existingRecord.id,
+      status: 'failed',
+    },
+  });
+
+  if (rowsClaimed === 0) {
+    return { claimed: false, record: null };
+  }
+
+  existingRecord.status = 'pending';
+  existingRecord.failureReason = null;
+  existingRecord.failedAt = null;
+  existingRecord.data = updatePayload.data;
+  return { claimed: true, record: existingRecord };
+}
 
 /**
  * Determines if an error is transient (network timeout, rate limit, server 5xx)
@@ -41,10 +137,13 @@ const activeDispatchLocks = new Set();
 export function isTransientError(err) {
   if (!err) return false;
   const msg = (err.message || String(err)).toLowerCase();
-  const code = err.code || err.statusCode || err.status;
+  const statusCode = Number(err.statusCode ?? err.status);
+  const code = err.code;
 
-  if (code === 429 || code === 500 || code === 502 || code === 503 || code === 504) return true;
-  if (['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'].includes(err.code)) return true;
+  if ([429, 500, 502, 503, 504].includes(statusCode) || [429, 500, 502, 503, 504].includes(code)) {
+    return true;
+  }
+  if (['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN'].includes(code)) return true;
   if (
     msg.includes('rate limit') ||
     msg.includes('timeout') ||
@@ -85,99 +184,74 @@ export async function dispatchWithDeduplication({
     return { skipped: true, reason: 'missing_recipient_user_id' };
   }
 
-  const lockKey = `${recipientUserId}:email:${deduplicationKey}`;
+  const normalizedKey = normalizeDeduplicationKey(deduplicationKey);
+  const dispatchAttemptId = crypto.randomUUID();
+  const lockKey = `${recipientUserId}:email:${normalizedKey}`;
 
   // In-process concurrency gate: immediately suppress identical in-flight dispatch
   if (activeDispatchLocks.has(lockKey)) {
-    console.log(`[EmailNotificationHandler] Concurrent dispatch lock active for: ${deduplicationKey}`);
-    return { skipped: true, reason: 'concurrent_lock_active', deduplicationKey };
+    console.log(`[EmailNotificationHandler] Concurrent dispatch lock active for: ${normalizedKey}`);
+    return { skipped: true, reason: 'concurrent_lock_active', deduplicationKey: normalizedKey };
   }
 
   activeDispatchLocks.add(lockKey);
 
   try {
     let record = null;
+    const hasRawAttr = Boolean(models.Notification?.rawAttributes?.deduplicationKey);
+    const hasDedupCol = models.Notification ? await hasDeduplicationKeyColumn(models) : false;
 
     if (models.Notification) {
-      // Query for existing notifications matching recipient, channel, and eventType
+      // Align lookup with the actual unique index identity: (user_id, channel, deduplication_key)
       const existingRows = await models.Notification.findAll({
         where: {
           userId: recipientUserId,
           channel: 'email',
-          eventType,
         },
         attributes: [
           'id',
           'status',
           'data',
-          ...(models.Notification.rawAttributes?.deduplicationKey ? ['deduplicationKey'] : []),
+          ...(hasRawAttr ? ['deduplicationKey'] : []),
         ],
-        limit: 25,
         order: [['id', 'DESC']],
       });
 
-      const matched = existingRows.find((row) => {
-        const storedKey =
-          models.Notification.rawAttributes?.deduplicationKey && row.deduplicationKey
-            ? row.deduplicationKey
-            : row.data?.deduplicationKey;
-        return storedKey === deduplicationKey;
-      });
+      const matched = existingRows.find((row) => extractStoredDedupKey(row, hasRawAttr) === normalizedKey);
 
       if (matched) {
         if (matched.status === 'sent') {
-          console.log(`[EmailNotificationHandler] Duplicate email suppressed (already sent) for key: ${deduplicationKey}`);
-          return { skipped: true, reason: 'duplicate', deduplicationKey };
+          console.log(`[EmailNotificationHandler] Duplicate email suppressed (already sent) for key: ${normalizedKey}`);
+          return { skipped: true, reason: 'duplicate', deduplicationKey: normalizedKey };
         }
 
         if (matched.status === 'pending') {
-          console.log(`[EmailNotificationHandler] Duplicate email suppressed (already pending) for key: ${deduplicationKey}`);
-          return { skipped: true, reason: 'already_pending', deduplicationKey };
+          console.log(`[EmailNotificationHandler] Duplicate email suppressed (already pending) for key: ${normalizedKey}`);
+          return { skipped: true, reason: 'already_pending', deduplicationKey: normalizedKey };
         }
 
         if (matched.status === 'failed') {
-          console.log(`[EmailNotificationHandler] Reusing failed notification #${matched.id} for retry of key: ${deduplicationKey}`);
-
-          // Atomic conditional update: only claim if status is still 'failed'
-          // This safely coordinates multiple instances racing to retry the same failed record
-          const updatePayload = {
-            status: 'pending',
-            failureReason: null,
-            failedAt: null,
+          console.log(`[EmailNotificationHandler] Reusing failed notification #${matched.id} for retry of key: ${normalizedKey}`);
+          const claimResult = await claimFailedNotification(models, matched, {
+            deduplicationKey: normalizedKey,
             title,
             body,
-            data: {
-              ...(matched.data || {}),
-              deduplicationKey,
-              ...metadata,
-              retriedAt: new Date().toISOString(),
-              retryCount: (matched.data?.retryCount || 0) + 1,
-            },
-          };
-
-          const [rowsClaimed] = await models.Notification.update(updatePayload, {
-            where: {
-              id: matched.id,
-              status: 'failed',
-            },
+            metadata,
+            dispatchAttemptId,
           });
 
-          if (rowsClaimed === 0) {
-            console.log(`[EmailNotificationHandler] Concurrent retry already claimed for key: ${deduplicationKey}`);
-            return { skipped: true, reason: 'concurrent_retry_claimed', deduplicationKey };
+          if (!claimResult.claimed) {
+            console.log(`[EmailNotificationHandler] Concurrent retry already claimed for key: ${normalizedKey}`);
+            return { skipped: true, reason: 'concurrent_retry_claimed', deduplicationKey: normalizedKey };
           }
-
-          record = matched;
-          record.status = 'pending';
-          record.failureReason = null;
-          record.failedAt = null;
-          record.data = updatePayload.data;
+          record = claimResult.record;
         }
       }
     }
 
     // If no existing record was found or reused, create a new record
     if (!record && models.Notification) {
+      const initialData = { deduplicationKey: normalizedKey, ...metadata, dispatchAttemptId };
       try {
         record = await models.Notification.create({
           userId: recipientUserId,
@@ -185,42 +259,75 @@ export async function dispatchWithDeduplication({
           channel: 'email',
           title,
           body,
-          data: { deduplicationKey, ...metadata },
+          data: initialData,
           status: 'pending',
-          ...(models.Notification.rawAttributes?.deduplicationKey ? { deduplicationKey } : {}),
+          ...(hasRawAttr ? { deduplicationKey: normalizedKey } : {}),
         });
-      } catch (createErr) {
-        if (createErr.name === 'SequelizeUniqueConstraintError') {
-          console.log(`[EmailNotificationHandler] Database unique constraint caught duplicate for key: ${deduplicationKey}`);
 
-          // Re-fetch conflicting record to see if it is failed (eligible for reuse) or sent/pending
-          const conflicting = await models.Notification.findOne({
+        if (hasDedupCol && !hasRawAttr && record?.id && models.Notification.sequelize) {
+          try {
+            await models.Notification.sequelize.query(
+              'UPDATE `notifications` SET `deduplication_key` = ? WHERE `id` = ?',
+              { replacements: [normalizedKey, record.id] },
+            );
+          } catch (colErr) {
+            if (colErr.name === 'SequelizeUniqueConstraintError' || colErr?.original?.code === 'ER_DUP_ENTRY') {
+              await models.Notification.destroy({ where: { id: record.id } }).catch(() => {});
+              record = null;
+              throw Object.assign(new Error(colErr.message), { name: 'SequelizeUniqueConstraintError' });
+            }
+            throw colErr;
+          }
+        }
+      } catch (createErr) {
+        if (createErr.name === 'SequelizeUniqueConstraintError' || createErr?.original?.code === 'ER_DUP_ENTRY') {
+          console.log(`[EmailNotificationHandler] Database unique constraint caught duplicate for key: ${normalizedKey}`);
+
+          // Re-fetch conflicting record by actual unique index identity: (user_id, channel, deduplication_key)
+          const conflictCandidates = await models.Notification.findAll({
             where: {
               userId: recipientUserId,
               channel: 'email',
-              eventType,
             },
+            attributes: [
+              'id',
+              'status',
+              'data',
+              ...(hasRawAttr ? ['deduplicationKey'] : []),
+            ],
             order: [['id', 'DESC']],
           });
+          let conflicting = conflictCandidates.find(
+            (row) => extractStoredDedupKey(row, hasRawAttr) === normalizedKey,
+          );
+          if (!conflicting && typeof models.Notification.findOne === 'function') {
+            const fallbackRow = await models.Notification.findOne({
+              where: {
+                userId: recipientUserId,
+                channel: 'email',
+              },
+              order: [['id', 'DESC']],
+            });
+            if (fallbackRow && extractStoredDedupKey(fallbackRow, hasRawAttr) === normalizedKey) {
+              conflicting = fallbackRow;
+            }
+          }
 
           if (conflicting && conflicting.status === 'failed') {
-            const [claimed] = await models.Notification.update(
-              {
-                status: 'pending',
-                failureReason: null,
-                failedAt: null,
-                data: { ...(conflicting.data || {}), deduplicationKey, ...metadata },
-              },
-              { where: { id: conflicting.id, status: 'failed' } },
-            );
-            if (claimed > 0) {
-              record = conflicting;
-              record.status = 'pending';
+            const claimResult = await claimFailedNotification(models, conflicting, {
+              deduplicationKey: normalizedKey,
+              title,
+              body,
+              metadata,
+              dispatchAttemptId,
+            });
+            if (claimResult.claimed) {
+              record = claimResult.record;
             } else {
-              return { skipped: true, reason: 'concurrent_retry_claimed', deduplicationKey };
+              return { skipped: true, reason: 'concurrent_retry_claimed', deduplicationKey: normalizedKey };
             }
           } else {
-            return { skipped: true, reason: 'duplicate_constraint', deduplicationKey };
+            return { skipped: true, reason: 'duplicate_constraint', deduplicationKey: normalizedKey };
           }
         } else {
           throw createErr;
@@ -259,21 +366,82 @@ export async function dispatchWithDeduplication({
     }
 
     if (record) {
+      const currentRow =
+        typeof models.Notification.findByPk === 'function'
+          ? await models.Notification.findByPk(record.id).catch(() => null)
+          : null;
+      const currentAttemptId = currentRow?.data?.dispatchAttemptId;
+      if (currentAttemptId && currentAttemptId !== dispatchAttemptId) {
+        console.warn(
+          `[EmailNotificationHandler] Stale dispatch attempt ${dispatchAttemptId} skipped completion for notification #${record.id} (owned by ${currentAttemptId})`,
+        );
+        return {
+          ...(dispatchResult || {}),
+          attempts: attemptsUsed,
+          recordId: record.id,
+          staleWorkerSkipped: true,
+        };
+      }
+
+      const useRecordInstanceUpdate =
+        typeof record.update === 'function' && !models.Notification.sequelize;
+
       if (dispatchResult && dispatchResult.success) {
-        await record.update({
+        const sentPayload = {
           status: 'sent',
           sentAt: new Date(),
           failureReason: null,
           failedAt: null,
-          data: { ...(record.data || {}), attempts: attemptsUsed },
-        });
+          data: { ...(record.data || {}), dispatchAttemptId, attempts: attemptsUsed },
+        };
+        try {
+          if (useRecordInstanceUpdate) {
+            await record.update(sentPayload);
+          } else {
+            const [updated] = await models.Notification.update(sentPayload, {
+              where: {
+                id: record.id,
+                status: 'pending',
+              },
+            });
+            if (updated === 0) {
+              return {
+                ...dispatchResult,
+                attempts: attemptsUsed,
+                recordId: record.id,
+                staleWorkerSkipped: true,
+              };
+            }
+          }
+        } catch (persistErr) {
+          console.error(
+            `[EmailNotificationHandler] CRITICAL: Provider accepted email (messageId=${dispatchResult.messageId || 'unknown'}) for notification #${record.id} but DB sent-state persistence failed (uncertain delivery; will NOT resend): ${persistErr.message}`,
+          );
+          return {
+            ...dispatchResult,
+            attempts: attemptsUsed,
+            recordId: record.id,
+            uncertainPersistence: true,
+            persistenceError: persistErr.message,
+          };
+        }
       } else {
-        await record.update({
+        const failedPayload = {
           status: 'failed',
           failedAt: new Date(),
           failureReason: lastError?.message || dispatchResult?.error || 'Dispatch failed after retries',
-          data: { ...(record.data || {}), attempts: attemptsUsed },
-        });
+          data: { ...(record.data || {}), dispatchAttemptId, attempts: attemptsUsed },
+        };
+        if (useRecordInstanceUpdate) {
+          await record.update(failedPayload);
+        } else {
+          await models.Notification.update(failedPayload, {
+            where: {
+              id: record.id,
+              status: 'pending',
+            },
+          });
+        }
       }
     }
 
@@ -400,30 +568,31 @@ export async function handleEmailNotificationEvent(event, payload = {}) {
               as: 'travelRequest',
               include: models.Route ? [{ model: models.Route, as: 'route' }] : [],
             },
+            ...(models.QuoteRequest ? [{ model: models.QuoteRequest, as: 'quoteRequest' }] : []),
           ],
         });
-        if (!quotation || !quotation.travelRequest) return;
+        const requestObj = quotation?.travelRequest || quotation?.quoteRequest;
+        if (!quotation || !requestObj || !requestObj.travellerId) return;
 
-        const traveller = await models.User.findByPk(quotation.travelRequest.travellerId);
+        const traveller = await models.User.findByPk(requestObj.travellerId);
         if (!traveller || !traveller.email) return;
 
         const agencyProfile = quotation.agency || (await models.AgencyProfile.findByPk(quotation.agencyId));
         const agencyName = agencyProfile?.agencyName || 'Partner Agency';
         const destination =
-          quotation.travelRequest.route?.finalDestination ||
-          quotation.travelRequest.title ||
+          quotation.travelRequest?.route?.finalDestination ||
+          requestObj.title ||
           'Your Trip';
+        const requestId = quotation.travelRequestId || quotation.quoteRequestId;
+        const countWhere = quotation.travelRequestId
+          ? { travelRequestId: quotation.travelRequestId, agencyId: quotation.agencyId }
+          : { quoteRequestId: quotation.quoteRequestId, agencyId: quotation.agencyId };
 
         // Check if revision (version > 1 or previous quotes exist for request + agency)
         const isRevision = Boolean(
           (quotation.version && quotation.version > 1) ||
             quotation.isRevision ||
-            (await models.Quotation.count({
-              where: {
-                travelRequestId: quotation.travelRequestId,
-                agencyId: quotation.agencyId,
-              },
-            })) > 1,
+            (await models.Quotation.count({ where: countWhere })) > 1,
         );
 
         const deduplicationKey = `email:quotation:${quotation.id}:${isRevision ? 'revised' : 'new'}`;
@@ -437,14 +606,14 @@ export async function handleEmailNotificationEvent(event, payload = {}) {
             ? `Revised Quotation #${quotation.id} from ${agencyName}`
             : `New Quotation #${quotation.id} from ${agencyName}`,
           body: `${agencyName} has submitted a ${isRevision ? 'revised ' : ''}quotation for ${destination}.`,
-          metadata: { quotationId: quotation.id, travelRequestId: quotation.travelRequestId, isRevision },
+          metadata: { quotationId: quotation.id, travelRequestId: quotation.travelRequestId, quoteRequestId: quotation.quoteRequestId, isRevision },
           dispatchFn: () =>
             sendQuotationNotificationEmail({
               to: traveller.email,
               travellerName: traveller.name || 'Traveller',
               agencyName,
               quotationId: quotation.id,
-              requestId: quotation.travelRequestId,
+              requestId,
               destination,
               price: quotation.totalAmount,
               currency: quotation.currency || 'USD',
@@ -473,9 +642,11 @@ export async function handleEmailNotificationEvent(event, payload = {}) {
               as: 'travelRequest',
               include: models.Route ? [{ model: models.Route, as: 'route' }] : [],
             },
+            ...(models.QuoteRequest ? [{ model: models.QuoteRequest, as: 'quoteRequest' }] : []),
           ],
         });
-        if (!quotation || !quotation.travelRequest) return;
+        const requestObj = quotation?.travelRequest || quotation?.quoteRequest;
+        if (!quotation || !requestObj || !requestObj.travellerId) return;
 
         // Resolve Job ID canonically
         let resolvedJobId = jobId;
@@ -484,12 +655,12 @@ export async function handleEmailNotificationEvent(event, payload = {}) {
           if (job) resolvedJobId = job.id;
         }
 
-        const traveller = await models.User.findByPk(quotation.travelRequest.travellerId);
+        const traveller = await models.User.findByPk(requestObj.travellerId);
         const agencyProfile = quotation.agency || (await models.AgencyProfile.findByPk(quotation.agencyId));
         const agencyUser = agencyProfile?.user || (agencyProfile ? await models.User.findByPk(agencyProfile.userId) : null);
         const destination =
-          quotation.travelRequest.route?.finalDestination ||
-          quotation.travelRequest.title ||
+          quotation.travelRequest?.route?.finalDestination ||
+          requestObj.title ||
           'Custom Tour';
 
         // 3A. Traveller Booking Confirmation

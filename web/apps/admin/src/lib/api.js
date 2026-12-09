@@ -46,7 +46,7 @@ export const bookingApi = createBookingApi(apiClient);
 // Resilient fallback for Travel Guide media upload in case Vite dependency prebundle cache lagged
 if (typeof adminApi.uploadTravelGuideImage !== 'function') {
   adminApi.uploadTravelGuideImage = (payload) =>
-    apiClient
+    apiClient.http
       .post('/api/v1/admin/travel-guide/upload', payload)
       .then((r) => r?.data?.data || r?.data);
 }

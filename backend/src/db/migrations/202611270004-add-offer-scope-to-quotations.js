@@ -7,7 +7,9 @@
 import { tableExists, ensureIndex } from '../migration-helpers.js';
 
 export async function up(queryInterface, Sequelize) {
-  if (!(await tableExists(queryInterface, 'quotations'))) return;
+  if (!(await tableExists(queryInterface, 'quotations'))) {
+    throw new Error('Cannot run 202611270004: prerequisite table "quotations" is missing.');
+  }
 
   const cols = await queryInterface.describeTable('quotations');
   if (!cols.offer_scope) {

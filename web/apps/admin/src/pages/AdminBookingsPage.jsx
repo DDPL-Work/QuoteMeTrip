@@ -64,15 +64,15 @@ export function AdminBookingsPage() {
     try {
       setLoading(true);
       setError(null);
-      const res = await bookingApi.listBookings({
+      const res = await bookingApi.listBookingsWithPagination({
         status: status || undefined,
         search: search || undefined,
         page,
-        limit: 15,
+        pageSize: 15,
       });
-      const data = res?.bookings ? res : (res?.data || {});
-      setBookings(Array.isArray(res) ? res : (data.bookings || []));
-      setPagination(data.pagination || { page: 1, limit: 15, total: 0, totalPages: 1 });
+      const list = Array.isArray(res?.data) ? res.data : (res?.bookings || []);
+      setBookings(list);
+      setPagination(res?.pagination || { page: 1, limit: 15, total: list.length, totalPages: 1 });
     } catch (err) {
       setError(err.message || 'Failed to load bookings.');
     } finally {
@@ -129,8 +129,8 @@ export function AdminBookingsPage() {
       setActionError(null);
       setActionSuccess(null);
       await bookingApi.updateBookingStatus(selectedBooking.id, {
-        toStatus: newStatus,
-        note: statusNote || undefined,
+        status: newStatus,
+        reason: statusNote || undefined,
       });
       setActionSuccess(`Booking status updated to ${newStatus}.`);
       setStatusNote('');
@@ -828,8 +828,8 @@ export function AdminBookingsPage() {
                           <option value="deposit">Deposit</option>
                           <option value="balance">Balance</option>
                           <option value="full">Full Payment</option>
+                          <option value="partial">Partial Payment</option>
                           <option value="refund">Refund</option>
-                          <option value="adjustment">Adjustment</option>
                         </select>
                       </div>
 
@@ -849,8 +849,9 @@ export function AdminBookingsPage() {
                           }}
                         >
                           <option value="bank_transfer">Bank Transfer</option>
-                          <option value="card">Credit / Debit Card</option>
+                          <option value="credit_card_manual">Credit / Debit Card</option>
                           <option value="cash">Cash</option>
+                          <option value="wire">Wire</option>
                           <option value="other">Other</option>
                         </select>
                       </div>
@@ -946,8 +947,8 @@ export function AdminBookingsPage() {
                                 padding: '2px 8px',
                                 borderRadius: '4px',
                                 fontSize: '0.75rem',
-                                background: p.status === 'succeeded' ? '#dcfce7' : '#f1f5f9',
-                                color: p.status === 'succeeded' ? '#166534' : '#475569',
+                                background: p.status === 'completed' ? '#dcfce7' : '#f1f5f9',
+                                color: p.status === 'completed' ? '#166534' : '#475569',
                               }}
                             >
                               {p.status}
@@ -1103,7 +1104,7 @@ export function AdminBookingsPage() {
                         <div>
                           <strong>{h.fromStatus || 'Created'}</strong> →{' '}
                           <strong style={{ color: '#0f766e' }}>{h.toStatus}</strong>
-                          {h.note && <span style={{ color: '#64748b', marginLeft: '8px' }}>({h.note})</span>}
+                          {(h.reason || h.note) && <span style={{ color: '#64748b', marginLeft: '8px' }}>({h.reason || h.note})</span>}
                         </div>
                         <div style={{ color: '#94a3b8' }}>
                           {new Date(h.createdAt).toLocaleString()}

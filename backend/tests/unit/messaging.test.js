@@ -199,7 +199,7 @@ describe('acceptance validation rules', () => {
 
   test('service enforces submitted quotation + submitted request + ownership', () => {
     const source = repoSource('modules/acceptance/acceptance.service.js');
-    assert.match(source, /Only submitted quotations can be accepted/);
+    assert.match(source, /Only submitted or revised quotations can be accepted\./);
     assert.match(source, /already has an accepted quotation/);
     assert.match(source, /cannot accept quotations in its current state/);
     assert.match(source, /request\.travellerId !== Number\(userId\)/);
