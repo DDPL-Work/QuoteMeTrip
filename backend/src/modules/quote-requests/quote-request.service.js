@@ -962,7 +962,7 @@ export class QuoteRequestService {
   async listAdminQuoteRequests(query = {}) {
     const models = this._getModels();
     const page = Math.max(1, parseInt(query.page || '1', 10));
-    const pageSize = Math.min(100, Math.max(1, parseInt(query.pageSize || '20', 10)));
+    const pageSize = Math.min(100, Math.max(1, parseInt(query.pageSize || query.limit || '20', 10)));
     const offset = (page - 1) * pageSize;
 
     const where = {};
@@ -1028,12 +1028,20 @@ export class QuoteRequestService {
       distinct: true,
     });
 
+    const totalPages = Math.max(1, Math.ceil(count / pageSize));
     return {
       items: rows,
       total: count,
       page,
       pageSize,
-      totalPages: Math.ceil(count / pageSize) || 1,
+      totalPages,
+      pagination: {
+        page,
+        pageSize,
+        total: count,
+        totalItems: count,
+        totalPages,
+      },
     };
   }
 

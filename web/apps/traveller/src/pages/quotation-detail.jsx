@@ -105,7 +105,9 @@ export function QuotationDetailPage() {
         await bookingApi.initiateBooking({ quotationId: id });
         toast.success('Quotation accepted and booking handoff initiated successfully!');
       } catch (bkErr) {
-        toast.success('Quotation accepted successfully!');
+        toast.error(
+          bkErr?.message || 'Quotation accepted, but automatic booking handoff failed. Please initiate from Bookings.',
+        );
       }
     } catch (err) {
       const msg = err.message || 'Failed to accept quotation.';
@@ -156,12 +158,13 @@ export function QuotationDetailPage() {
   const jobId =
     acceptResult?.jobId || acceptResult?.job?.id || quotation.jobId || quotation.job?.id || null;
 
-  const formattedTotal = quotation.totalAmount
-    ? new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: quotation.currency || 'USD',
-      }).format(quotation.totalAmount)
-    : `${quotation.currency || '$'}${quotation.totalAmount || 0}`;
+  const formattedTotal =
+    quotation.totalAmount != null
+      ? new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: quotation.currency || 'USD',
+        }).format(quotation.totalAmount)
+      : `${quotation.currency || '$'}0`;
 
   return (
     <div
@@ -359,7 +362,7 @@ export function QuotationDetailPage() {
             </Button>
 
             {isSubmitted && (
-              <Button variant="primary" onClick={handleAccept} disabled={accepting}>
+              <Button variant="primary" onClick={() => setShowAcceptModal(true)} disabled={accepting}>
                 <FiCheckCircle style={{ marginRight: '8px' }} />
                 {accepting ? 'Accepting...' : 'Accept Quotation'}
               </Button>

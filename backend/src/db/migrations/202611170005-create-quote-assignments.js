@@ -4,10 +4,20 @@
  * Persists partner assignments to quote requests with lifecycle tracking
  * (assigned -> accepted / declined / expired / quotation_submitted).
  */
+import { tableExists, validateExistingColumns, ensureIndex } from '../migration-helpers.js';
+
 export async function up(queryInterface, Sequelize) {
   const DataTypes = Sequelize.DataTypes || Sequelize;
 
-  await queryInterface.createTable('quote_assignments', {
+  if (!(await tableExists(queryInterface, 'quote_requests'))) {
+    throw new Error('Cannot run 202611170005: prerequisite table "quote_requests" is missing.');
+  }
+  if (!(await tableExists(queryInterface, 'agency_profiles'))) {
+    throw new Error('Cannot run 202611170005: prerequisite table "agency_profiles" is missing.');
+  }
+
+  if (!(await tableExists(queryInterface, 'quote_assignments'))) {
+    await queryInterface.createTable('quote_assignments', {
     id: {
       type: DataTypes.INTEGER.UNSIGNED,
       autoIncrement: true,
@@ -95,24 +105,42 @@ export async function up(queryInterface, Sequelize) {
       type: DataTypes.DATE,
       allowNull: false,
       defaultValue: DataTypes.NOW,
-    },
-  });
+      },
+    });
+  } else {
+    await validateExistingColumns(queryInterface, 'quote_assignments', {
+      id: { allowNull: false },
+      quote_request_id: { allowNull: false },
+      partner_id: { allowNull: false },
+      status: { allowNull: false },
+    });
+  }
 
-  await queryInterface.addIndex('quote_assignments', ['quote_request_id', 'partner_id'], {
+  await ensureIndex(queryInterface, 'quote_assignments', {
+    fields: ['quote_request_id', 'partner_id'],
     unique: true,
     name: 'uq_quote_assignments_request_partner',
   });
-  await queryInterface.addIndex('quote_assignments', ['partner_id'], {
+  await ensureIndex(queryInterface, 'quote_assignments', {
+    fields: ['partner_id'],
     name: 'idx_quote_assignments_partner_id',
   });
-  await queryInterface.addIndex('quote_assignments', ['status'], {
+  await ensureIndex(queryInterface, 'quote_assignments', {
+    fields: ['status'],
     name: 'idx_quote_assignments_status',
   });
-  await queryInterface.addIndex('quote_assignments', ['deadline_at'], {
+  await ensureIndex(queryInterface, 'quote_assignments', {
+    fields: ['deadline_at'],
     name: 'idx_quote_assignments_deadline_at',
   });
 }
 
 export async function down(queryInterface) {
-  await queryInterface.dropTable('quote_assignments');
+  if (await tableExists(queryInterface, 'quote_assignments')) {
+    const [[{ cnt }]] = await queryInterface.sequelize.query('SELECT COUNT(*) AS cnt FROM `quote_assignments`');
+    if (Number(cnt) > 0) {
+      throw new Error(`Cannot safely drop quote_assignments: ${cnt} row(s) exist.`);
+    }
+    await queryInterface.dropTable('quote_assignments');
+  }
 }

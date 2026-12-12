@@ -77,7 +77,7 @@ export function TravellerBookingsPage() {
       setChangeRequests(Array.isArray(crs) ? crs : []);
       setPaymentLedger(payRes);
     } catch (err) {
-      alert(`Could not load booking details: ${err.message}`);
+      setError(err.message || 'Could not load booking details.');
     } finally {
       setDetailLoading(false);
     }
@@ -150,7 +150,8 @@ export function TravellerBookingsPage() {
     try {
       setMessagingInProgress(true);
       const res = await messagingApi.createConversation({
-        travelRequestId: booking.quoteRequestId,
+        ...(booking.travelRequestId ? { travelRequestId: booking.travelRequestId } : {}),
+        ...(booking.quoteRequestId ? { quoteRequestId: booking.quoteRequestId } : {}),
         agencyId: booking.partnerId,
       });
       const convId = res.conversation?.id || res.id || res.data?.id;
@@ -305,6 +306,12 @@ export function TravellerBookingsPage() {
             </div>
           )}
         </div>
+
+        {detailLoading && (
+          <div style={{ padding: '12px 16px', marginTop: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', color: '#475569', fontSize: '0.875rem' }}>
+            Loading booking details...
+          </div>
+        )}
 
         {/* Booking Details Modal */}
         {selectedBooking && (

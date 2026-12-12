@@ -141,12 +141,12 @@ export async function up(queryInterface, Sequelize) {
       },
     });
   } else {
-    await validateExistingColumns(queryInterface, TABLE_NAME, [
-      'id',
-      'reference_no',
-      'status',
-      'created_at',
-    ]);
+    await validateExistingColumns(queryInterface, TABLE_NAME, {
+      id: { allowNull: false },
+      reference_no: { allowNull: false },
+      status: { allowNull: false },
+      created_at: { allowNull: false },
+    });
   }
 
   // Ensure indices
@@ -178,7 +178,7 @@ export async function up(queryInterface, Sequelize) {
   });
 
   // Make travel_requests.route_id nullable to support route-free standalone service bookings
-  try {
+  if (await tableExists(queryInterface, 'travel_requests')) {
     await queryInterface.changeColumn('travel_requests', 'route_id', {
       type: Sequelize.INTEGER.UNSIGNED,
       allowNull: true,
@@ -186,8 +186,6 @@ export async function up(queryInterface, Sequelize) {
       onDelete: 'RESTRICT',
       onUpdate: 'CASCADE',
     });
-  } catch {
-    // If table does not exist or change column is not supported, ignore safely
   }
 }
 

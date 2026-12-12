@@ -219,6 +219,8 @@ describe('public user mapping', () => {
       email: 'ada@example.com',
       role: 'traveller',
       status: 'active',
+      isEmailVerified: false,
+      emailVerifiedAt: null,
       profile: { id: 5, firstName: 'Ada' },
     });
     assert.strictEqual('passwordHash' in publicUser, false);

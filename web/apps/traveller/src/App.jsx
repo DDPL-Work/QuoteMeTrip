@@ -38,6 +38,8 @@ import { AgencyDetailPage } from './pages/public/AgencyDetailPage.jsx';
 import { HowItWorksPage } from './pages/public/HowItWorksPage.jsx';
 import { AboutPage } from './pages/public/AboutPage.jsx';
 import { ContactPage } from './pages/public/ContactPage.jsx';
+import { PrivacyPolicyPage } from './pages/public/PrivacyPolicyPage.jsx';
+import { TermsPage } from './pages/public/TermsPage.jsx';
 import { NotFoundPage } from './pages/public/NotFoundPage.jsx';
 
 import { AppPreloader } from './components/loading/AppPreloader.jsx';
@@ -133,6 +135,10 @@ function App() {
                       <Route path="/how-it-works" element={<HowItWorksPage />} />
                       <Route path="/about-us" element={<AboutPage />} />
                       <Route path="/contact" element={<ContactPage />} />
+                      <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+                      <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
+                      <Route path="/terms-and-conditions" element={<TermsPage />} />
+                      <Route path="/terms" element={<Navigate to="/terms-and-conditions" replace />} />
 
                       {/* Destinations */}
                       <Route path="/destinations" element={<DestinationsPage />} />

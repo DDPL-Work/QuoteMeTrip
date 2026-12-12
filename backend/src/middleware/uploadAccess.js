@@ -13,26 +13,54 @@ import { existsSync, statSync } from 'node:fs';
 import { verifyAccessToken } from '../utils/jwt.js';
 import { initModels } from '../db/models/index.js';
 
+const BLOCKED_UPLOAD_EXTENSIONS = new Set([
+  '.html',
+  '.htm',
+  '.svg',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.php',
+  '.sh',
+  '.exe',
+  '.bat',
+  '.cmd',
+  '.ps1',
+]);
+
 async function defaultFindPrivateDocument(relativeUploadPath) {
   const models = initModels();
-  if (!models?.AgencyDocument) return null;
-
-  const doc = await models.AgencyDocument.findOne({
-    where: { filePath: relativeUploadPath },
-    include: [
-      {
-        model: models.AgencyProfile,
-        as: 'agency',
-        attributes: ['id', 'userId'],
-      },
-    ],
-  });
-
-  if (!doc) return null;
-  return {
-    id: doc.id,
-    ownerUserId: doc.agency?.userId ?? null,
-  };
+  const normalizedNoSlash = relativeUploadPath.replace(/^\/+/, '');
+  if (models?.AgencyDocument) {
+    const doc = await models.AgencyDocument.findOne({
+      where: { filePath: [relativeUploadPath, normalizedNoSlash] },
+      include: [
+        {
+          model: models.AgencyProfile,
+          as: 'agency',
+          attributes: ['id', 'userId'],
+        },
+      ],
+    });
+    if (doc) {
+      return {
+        id: doc.id,
+        ownerUserId: doc.agency?.userId ?? null,
+      };
+    }
+  }
+  if (models?.Attachment) {
+    const att = await models.Attachment.findOne({
+      where: { fileUrl: [relativeUploadPath, normalizedNoSlash] },
+    });
+    if (att) {
+      return {
+        id: att.id,
+        ownerUserId: att.uploadedByUserId ?? null,
+      };
+    }
+  }
+  return null;
 }
 
 export function createUploadAccessHandler({
@@ -75,6 +103,14 @@ export function createUploadAccessHandler({
       });
     }
 
+    const ext = path.extname(decodedName).toLowerCase();
+    if (BLOCKED_UPLOAD_EXTENSIONS.has(ext)) {
+      return res.status(403).json({
+        success: false,
+        error: { code: 'FORBIDDEN_FILE_TYPE', message: 'File type cannot be served directly.' },
+      });
+    }
+
     const fullPath = path.resolve(resolvedRoot, decodedName);
     if (!fullPath.startsWith(resolvedRoot + path.sep)) {
       return res.status(403).json({
@@ -111,12 +147,15 @@ export function createUploadAccessHandler({
         }
 
         const isAdmin = decoded.role === 'admin';
-        const isOwner =
+        const isAgencyOwner =
           decoded.role === 'agency' &&
           privateDoc.ownerUserId !== null &&
           Number(decoded.sub) === Number(privateDoc.ownerUserId);
+        const isUploader =
+          privateDoc.ownerUserId !== null &&
+          Number(decoded.sub) === Number(privateDoc.ownerUserId);
 
-        if (!isAdmin && !isOwner) {
+        if (!isAdmin && !isAgencyOwner && !isUploader) {
           return res.status(403).json({
             success: false,
             error: {

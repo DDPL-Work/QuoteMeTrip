@@ -16,6 +16,7 @@ import {
   ValidationError,
 } from '../../utils/errors.js';
 import { BOOKING_ERROR_CODES } from './booking.constants.js';
+import { createCommissionSnapshotForBooking } from './booking.service.js';
 import { emitNotificationEvent, NOTIFICATION_EVENTS } from '../notifications/notification-events.js';
 
 function generateBookingReference() {
@@ -289,7 +290,7 @@ export async function handoffQuoteRequestToBooking(
       if (quoteRequest.status === 'booking_handoff') {
         if (!Number.isInteger(selectedQuotationId) || selectedQuotationId < 1) {
           throw new ValidationError('Quote request handoff state is inconsistent.', {
-            code: BOOKING_ERROR_CODES.INVALID_TRANSITION,
+            code: BOOKING_ERROR_CODES.INVALID_STATUS,
           });
         }
         const existingBooking = await models.Booking.findOne({
@@ -298,7 +299,7 @@ export async function handoffQuoteRequestToBooking(
         });
         if (!existingBooking || Number(existingBooking.quotationId) !== selectedQuotationId) {
           throw new ValidationError('Quote request handoff booking record is missing or inconsistent.', {
-            code: BOOKING_ERROR_CODES.INVALID_TRANSITION,
+            code: BOOKING_ERROR_CODES.INVALID_STATUS,
           });
         }
         return {
@@ -316,7 +317,7 @@ export async function handoffQuoteRequestToBooking(
       if (quoteRequest.status !== 'customer_selected') {
         throw new ValidationError(
           `Quote request in status "${quoteRequest.status}" is not eligible for booking handoff.`,
-          { code: BOOKING_ERROR_CODES.INVALID_TRANSITION },
+          { code: BOOKING_ERROR_CODES.INVALID_STATUS },
         );
       }
 
@@ -429,31 +430,52 @@ export async function handoffQuoteRequestToBooking(
         nowIso,
       });
 
-      // 9. Create Booking
-      const booking = await models.Booking.create(
-        {
-          bookingReference: generateBookingReference(),
-          quoteRequestId: quoteRequest.id,
-          travelRequestId: quoteRequest.travelRequestId || null,
-          quotationId: quotation.id,
-          partnerId: quotation.agencyId,
-          customerId: Number(quoteRequest.travellerId),
-          status: 'pending_partner_confirmation',
-          totalAmount,
-          currency,
-          quotationVersion: quotation.version || 1,
-          packageType: quotation.quotationType || 'custom',
-          servicesSummary,
-          destinationsSummary,
-          travelStartDate: quoteRequest.overallStartDate || startDates[0] || null,
-          travelEndDate: quoteRequest.overallEndDate || endDates[endDates.length - 1] || null,
-          agreedConditions: quotation.termsConditions || quotation.notes || null,
-          cancellationPolicy: quotation.cancellationPolicy || null,
-          commercialSnapshot,
-          initiatedByUserId: authenticatedUserId,
-        },
-        { transaction: t },
-      );
+      // 9. Create Booking (bounded retry on booking_reference collision only)
+      let booking = null;
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        try {
+          booking = await models.Booking.create(
+            {
+              bookingReference: generateBookingReference(),
+              quoteRequestId: quoteRequest.id,
+              travelRequestId: quoteRequest.travelRequestId || null,
+              quotationId: quotation.id,
+              partnerId: quotation.agencyId,
+              customerId: Number(quoteRequest.travellerId),
+              status: 'pending_partner_confirmation',
+              totalAmount,
+              currency,
+              quotationVersion: quotation.version || 1,
+              packageType: quotation.quotationType || 'custom',
+              servicesSummary,
+              destinationsSummary,
+              travelStartDate: quoteRequest.overallStartDate || startDates[0] || null,
+              travelEndDate: quoteRequest.overallEndDate || endDates[endDates.length - 1] || null,
+              agreedConditions: quotation.termsConditions || quotation.notes || null,
+              cancellationPolicy: quotation.cancellationPolicy || null,
+              commercialSnapshot,
+              initiatedByUserId: authenticatedUserId,
+            },
+            { transaction: t },
+          );
+          break;
+        } catch (err) {
+          const isUnique =
+            err?.name === 'SequelizeUniqueConstraintError' ||
+            err?.original?.code === 'ER_DUP_ENTRY' ||
+            err?.parent?.code === 'ER_DUP_ENTRY';
+          const fields = Object.keys(err?.fields || {});
+          const detail = String(err?.original?.sqlMessage || err?.message || '');
+          const isRefCollision =
+            isUnique &&
+            (fields.includes('booking_reference') ||
+              fields.includes('bookingReference') ||
+              detail.includes('booking_reference'));
+          if (!isRefCollision || attempt === 4) {
+            throw err;
+          }
+        }
+      }
 
       // 10. Create BookingServiceItem records
       const createdServiceItems = [];
@@ -508,7 +530,7 @@ export async function handoffQuoteRequestToBooking(
         );
         if (affected === 0) {
           throw new ConflictError('Quote request status changed concurrently during booking handoff.', {
-            code: BOOKING_ERROR_CODES.INVALID_TRANSITION,
+            code: BOOKING_ERROR_CODES.INVALID_STATUS,
           });
         }
       } else {
@@ -570,6 +592,22 @@ export async function handoffQuoteRequestToBooking(
             { transaction: t },
           );
         }
+      }
+
+      // 12b. Create Commission snapshot consistently when Commission/AgencyProfile models are available
+      if (
+        typeof models?.Commission?.findOne === 'function' &&
+        typeof models?.Commission?.create === 'function' &&
+        typeof models?.AgencyProfile?.findByPk === 'function'
+      ) {
+        await createCommissionSnapshotForBooking({
+          models,
+          booking,
+          quotation,
+          actorUserId: authenticatedUserId,
+          transaction: t,
+          reason: 'Commission snapshot created on quote-request booking handoff',
+        });
       }
 
       return {

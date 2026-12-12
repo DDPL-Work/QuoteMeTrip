@@ -206,7 +206,7 @@ export async function findLatestActiveEmailVerification(
 ) {
   return db(registry).EmailVerification.findOne({
     where: { userId, consumedAt: null },
-    order: [['createdAt', 'DESC']],
+    order: [['created_at', 'DESC']],
     transaction,
   });
 }

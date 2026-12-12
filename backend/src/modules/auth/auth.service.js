@@ -473,6 +473,7 @@ export async function changePassword(userId, { currentPassword, newPassword }, c
 
   const newHash = await hashPassword(newPassword);
   await repository.updateUser(user, { passwordHash: newHash });
+  await repository.revokeAllUserSessions(userId);
 
   authLog('AUTH_PASSWORD_CHANGE_SUCCESS', { userId, ip: context.ip });
   return { success: true, message: 'Password changed successfully.' };
@@ -493,15 +494,21 @@ export async function updateProfile(userId, updates, context = {}) {
     fieldsToUpdate.name = updates.name;
   }
 
-  if (updates.email && updates.email !== user.email) {
-    const existing = await repository.findUserByEmail(updates.email, { registry });
-    if (existing && existing.id !== user.id) {
-      throw new AuthError('This email is already in use.', {
-        statusCode: 409,
-        code: AUTH_ERROR_CODES.EMAIL_ALREADY_EXISTS,
-      });
+  if (updates.email) {
+    const normalizedEmail = normalizeEmail(updates.email);
+    validateEmail(normalizedEmail);
+    if (normalizedEmail !== user.email) {
+      const existing = await repository.findUserByEmail(normalizedEmail, { registry });
+      if (existing && existing.id !== user.id) {
+        throw new AuthError('This email is already in use.', {
+          statusCode: 409,
+          code: AUTH_ERROR_CODES.EMAIL_ALREADY_EXISTS,
+        });
+      }
+      fieldsToUpdate.email = normalizedEmail;
+      fieldsToUpdate.isEmailVerified = false;
+      fieldsToUpdate.emailVerifiedAt = null;
     }
-    fieldsToUpdate.email = updates.email;
   }
 
   if (Object.keys(fieldsToUpdate).length > 0) {
@@ -701,7 +708,8 @@ export async function requestPasswordResetOtp(
   // Check resend cooldown on recent active challenges (60 seconds)
   const existingChallenge = await repository.findLatestActivePasswordReset(user.id, { registry });
   if (existingChallenge && !existingChallenge.consumedAt) {
-    const elapsed = Date.now() - new Date(existingChallenge.createdAt).getTime();
+    const createdAtValue = existingChallenge.createdAt ?? existingChallenge.created_at;
+    const elapsed = Date.now() - new Date(createdAtValue).getTime();
     if (elapsed < 60 * 1000) {
       authLog('AUTH_PASSWORD_RESET_COOLDOWN_REJECTED', { userId: user.id, elapsed, ip: context.ip });
       throw new AuthError('Please wait a moment before requesting another verification code.', {
@@ -939,7 +947,8 @@ export async function requestEmailVerificationOtp(
   // 60-second cooldown check on existing active challenge
   const existingChallenge = await repository.findLatestActiveEmailVerification(user.id, { registry });
   if (existingChallenge && !existingChallenge.consumedAt) {
-    const elapsed = Date.now() - new Date(existingChallenge.createdAt).getTime();
+    const createdAtValue = existingChallenge.createdAt ?? existingChallenge.created_at;
+    const elapsed = Date.now() - new Date(createdAtValue).getTime();
     if (elapsed < 60 * 1000) {
       authLog('AUTH_EMAIL_VERIFY_COOLDOWN_REJECTED', { userId: user.id, elapsed, ip: context.ip });
       throw new AuthError('Please wait a moment before requesting another verification code.', {

@@ -45,6 +45,12 @@ export function PublicHeader({ user, onSignOut }) {
   }, [mobileMenuOpen]);
 
   const planTripHref = user ? '/plan-trip' : '/login?redirect=/plan-trip';
+  const agencyBaseUrl =
+    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_AGENCY_URL) ||
+    (typeof window !== 'undefined' && window.location?.hostname === 'localhost'
+      ? 'http://localhost:5174'
+      : 'https://agency.quotemetrip.com');
+  const becomePartnerHref = `${agencyBaseUrl.replace(/\/+$/, '')}/register`;
 
   return (
     <header className="tf-pub-header">
@@ -72,6 +78,15 @@ export function PublicHeader({ user, onSignOut }) {
         {/* Desktop Right Actions */}
         <div className="tf-pub-actions-desktop">
           <LanguageSwitcher />
+          <a
+            href={becomePartnerHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="tf-btn tf-btn-ghost"
+            style={{ whiteSpace: 'nowrap' }}
+          >
+            {t('header.becomePartner', 'Become a Partner')}
+          </a>
           {user ? (
             <>
               <a href="/plan-trip" className="tf-nav-link">
@@ -142,6 +157,15 @@ export function PublicHeader({ user, onSignOut }) {
           <hr className="tf-divider" />
           <div className="tf-mobile-actions">
             <LanguageSwitcher />
+            <a
+              href={becomePartnerHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="tf-btn tf-btn-ghost"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              {t('header.becomePartner', 'Become a Partner')}
+            </a>
             {user ? (
               <>
                 <a href="/plan-trip" className="tf-btn tf-btn-ghost">
@@ -175,6 +199,12 @@ export function PublicHeader({ user, onSignOut }) {
 
 export function PublicFooter() {
   const { t } = useI18n();
+  const agencyBaseUrl =
+    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_AGENCY_URL) ||
+    (typeof window !== 'undefined' && window.location?.hostname === 'localhost'
+      ? 'http://localhost:5174'
+      : 'https://agency.quotemetrip.com');
+  const becomePartnerHref = `${agencyBaseUrl.replace(/\/+$/, '')}/register`;
 
   return (
     <footer className="tf-pub-footer">
@@ -184,18 +214,31 @@ export function PublicFooter() {
             <img
               src="/images/tfh_logo.png"
               alt="QuoteMeTrip"
-              height="34"
+              height="36"
               style={{ display: 'block' }}
             />
           </a>
           <p className="tf-footer-tagline">
-            Route-first trip planning and competitive agency quotations for seamless holidays in
-            Turkey.
+            {t(
+              'footer.tagline',
+              'Route-first trip planning and competitive agency quotations for seamless holidays in Turkey.',
+            )}
           </p>
+          <div className="tf-footer-trust-pill">
+            <span>✓ {t('footer.verifiedBadge', 'Licensed Local Agencies · 0% Traveller Fee')}</span>
+          </div>
+          <a
+            href={becomePartnerHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="tf-footer-partner-link"
+          >
+            {t('header.becomePartner', 'Become a Partner')} →
+          </a>
         </div>
 
         <div className="tf-footer-column">
-          <h4>Navigation</h4>
+          <h4>{t('footer.explore', 'Explore')}</h4>
           <ul>
             <li>
               <a href="/">{t('header.home', 'Home')}</a>
@@ -219,7 +262,7 @@ export function PublicFooter() {
         </div>
 
         <div className="tf-footer-column">
-          <h4>Company</h4>
+          <h4>{t('footer.company', 'Company')}</h4>
           <ul>
             <li>
               <a href="/how-it-works">{t('header.howItWorks', 'How It Works')}</a>
@@ -240,13 +283,26 @@ export function PublicFooter() {
         </div>
 
         <div className="tf-footer-column">
-          <h4>Language</h4>
+          <h4>{t('footer.legal', 'Legal & Language')}</h4>
+          <ul style={{ marginBottom: '1rem' }}>
+            <li>
+              <a href="/privacy-policy">{t('footer.privacyPolicy', 'Privacy Policy')}</a>
+            </li>
+            <li>
+              <a href="/terms-and-conditions">{t('footer.termsConditions', 'Terms & Conditions')}</a>
+            </li>
+          </ul>
           <LanguageSwitcher />
         </div>
       </div>
 
       <div className="tf-footer-bottom">
         <p>{t('footer.copyright', '© QuoteMeTrip. All rights reserved.')}</p>
+        <div className="tf-footer-bottom-links">
+          <a href="/privacy-policy">{t('footer.privacyPolicy', 'Privacy Policy')}</a>
+          <span>·</span>
+          <a href="/terms-and-conditions">{t('footer.termsConditions', 'Terms & Conditions')}</a>
+        </div>
       </div>
     </footer>
   );

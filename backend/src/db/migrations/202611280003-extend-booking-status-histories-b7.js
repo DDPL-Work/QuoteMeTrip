@@ -1,11 +1,13 @@
 /**
  * Migration: Extend booking_status_histories with service item and audit metadata (Phase B7.1).
  */
-import { tableExists } from '../migration-helpers.js';
+import { tableExists, ensureIndex } from '../migration-helpers.js';
 
 export async function up(queryInterface, Sequelize) {
   const exists = await tableExists(queryInterface, 'booking_status_histories');
-  if (!exists) return;
+  if (!exists) {
+    throw new Error('Cannot run 202611280003: prerequisite table "booking_status_histories" is missing.');
+  }
 
   const columns = await queryInterface.describeTable('booking_status_histories');
   if (!columns.booking_service_item_id) {
@@ -16,6 +18,13 @@ export async function up(queryInterface, Sequelize) {
       onDelete: 'SET NULL',
       onUpdate: 'CASCADE',
     });
+  }
+  if (typeof queryInterface.showIndex === 'function') {
+    await ensureIndex(queryInterface, 'booking_status_histories', {
+      name: 'idx_bsh_service_item',
+      fields: ['booking_service_item_id'],
+    });
+  } else if (!columns.booking_service_item_id) {
     await queryInterface.addIndex('booking_status_histories', ['booking_service_item_id'], {
       name: 'idx_bsh_service_item',
     });

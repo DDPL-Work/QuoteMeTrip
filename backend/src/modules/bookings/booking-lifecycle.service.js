@@ -180,7 +180,7 @@ function toPartnerServiceItemDto(item) {
   };
 }
 
-function toPartnerBookingDto(booking, partnerId) {
+export function toPartnerBookingDto(booking, partnerId) {
   const plain = typeof booking?.toJSON === 'function' ? booking.toJSON() : { ...booking };
   const ownServiceItems = (plain.serviceItems || [])
     .filter((item) => Number(item.partnerId) === Number(partnerId))

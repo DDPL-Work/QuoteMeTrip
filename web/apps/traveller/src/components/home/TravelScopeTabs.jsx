@@ -12,7 +12,10 @@ import {
   FiAward,
   FiAnchor,
   FiGlobe,
+  FiLayers,
+  FiArrowRight,
 } from 'react-icons/fi';
+import { useI18n } from '@troublefree/i18n';
 import { travelServicesApi } from '../../lib/api.js';
 
 const ICON_MAP = {
@@ -27,6 +30,14 @@ const ICON_MAP = {
   FiAward,
   FiAnchor,
   FiGlobe,
+  FiLayers,
+};
+
+const MULTI_SERVICE_TAB = {
+  label: 'Multi-Service',
+  iconName: 'FiLayers',
+  code: 'MULTI_SERVICE',
+  destinationUrl: '/book/multi-service',
 };
 
 const DEFAULT_SCOPE_OPTIONS = [
@@ -36,6 +47,7 @@ const DEFAULT_SCOPE_OPTIONS = [
   { label: 'Vehicle + Driver', iconName: 'FiTruck', code: 'VEHICLE_DRIVER', destinationUrl: '/book/vehicle-driver' },
   { label: 'Guide & Activities', iconName: 'FiMapPin', code: 'GUIDE_ACTIVITIES', destinationUrl: '/book/guide-activities' },
   { label: 'Airport Transfer', iconName: 'FiNavigation', code: 'AIRPORT_TRANSFER', destinationUrl: '/book/airport-transfer' },
+  MULTI_SERVICE_TAB,
 ];
 
 /**
@@ -44,6 +56,7 @@ const DEFAULT_SCOPE_OPTIONS = [
  * Renders scope selection buttons with animated active background indicator.
  */
 export function TravelScopeTabs({ activeScope, onSelectScope }) {
+  const { t } = useI18n();
   const [tabs, setTabs] = useState(DEFAULT_SCOPE_OPTIONS);
 
   useEffect(() => {
@@ -64,7 +77,10 @@ export function TravelScopeTabs({ activeScope, onSelectScope }) {
             }));
 
           if (mapped.length > 0) {
-            setTabs(mapped);
+            const hasMultiService = mapped.some(
+              (m) => m.destinationUrl === '/book/multi-service' || m.code === 'MULTI_SERVICE',
+            );
+            setTabs(hasMultiService ? mapped : [...mapped, MULTI_SERVICE_TAB]);
           }
         }
       } catch (_err) {
@@ -93,16 +109,40 @@ export function TravelScopeTabs({ activeScope, onSelectScope }) {
             type="button"
             aria-pressed={isSelected}
             onClick={() => onSelectScope(tab)}
-            style={{ position: 'relative', zIndex: 1 }}
+            style={{
+              position: 'relative',
+              zIndex: 1,
+              border: isSelected ? '1px solid #86EFAC' : '1px solid #E2E8F0',
+              background: isSelected ? '#E5F2EA' : '#F8FAFC',
+              borderRadius: '10px',
+              padding: '9px 12px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '7px',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
+            }}
           >
             <Icon
               size={17}
               style={{
-                color: isSelected ? '#147D33' : '#66716B',
+                color: isSelected ? '#147D33' : '#4A5568',
                 transition: 'color 0.2s ease',
+                flexShrink: 0,
               }}
             />
-            <span>{label}</span>
+            <span style={{ fontWeight: 700, color: isSelected ? '#0C4E28' : '#1E293B' }}>
+              {tab.code ? t(`home.hero.scope.${tab.code}`, label) : label}
+            </span>
+            <FiArrowRight
+              size={13}
+              aria-hidden="true"
+              style={{
+                color: isSelected ? '#147D33' : '#94A3B8',
+                marginLeft: '2px',
+                flexShrink: 0,
+              }}
+            />
             {isSelected && (
               <motion.div
                 layoutId="activeScopeTab"

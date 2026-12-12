@@ -134,17 +134,19 @@ export async function getCommissionSummaryData({ agencyId = null } = {}) {
   let cancelledAmount = 0;
 
   for (const c of commissions) {
-    const amt = parseFloat(c.commissionAmount || 0);
-    const exp = parseFloat(c.expectedAmount || amt);
-    const rec = parseFloat(c.receivedAmount || 0);
-    const out = parseFloat(c.outstandingAmount || (exp - rec));
-    const adj = parseFloat(c.adjustedAmount || 0);
+    const amt = parseFloat(c.commissionAmount ?? 0);
+    const exp = parseFloat(c.expectedAmount ?? amt);
+    const rec = parseFloat(c.receivedAmount ?? 0);
+    const out = c.outstandingAmount != null ? parseFloat(c.outstandingAmount) : Math.max(0, exp - rec);
+    const adj = parseFloat(c.adjustedAmount ?? 0);
 
-    totalCommissionAmount += amt;
-    expectedAmount += exp;
-    receivedAmount += rec;
-    outstandingAmount += out;
-    adjustedAmount += adj;
+    if (!['cancelled', 'waived'].includes(c.status)) {
+      totalCommissionAmount += amt;
+      expectedAmount += exp;
+      receivedAmount += rec;
+      outstandingAmount += out;
+      adjustedAmount += adj;
+    }
 
     if (c.status === 'pending') pendingAmount += amt;
     if (c.status === 'confirmed') confirmedAmount += amt;

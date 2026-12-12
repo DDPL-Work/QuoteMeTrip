@@ -10,6 +10,7 @@ import {
 } from 'react-icons/fi';
 import { DestinationAutocomplete } from '../../../components/DestinationAutocomplete.jsx';
 import { CountryAutocomplete } from '../../../components/CountryAutocomplete.jsx';
+import { DateRangePicker } from '../../../components/DateRangePicker.jsx';
 import { useBookingRequest } from '../BookingRequestContext.jsx';
 
 export function CommonDetailsSection({ showDestinations = true, showDates = true }) {
@@ -87,17 +88,17 @@ export function CommonDetailsSection({ showDestinations = true, showDates = true
               Destination Country (Google Connected)
             </label>
             <CountryAutocomplete
-              value={common.destinations?.[0]?.country || 'Türkiye'}
+              value={common.destinationCountry || common.destinations?.[0]?.country || 'Türkiye'}
               onChange={(val) => {
                 const current = common.destinations || [];
                 const updated = current.map((d) => ({ ...d, country: val }));
-                updateCommon({ destinations: updated });
+                updateCommon({ destinationCountry: val, destinations: updated });
               }}
               onSelect={(countryObj) => {
                 if (countryObj?.name) {
                   const current = common.destinations || [];
                   const updated = current.map((d) => ({ ...d, country: countryObj.name }));
-                  updateCommon({ destinations: updated });
+                  updateCommon({ destinationCountry: countryObj.name, destinations: updated });
                 }
               }}
             />
@@ -125,23 +126,21 @@ export function CommonDetailsSection({ showDestinations = true, showDates = true
               >
                 <FiMapPin size={14} />
                 <span>{idx + 1}. {dest.cityName}</span>
-                {common.destinations.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeDestination(dest.cityName)}
-                    aria-label={`Remove ${dest.cityName}`}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      padding: 0,
-                      color: '#0C4E28',
-                      display: 'flex',
-                    }}
-                  >
-                    <FiTrash2 size={13} />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => removeDestination(dest.cityName)}
+                  aria-label={`Remove ${dest.cityName}`}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: 0,
+                    color: '#0C4E28',
+                    display: 'flex',
+                  }}
+                >
+                  <FiTrash2 size={13} />
+                </button>
               </span>
             ))}
           </div>
@@ -153,8 +152,10 @@ export function CommonDetailsSection({ showDestinations = true, showDates = true
                 if (selected && selected.name) {
                   addDestination({
                     cityName: selected.name,
-                    country: common.destinations?.[0]?.country || 'Türkiye',
+                    country: common.destinationCountry || common.destinations?.[0]?.country || 'Türkiye',
                     placeId: selected.placeId,
+                    latitude: selected.latitude ?? selected.lat ?? null,
+                    longitude: selected.longitude ?? selected.lng ?? null,
                   });
                 }
               }}
@@ -165,14 +166,21 @@ export function CommonDetailsSection({ showDestinations = true, showDates = true
 
       {/* 2. Dates & Duration */}
       {showDates && (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            gap: '1rem',
-            marginBottom: '1.5rem',
-          }}
-        >
+        <div style={{ marginBottom: '1.5rem' }}>
+          <DateRangePicker
+            startDate={common.overallStartDate}
+            endDate={common.overallEndDate}
+            onRangeChange={({ startDate, endDate }) =>
+              updateCommon({ overallStartDate: startDate, overallEndDate: endDate })
+            }
+          />
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+              gap: '1rem',
+            }}
+          >
           <div>
             <label style={fieldLabelStyle}>
               <FiCalendar style={{ verticalAlign: 'middle', marginRight: '4px' }} />
@@ -216,6 +224,7 @@ export function CommonDetailsSection({ showDestinations = true, showDates = true
               onChange={(e) => updateCommon({ totalDays: Math.max(1, parseInt(e.target.value, 10) || 1) })}
               style={inputStyle}
             />
+          </div>
           </div>
         </div>
       )}

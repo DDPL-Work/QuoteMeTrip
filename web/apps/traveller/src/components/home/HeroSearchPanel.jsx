@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useI18n } from '@troublefree/i18n';
-import { FiCheck, FiSliders, FiHelpCircle, FiCalendar } from 'react-icons/fi';
+import { FiCheck, FiSliders, FiHelpCircle, FiCalendar, FiArrowRight } from 'react-icons/fi';
 import { TravelScopeTabs } from './TravelScopeTabs.jsx';
 
 /**
@@ -14,6 +14,7 @@ export function HeroSearchPanel({
   setTrip,
   scope,
   setScope,
+  onSubmit,
 }) {
   const { t } = useI18n();
   const shouldReduceMotion = useReducedMotion();
@@ -37,6 +38,92 @@ export function HeroSearchPanel({
           : '0 24px 50px -24px rgba(19, 41, 28, 0.25), 0 2px 6px rgba(19, 41, 28, 0.06)',
       }}
     >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '8px',
+          padding: '4px 8px 10px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', position: 'relative' }}>
+          <motion.div
+            aria-hidden="true"
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.35 }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              pointerEvents: 'none',
+            }}
+          >
+            <motion.svg
+              width="34"
+              height="28"
+              viewBox="0 0 34 28"
+              fill="none"
+              animate={shouldReduceMotion ? {} : { y: [0, 3, 0] }}
+              transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+            >
+              <motion.path
+                d="M4 4 C14 4, 22 10, 23 22"
+                stroke="#D96A00"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeDasharray="1 0"
+                initial={shouldReduceMotion ? { pathLength: 1 } : { pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.8, delay: 0.45, ease: 'easeOut' }}
+              />
+              <motion.path
+                d="M17 17 L23 23 L28 16"
+                stroke="#D96A00"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                initial={shouldReduceMotion ? { pathLength: 1 } : { pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.4, delay: 1.05, ease: 'easeOut' }}
+              />
+            </motion.svg>
+          </motion.div>
+          <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#13291C' }}>
+            {t('home.hero.chooseServicePrompt', 'Select a service below to open your quote request form:')}
+          </span>
+          <span
+            style={{
+              fontSize: '11.5px',
+              fontWeight: 700,
+              color: '#0C4E28',
+              background: '#E5F2EA',
+              padding: '2px 8px',
+              borderRadius: '999px',
+            }}
+          >
+            {t('home.hero.freeQuotesBadge', 'Click any option to start')}
+          </span>
+        </div>
+        <a
+          href="#g-how"
+          style={{
+            fontSize: '13px',
+            color: '#147D33',
+            fontWeight: 700,
+            textDecoration: 'none',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+          }}
+        >
+          <FiHelpCircle size={15} />
+          {t('home.search.howItWorks', 'How does it work?')}
+        </a>
+      </div>
+
       <TravelScopeTabs activeScope={scope} onSelectScope={setScope} />
 
       <div
@@ -135,21 +222,29 @@ export function HeroSearchPanel({
           </button>
         </div>
 
-        <a
-          href="#g-how"
-          style={{
-            fontSize: '13px',
-            color: '#147D33',
-            fontWeight: 700,
-            textDecoration: 'none',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-          }}
-        >
-          <FiHelpCircle size={15} />
-          {t('home.search.howItWorks', 'How does it work?')}
-        </a>
+        {onSubmit && (
+          <button
+            type="button"
+            onClick={onSubmit}
+            style={{
+              background: '#D96A00',
+              color: '#FFFFFF',
+              border: 'none',
+              borderRadius: '10px',
+              padding: '9px 16px',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              boxShadow: '0 4px 12px rgba(217, 106, 0, 0.25)',
+            }}
+          >
+            <span>{t('home.hero.openPlanTripBtn', 'Plan Custom Route & Request Quotes')}</span>
+            <FiArrowRight size={15} />
+          </button>
+        )}
       </div>
     </motion.div>
   );

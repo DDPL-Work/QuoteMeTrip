@@ -2,16 +2,36 @@ import { initModels } from '../../db/models/index.js';
 import { withTransaction } from '../../db/transaction.js';
 import { NotFoundError, ValidationError } from '../../utils/errors.js';
 import * as repository from './commission.repository.js';
-import { COMMISSION_DEFAULT_RATE_PERCENT, COMMISSION_ERROR_CODES } from './commission.constants.js';
+import {
+  COMMISSION_DEFAULT_RATE_PERCENT,
+  COMMISSION_STATUSES,
+  COMMISSION_TRANSITIONS,
+  COMMISSION_ERROR_CODES,
+} from './commission.constants.js';
 import { logAudit } from '../audit/audit.service.js';
 
+function round2(value) {
+  return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+}
+
 export function calculateCommission(jobAmount, ratePercentage = COMMISSION_DEFAULT_RATE_PERCENT) {
-  const base = Math.max(0, parseFloat(jobAmount || 0));
-  const rate = Math.max(0, parseFloat(ratePercentage || COMMISSION_DEFAULT_RATE_PERCENT));
-  const amount = Number(((base * rate) / 100).toFixed(2));
+  const rawBase = jobAmount != null ? Number(jobAmount) : 0;
+  const rawRate = ratePercentage != null ? Number(ratePercentage) : COMMISSION_DEFAULT_RATE_PERCENT;
+  if (!Number.isFinite(rawBase) || rawBase < 0) {
+    throw new ValidationError('Job amount must be a non-negative number.', {
+      code: COMMISSION_ERROR_CODES.VALIDATION_ERROR,
+    });
+  }
+  if (!Number.isFinite(rawRate) || rawRate < 0 || rawRate > 100) {
+    throw new ValidationError('Commission rate must be between 0 and 100.', {
+      code: COMMISSION_ERROR_CODES.VALIDATION_ERROR,
+    });
+  }
+  const base = round2(rawBase);
+  const amount = round2((base * rawRate) / 100);
   return {
     jobAmount: base,
-    commissionRate: rate,
+    commissionRate: rawRate,
     commissionAmount: amount,
   };
 }
@@ -116,7 +136,23 @@ export async function updateCommissionStatus(
     }
 
     const beforeState = commission.toJSON();
+    if (!COMMISSION_STATUSES.includes(status)) {
+      throw new ValidationError(`Invalid commission status '${status}'.`, {
+        code: COMMISSION_ERROR_CODES.INVALID_STATUS,
+      });
+    }
+    const allowedTransitions = COMMISSION_TRANSITIONS[beforeState.status] || [];
+    if (!allowedTransitions.includes(status)) {
+      throw new ValidationError(
+        `Cannot transition commission from '${beforeState.status}' to '${status}'.`,
+        { code: COMMISSION_ERROR_CODES.INVALID_STATUS },
+      );
+    }
+
     const updateData = { status };
+    const currentExpected = round2(beforeState.expectedAmount ?? beforeState.commissionAmount ?? 0);
+    const prevReceived = round2(beforeState.receivedAmount ?? 0);
+    let amountChange = null;
 
     if (notes !== null) {
       updateData.notes = notes;
@@ -127,18 +163,44 @@ export async function updateCommissionStatus(
       updateData.confirmedAt = new Date();
     }
 
-    if (receivedAmount !== null) {
-      updateData.receivedAmount = Math.max(0, parseFloat(receivedAmount));
-      updateData.outstandingAmount = Math.max(0, parseFloat(commission.expectedAmount) - updateData.receivedAmount);
+    if (adjustedAmount !== null) {
+      const parsedAdj = Number(adjustedAmount);
+      if (!Number.isFinite(parsedAdj) || parsedAdj < 0) {
+        throw new ValidationError('adjustedAmount must be a non-negative finite number.', {
+          code: COMMISSION_ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      updateData.adjustedAmount = round2(parsedAdj);
     }
 
-    if (adjustedAmount !== null) {
-      updateData.adjustedAmount = parseFloat(adjustedAmount);
+    if (receivedAmount !== null) {
+      const parsedRec = Number(receivedAmount);
+      if (!Number.isFinite(parsedRec) || parsedRec < 0) {
+        throw new ValidationError('receivedAmount must be a non-negative finite number.', {
+          code: COMMISSION_ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      const nextReceived = round2(parsedRec);
+      if (nextReceived > currentExpected) {
+        throw new ValidationError(
+          `receivedAmount (${nextReceived}) cannot exceed expectedAmount (${currentExpected}).`,
+          { code: COMMISSION_ERROR_CODES.VALIDATION_ERROR },
+        );
+      }
+      updateData.receivedAmount = nextReceived;
+      updateData.outstandingAmount = Math.max(0, round2(currentExpected - nextReceived));
+      amountChange = round2(nextReceived - prevReceived);
     }
 
     if (status === 'paid' && receivedAmount === null) {
-      updateData.receivedAmount = commission.expectedAmount;
+      updateData.receivedAmount = currentExpected;
       updateData.outstandingAmount = 0.0;
+      amountChange = round2(currentExpected - prevReceived);
+    } else if (status === 'paid' && updateData.receivedAmount < currentExpected) {
+      throw new ValidationError(
+        `Cannot mark commission as 'paid' when receivedAmount (${updateData.receivedAmount}) is less than expectedAmount (${currentExpected}).`,
+        { code: COMMISSION_ERROR_CODES.INVALID_STATUS },
+      );
     }
 
     await commission.update(updateData, { transaction: t });
@@ -151,6 +213,7 @@ export async function updateCommissionStatus(
         fromStatus: beforeState.status,
         toStatus: status,
         changedByUserId: actorUserId,
+        amountChange,
         reason: reason || notes || `Status changed from ${beforeState.status} to ${status}`,
       },
       { transaction: t },

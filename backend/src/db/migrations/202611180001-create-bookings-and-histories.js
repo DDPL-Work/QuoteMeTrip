@@ -1,11 +1,24 @@
 /**
  * Migration: Create bookings and booking_status_histories tables (Phase 4).
  */
+import { tableExists, validateExistingColumns, ensureIndex } from '../migration-helpers.js';
+
 export async function up(queryInterface, Sequelize) {
   const DataTypes = Sequelize.DataTypes || Sequelize;
 
+  if (!(await tableExists(queryInterface, 'quotations'))) {
+    throw new Error('Cannot run 202611180001: prerequisite table "quotations" is missing.');
+  }
+  if (!(await tableExists(queryInterface, 'agency_profiles'))) {
+    throw new Error('Cannot run 202611180001: prerequisite table "agency_profiles" is missing.');
+  }
+  if (!(await tableExists(queryInterface, 'users'))) {
+    throw new Error('Cannot run 202611180001: prerequisite table "users" is missing.');
+  }
+
   // 1. Create bookings table
-  await queryInterface.createTable('bookings', {
+  if (!(await tableExists(queryInterface, 'bookings'))) {
+    await queryInterface.createTable('bookings', {
     id: {
       type: DataTypes.INTEGER.UNSIGNED,
       autoIncrement: true,
@@ -157,18 +170,29 @@ export async function up(queryInterface, Sequelize) {
       type: DataTypes.DATE,
       allowNull: false,
       defaultValue: DataTypes.NOW,
-    },
-  });
+      },
+    });
+  } else {
+    await validateExistingColumns(queryInterface, 'bookings', {
+      id: { allowNull: false },
+      booking_reference: { allowNull: false },
+      quotation_id: { allowNull: false },
+      partner_id: { allowNull: false },
+      customer_id: { allowNull: false },
+      status: { allowNull: false },
+    });
+  }
 
-  await queryInterface.addIndex('bookings', ['partner_id'], { name: 'idx_bookings_partner_id' });
-  await queryInterface.addIndex('bookings', ['customer_id'], { name: 'idx_bookings_customer_id' });
-  await queryInterface.addIndex('bookings', ['quote_request_id'], { name: 'idx_bookings_quote_request_id' });
-  await queryInterface.addIndex('bookings', ['travel_request_id'], { name: 'idx_bookings_travel_request_id' });
-  await queryInterface.addIndex('bookings', ['status'], { name: 'idx_bookings_status' });
-  await queryInterface.addIndex('bookings', ['created_at'], { name: 'idx_bookings_created_at' });
+  await ensureIndex(queryInterface, 'bookings', { fields: ['partner_id'], name: 'idx_bookings_partner_id' });
+  await ensureIndex(queryInterface, 'bookings', { fields: ['customer_id'], name: 'idx_bookings_customer_id' });
+  await ensureIndex(queryInterface, 'bookings', { fields: ['quote_request_id'], name: 'idx_bookings_quote_request_id' });
+  await ensureIndex(queryInterface, 'bookings', { fields: ['travel_request_id'], name: 'idx_bookings_travel_request_id' });
+  await ensureIndex(queryInterface, 'bookings', { fields: ['status'], name: 'idx_bookings_status' });
+  await ensureIndex(queryInterface, 'bookings', { fields: ['created_at'], name: 'idx_bookings_created_at' });
 
   // 2. Create booking_status_histories table
-  await queryInterface.createTable('booking_status_histories', {
+  if (!(await tableExists(queryInterface, 'booking_status_histories'))) {
+    await queryInterface.createTable('booking_status_histories', {
     id: {
       type: DataTypes.INTEGER.UNSIGNED,
       autoIncrement: true,
@@ -215,15 +239,33 @@ export async function up(queryInterface, Sequelize) {
       type: DataTypes.DATE,
       allowNull: false,
       defaultValue: DataTypes.NOW,
-    },
-  });
+      },
+    });
+  } else {
+    await validateExistingColumns(queryInterface, 'booking_status_histories', {
+      id: { allowNull: false },
+      booking_id: { allowNull: false },
+      to_status: { allowNull: false },
+    });
+  }
 
-  await queryInterface.addIndex('booking_status_histories', ['booking_id'], {
+  await ensureIndex(queryInterface, 'booking_status_histories', {
+    fields: ['booking_id'],
     name: 'idx_bsh_booking_id',
   });
 }
 
 export async function down(queryInterface) {
-  await queryInterface.dropTable('booking_status_histories');
-  await queryInterface.dropTable('bookings');
+  if (await tableExists(queryInterface, 'bookings')) {
+    const [[{ cnt }]] = await queryInterface.sequelize.query('SELECT COUNT(*) AS cnt FROM `bookings`');
+    if (Number(cnt) > 0) {
+      throw new Error(`Cannot safely drop bookings: ${cnt} row(s) exist.`);
+    }
+  }
+  if (await tableExists(queryInterface, 'booking_status_histories')) {
+    await queryInterface.dropTable('booking_status_histories');
+  }
+  if (await tableExists(queryInterface, 'bookings')) {
+    await queryInterface.dropTable('bookings');
+  }
 }

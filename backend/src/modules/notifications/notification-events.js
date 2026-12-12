@@ -69,6 +69,28 @@ export function clearNotificationListeners() {
 import { handleDomainNotificationEvent } from './domain-notification-handler.js';
 import { handleEmailNotificationEvent } from './email-notification-handler.js';
 
+const pendingNotificationTasks = new Set();
+
+/** Internal/test helper: schedule an async notification task and track it for draining. */
+export function scheduleTrackedNotificationTask(runFn) {
+  let taskPromise;
+  taskPromise = new Promise((resolve) => {
+    setImmediate(async () => {
+      const errors = [];
+      try {
+        await runFn(errors);
+      } catch (err) {
+        errors.push(err);
+      } finally {
+        pendingNotificationTasks.delete(taskPromise);
+        resolve(errors);
+      }
+    });
+  });
+  pendingNotificationTasks.add(taskPromise);
+  return taskPromise;
+}
+
 export function emitNotificationEvent(event, payload = {}) {
   console.log(
     JSON.stringify({
@@ -80,16 +102,18 @@ export function emitNotificationEvent(event, payload = {}) {
   );
 
   // Invoke domain in-app/push notification handler asynchronously (failsafe)
-  setImmediate(async () => {
+  scheduleTrackedNotificationTask(async (errors) => {
     try {
       await handleDomainNotificationEvent(event, payload);
     } catch (err) {
       console.error('[NotificationEventBus] Failed to process domain notification:', err.message);
+      errors.push(err);
     }
     try {
       await handleEmailNotificationEvent(event, payload);
     } catch (err) {
       console.error('[NotificationEventBus] Failed to process email notification:', err.message);
+      errors.push(err);
     }
   });
 
@@ -104,4 +128,30 @@ export function emitNotificationEvent(event, payload = {}) {
       // Notification failures must never break business flows.
     }
   }
+}
+
+/** Test helper: wait for all scheduled notification event tasks to settle. */
+export async function flushPendingNotificationEvents({ throwOnError = false } = {}) {
+  let drainedCount = 0;
+  const allErrors = [];
+
+  while (pendingNotificationTasks.size > 0) {
+    const batch = [...pendingNotificationTasks];
+    const results = await Promise.all(batch);
+    drainedCount += batch.length;
+    for (const errs of results) {
+      if (Array.isArray(errs) && errs.length > 0) {
+        allErrors.push(...errs);
+      }
+    }
+  }
+
+  if (throwOnError && allErrors.length > 0) {
+    if (allErrors.length === 1) {
+      throw allErrors[0];
+    }
+    throw new AggregateError(allErrors, `${allErrors.length} notification handler(s) failed`);
+  }
+
+  return { drainedCount, errors: allErrors };
 }

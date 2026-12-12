@@ -86,6 +86,7 @@ export function createSmtpProvider(config = {}) {
 export function createResendProvider(config = {}) {
   const resendConfig = config.resend || config;
   const apiKey = resendConfig.apiKey;
+  const timeoutMs = Number(resendConfig.timeoutMs ?? config.timeoutMs ?? 15000);
   const resend = new Resend(apiKey);
 
   return {
@@ -103,10 +104,28 @@ export function createResendProvider(config = {}) {
       if (options.replyTo) payload.reply_to = options.replyTo;
       if (options.tags) payload.tags = options.tags;
 
-      const { data, error } = await resend.emails.send(payload);
+      const controller = new AbortController();
+      const timer = setTimeout(() => {
+        const timeoutErr = new Error(`[Resend Error] Request timed out after ${timeoutMs}ms`);
+        timeoutErr.code = 'ETIMEDOUT';
+        controller.abort(timeoutErr);
+      }, timeoutMs);
+
+      let data;
+      let error;
+      try {
+        ({ data, error } = await resend.emails.send(payload, { signal: controller.signal }));
+      } finally {
+        clearTimeout(timer);
+      }
 
       if (error) {
-        throw new Error(`[Resend Error] ${error.name || 'APIError'}: ${error.message}`);
+        const err = new Error(`[Resend Error] ${error.name || 'APIError'}: ${error.message}`);
+        if (error.statusCode !== undefined) err.statusCode = error.statusCode;
+        else if (error.status !== undefined) err.statusCode = error.status;
+        if (error.code !== undefined) err.code = error.code;
+        else if (error.name !== undefined) err.code = error.name;
+        throw err;
       }
 
       return {

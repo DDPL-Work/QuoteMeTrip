@@ -43,9 +43,15 @@ vi.mock('../../../lib/api.js', () => ({
     updateDay: vi.fn(),
     deleteDay: vi.fn(),
   },
+  quoteRequestApi: {
+    getMyRequests: vi.fn().mockResolvedValue([]),
+    createDraft: vi.fn(),
+    updateDraft: vi.fn(),
+    submitDraft: vi.fn(),
+  },
 }));
 
-import { authApi, routeApi, travelRequestApi } from '../../../lib/api.js';
+import { authApi, quoteRequestApi, routeApi, travelRequestApi } from '../../../lib/api.js';
 
 const travellerUser = { id: 1, email: 't@example.com', role: 'traveller', status: 'active' };
 
@@ -453,10 +459,11 @@ describe('request form validation', () => {
     await user.click(screen.getByText('Save request'));
     onSubmit.mockClear();
     // empty dates are allowed by UX validation (backend optional); force bad range
-    const inputs = screen.getAllByRole('textbox');
-    await user.type(inputs[0], '2026-05-10');
-    await user.clear(inputs[1]);
-    await user.type(inputs[1], '2026-05-01');
+    const startDateInput = screen.getByLabelText('Travel Start Date');
+    const endDateInput = screen.getByLabelText('Travel End Date (Auto)');
+    await user.type(startDateInput, '2026-05-10');
+    await user.clear(endDateInput);
+    await user.type(endDateInput, '2026-05-01');
     await user.click(screen.getByText('Save request'));
     expect(
       await screen.findByText('End date cannot be before the start date.'),

@@ -112,7 +112,7 @@ export function TravelServiceDetailPage() {
       <section
         className="tf-detail-hero"
         style={{
-          backgroundImage: `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.75)), url(${service.image || service.featuredImage || '/images/services/default.jpg'})`,
+          backgroundImage: `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.75)), url(${service.featuredImage || service.image || '/images/hero.png'}), url('/images/hero.png')`,
         }}
       >
         <div className="tf-detail-hero-content">

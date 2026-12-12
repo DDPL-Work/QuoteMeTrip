@@ -46,12 +46,30 @@ export const bookingApi = createBookingApi(apiClient);
 // Resilient fallback for Travel Guide media upload in case Vite dependency prebundle cache lagged
 if (typeof adminApi.uploadTravelGuideImage !== 'function') {
   adminApi.uploadTravelGuideImage = (payload) =>
-    apiClient
+    apiClient.http
       .post('/api/v1/admin/travel-guide/upload', payload)
       .then((r) => r?.data?.data || r?.data);
 }
 if (typeof adminApi.uploadTravelGuideMedia !== 'function') {
   adminApi.uploadTravelGuideMedia = adminApi.uploadTravelGuideImage;
+}
+if (typeof adminApi.listQuoteRequests !== 'function') {
+  adminApi.listQuoteRequests = (params = {}) =>
+    apiClient.http
+      .get('/api/v1/admin/quote-requests', { params })
+      .then((r) => r?.data?.data ?? r?.data);
+}
+if (typeof adminApi.getQuoteRequestById !== 'function') {
+  adminApi.getQuoteRequestById = (id) =>
+    apiClient.http
+      .get(`/api/v1/admin/quote-requests/${id}`)
+      .then((r) => r?.data?.data ?? r?.data);
+}
+if (typeof adminApi.updateQuoteRequestStatus !== 'function') {
+  adminApi.updateQuoteRequestStatus = (id, payload) =>
+    apiClient.http
+      .patch(`/api/v1/admin/quote-requests/${id}/status`, payload)
+      .then((r) => r?.data?.data ?? r?.data);
 }
 
 export { apiBaseUrl };

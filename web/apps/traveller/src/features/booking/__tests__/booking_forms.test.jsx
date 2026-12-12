@@ -263,4 +263,66 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
     expect(callPayload.idempotencyKey).toMatch(/^qmt-sub-/);
     expect(callPayload.services[0].serviceType).toBe('full_package');
   });
+
+  test('10. Bidirectional Start Date / End Date / Total Duration and Plan-Trip sync', () => {
+    function SyncHarness() {
+      const { common, updateCommon, syncFromPlanTrip } = useBookingRequest();
+      return (
+        <div>
+          <button type="button" onClick={() => updateCommon({ overallStartDate: '2026-12-10' })}>
+            Set Start
+          </button>
+          <button type="button" onClick={() => updateCommon({ totalDays: 5 })}>
+            Set 5 Days
+          </button>
+          <button type="button" onClick={() => updateCommon({ overallEndDate: '2026-12-19' })}>
+            Set End
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              syncFromPlanTrip({
+                destinationCountry: 'Greece',
+                startDate: '2026-12-20',
+                daysCount: 4,
+                travellers: 3,
+              })
+            }
+          >
+            Sync Plan Trip
+          </button>
+          <div data-testid="start">{common.overallStartDate}</div>
+          <div data-testid="end">{common.overallEndDate}</div>
+          <div data-testid="days">{common.totalDays}</div>
+          <div data-testid="country">{common.destinations[0]?.country}</div>
+          <div data-testid="adults">{common.adultsCount}</div>
+        </div>
+      );
+    }
+
+    render(
+      <BookingRequestProvider>
+        <SyncHarness />
+      </BookingRequestProvider>,
+    );
+
+    fireEvent.click(screen.getByText('Set Start'));
+    expect(screen.getByTestId('start').textContent).toBe('2026-12-10');
+    expect(screen.getByTestId('end').textContent).toBe('2026-12-16');
+    expect(screen.getByTestId('days').textContent).toBe('7');
+
+    fireEvent.click(screen.getByText('Set 5 Days'));
+    expect(screen.getByTestId('end').textContent).toBe('2026-12-14');
+    expect(screen.getByTestId('days').textContent).toBe('5');
+
+    fireEvent.click(screen.getByText('Set End'));
+    expect(screen.getByTestId('days').textContent).toBe('10');
+
+    fireEvent.click(screen.getByText('Sync Plan Trip'));
+    expect(screen.getByTestId('country').textContent).toBe('Greece');
+    expect(screen.getByTestId('start').textContent).toBe('2026-12-20');
+    expect(screen.getByTestId('end').textContent).toBe('2026-12-23');
+    expect(screen.getByTestId('days').textContent).toBe('4');
+    expect(screen.getByTestId('adults').textContent).toBe('3');
+  });
 });

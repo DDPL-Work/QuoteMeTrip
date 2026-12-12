@@ -73,13 +73,14 @@ export async function sendEmail({ to, subject, html, text, from = null, replyTo 
     tags,
   };
 
+  const maskedTo = to ? String(to).replace(/(.{2})(.*)(@.*)/, '$1***$3') : 'unknown';
+
   try {
     const result = await provider.sendMail(options);
-    const maskedTo = to ? String(to).replace(/(.{2})(.*)(@.*)/, '$1***$3') : 'unknown';
     console.log(`[EmailService] Email sent via ${result.provider || provider.name} to ${maskedTo} (id: ${result.messageId})`);
     return result;
   } catch (err) {
-    console.error(`[EmailService] Delivery failed to ${to}:`, err.message);
+    console.error(`[EmailService] Delivery failed to ${maskedTo}:`, err.message);
     throw err;
   }
 }

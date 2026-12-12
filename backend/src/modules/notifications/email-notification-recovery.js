@@ -5,11 +5,13 @@
  * status due to unexpected process crashes or unhandled server shutdowns.
  *
  * Invariants:
+ * - Kept UNSCHEDULED until a future authorized migration adds explicit lease/ownership
+ *   columns (`dispatch_started_at`, `dispatch_lease_until`, `worker_id`).
  * - Does NOT blindly resend emails (which could cause duplicate deliveries if the
  *   provider already accepted the email prior to a crash).
- * - Identifies stale pending records using configurable timestamp thresholds (default: 10m).
- * - Distinguishes active dispatches from orphaned records.
- * - Atomically marks orphaned pending records as 'failed' with explicit audit reasoning.
+ * - Does NOT treat `updatedAt` or `createdAt` alone as proof that a worker is dead.
+ * - Skips records with an active `data.dispatchLeaseUntil` in the future.
+ * - Atomically marks eligible orphaned pending records as 'failed' with explicit audit reasoning.
  */
 
 import { Op } from 'sequelize';
@@ -27,18 +29,26 @@ export async function recoverOrphanedPendingNotifications({
   }
 
   const staleTime = new Date(Date.now() - staleThresholdMinutes * 60 * 1000);
+  const nowMs = Date.now();
 
   try {
-    const staleRecords = await models.Notification.findAll({
+    const candidates = await models.Notification.findAll({
       where: {
         channel: 'email',
         status: 'pending',
-        createdAt: {
+        updatedAt: {
           [Op.lt]: staleTime,
         },
       },
       limit: maxBatch,
-      order: [['createdAt', 'ASC']],
+      order: [['updatedAt', 'ASC']],
+    });
+
+    const staleRecords = candidates.filter((r) => {
+      const leaseUntil = r?.data?.dispatchLeaseUntil;
+      if (!leaseUntil) return true;
+      const leaseMs = Date.parse(leaseUntil);
+      return !Number.isFinite(leaseMs) || leaseMs <= nowMs;
     });
 
     if (staleRecords.length === 0 || dryRun) {

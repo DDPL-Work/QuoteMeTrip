@@ -9,7 +9,9 @@ import { tableExists } from '../migration-helpers.js';
 
 export async function up(queryInterface, Sequelize) {
   const exists = await tableExists(queryInterface, 'quote_requests');
-  if (!exists) return;
+  if (!exists) {
+    throw new Error('Cannot run 202611270001: prerequisite table "quote_requests" is missing.');
+  }
 
   await queryInterface.sequelize.query(`
     ALTER TABLE \`quote_requests\`

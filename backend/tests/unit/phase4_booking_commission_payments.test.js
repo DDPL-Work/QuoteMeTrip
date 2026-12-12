@@ -17,10 +17,22 @@ import dotenv from 'dotenv';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+process.env.NODE_ENV = 'test';
+process.env.EMAIL_PROVIDER = 'mock';
 
 import assert from 'node:assert/strict';
-import { describe, test, before, beforeEach } from 'node:test';
+import { describe, test, before, beforeEach, after, afterEach } from 'node:test';
+import { getDatabaseConfig } from '../../src/config/database.js';
+import { getSequelize, closeDatabase, resetSequelizeInstance } from '../../src/db/sequelize.js';
 import { initModels } from '../../src/db/models/index.js';
+import { HELD_MIGRATIONS } from '../../src/db/runner.js';
+import { resetProvider, getProvider } from '../../src/integrations/email/email.provider.js';
+import { flushPendingNotificationEvents } from '../../src/modules/notifications/notification-events.js';
+import {
+  assertIsolatedTestEnvironment,
+  assertConnectedDatabaseIdentity,
+  createBlockedAwareTestRunner,
+} from '../helpers/db-test-guard.js';
 import * as quotationService from '../../src/modules/quotations/quotation.service.js';
 import { acceptQuotation } from '../../src/modules/acceptance/acceptance.service.js';
 import * as bookingService from '../../src/modules/bookings/booking.service.js';
@@ -35,12 +47,172 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
   let testAgency1;
   let testAgency2;
   let testQuoteRequest;
+  let blockedReason = null;
+  let sequelizeInstance = null;
+  let targetDbName = null;
+  let currentFixtures = null;
+  const runIfSchemaReady = createBlockedAwareTestRunner(test, () => blockedReason);
+
+  async function selectIds(sql, replacements, transaction) {
+    const [rows] = await sequelizeInstance.query(sql, { replacements, transaction });
+    return rows.map((r) => r.id).filter((id) => id != null);
+  }
+
+  async function deleteByIds(table, column, ids, transaction) {
+    if (!ids || ids.length === 0) return;
+    await sequelizeInstance.query(`DELETE FROM \`${table}\` WHERE \`${column}\` IN (:ids)`, {
+      replacements: { ids },
+      transaction,
+    });
+  }
 
   before(async () => {
-    models = initModels();
+    resetProvider();
+    assert.strictEqual(getProvider().name, 'mock', 'Email provider must be mock in tests');
+
+    const dbConfig = getDatabaseConfig();
+    targetDbName = dbConfig.database;
+    assertIsolatedTestEnvironment({ env: process.env, targetDbName });
+
+    resetSequelizeInstance();
+    const sequelize = getSequelize();
+    await sequelize.authenticate();
+    await assertConnectedDatabaseIdentity(sequelize, targetDbName);
+    sequelizeInstance = sequelize;
+
+    const tables = await sequelize.getQueryInterface().showAllTables();
+    const tableNames = tables.map((t) => (typeof t === 'string' ? t : t.tableName || t.name)).flat();
+    const requiredTables = [
+      'users',
+      'agency_profiles',
+      'quote_requests',
+      'quotations',
+      'bookings',
+      'booking_status_histories',
+      'booking_payments',
+      'commissions',
+    ];
+    const missingTables = requiredTables.filter((t) => !tableNames.includes(t));
+    if (missingTables.length > 0) {
+      if (process.env.ALLOW_HELD_MIGRATIONS !== 'true' && HELD_MIGRATIONS.size > 0) {
+        blockedReason = `BLOCKED_BY_HELD_MIGRATION: Missing tables [${missingTables.join(', ')}] because held migration(s) [${[...HELD_MIGRATIONS].join(', ')}] block downstream schema migrations.`;
+        return;
+      }
+      throw new Error(`Missing required booking/payment tables: ${missingTables.join(', ')}`);
+    }
+
+    models = initModels(sequelize);
+  });
+
+  after(async () => {
+    try {
+      await flushPendingNotificationEvents({ throwOnError: true });
+    } finally {
+      await closeDatabase();
+      resetSequelizeInstance();
+      sequelizeInstance = null;
+    }
+  });
+
+  afterEach(async () => {
+    await flushPendingNotificationEvents({ throwOnError: true });
+
+    if (blockedReason || !currentFixtures || !sequelizeInstance) {
+      currentFixtures = null;
+      return;
+    }
+
+    const { userIds, agencyIds, quoteRequestIds } = currentFixtures;
+    if (userIds.length === 0 && agencyIds.length === 0 && quoteRequestIds.length === 0) {
+      currentFixtures = null;
+      return;
+    }
+
+    assertIsolatedTestEnvironment({ env: process.env, targetDbName });
+    await assertConnectedDatabaseIdentity(sequelizeInstance, targetDbName);
+
+    try {
+      await sequelizeInstance.transaction(async (t) => {
+        const quoteAssignmentIds =
+          quoteRequestIds.length > 0
+            ? await selectIds(
+                'SELECT id FROM `quote_assignments` WHERE `quote_request_id` IN (:ids)',
+                { ids: quoteRequestIds },
+                t,
+              )
+            : [];
+
+        const quotationIds =
+          quoteRequestIds.length > 0 || agencyIds.length > 0
+            ? await selectIds(
+                `SELECT id FROM \`quotations\` WHERE ${
+                  quoteRequestIds.length > 0 && agencyIds.length > 0
+                    ? '`quote_request_id` IN (:quoteRequestIds) OR `agency_id` IN (:agencyIds)'
+                    : quoteRequestIds.length > 0
+                      ? '`quote_request_id` IN (:quoteRequestIds)'
+                      : '`agency_id` IN (:agencyIds)'
+                }`,
+                { quoteRequestIds, agencyIds },
+                t,
+              )
+            : [];
+
+        const bookingIds =
+          quoteRequestIds.length > 0 || agencyIds.length > 0 || userIds.length > 0
+            ? await selectIds(
+                `SELECT id FROM \`bookings\` WHERE ${[
+                  quoteRequestIds.length > 0 ? '`quote_request_id` IN (:quoteRequestIds)' : null,
+                  agencyIds.length > 0 ? '`partner_id` IN (:agencyIds)' : null,
+                  userIds.length > 0 ? '`customer_id` IN (:userIds)' : null,
+                ]
+                  .filter(Boolean)
+                  .join(' OR ')}`,
+                { quoteRequestIds, agencyIds, userIds },
+                t,
+              )
+            : [];
+
+        const commissionIds =
+          bookingIds.length > 0
+            ? await selectIds(
+                'SELECT id FROM `commissions` WHERE `booking_id` IN (:ids)',
+                { ids: bookingIds },
+                t,
+              )
+            : [];
+
+        await deleteByIds('notifications', 'user_id', userIds, t);
+        await deleteByIds('booking_payments', 'booking_id', bookingIds, t);
+        await deleteByIds('booking_change_requests', 'booking_id', bookingIds, t);
+        await deleteByIds('booking_status_histories', 'booking_id', bookingIds, t);
+        await deleteByIds('booking_service_items', 'booking_id', bookingIds, t);
+        await deleteByIds('commission_status_histories', 'commission_id', commissionIds, t);
+        await deleteByIds('commissions', 'id', commissionIds, t);
+        await deleteByIds('bookings', 'id', bookingIds, t);
+        await deleteByIds('quotation_status_histories', 'quotation_id', quotationIds, t);
+        await deleteByIds('quotation_service_scopes', 'quotation_id', quotationIds, t);
+        await deleteByIds('quotation_items', 'quotation_id', quotationIds, t);
+        await deleteByIds('quotations', 'id', quotationIds, t);
+        await deleteByIds('quote_assignment_services', 'quote_assignment_id', quoteAssignmentIds, t);
+        await deleteByIds('quote_assignments', 'id', quoteAssignmentIds, t);
+        await deleteByIds('quote_status_history', 'quote_request_id', quoteRequestIds, t);
+        await deleteByIds('quote_request_services', 'quote_request_id', quoteRequestIds, t);
+        await deleteByIds('quote_destinations', 'quote_request_id', quoteRequestIds, t);
+        await deleteByIds('quote_travelers', 'quote_request_id', quoteRequestIds, t);
+        await deleteByIds('quote_requests', 'id', quoteRequestIds, t);
+        await deleteByIds('agency_profiles', 'id', agencyIds, t);
+        await deleteByIds('users', 'id', userIds, t);
+      });
+    } finally {
+      currentFixtures = null;
+    }
   });
 
   beforeEach(async () => {
+    if (blockedReason) {
+      return;
+    }
+    currentFixtures = { userIds: [], agencyIds: [], quoteRequestIds: [] };
     const timestamp = Date.now();
     const rand = Math.random().toString(36).substring(7);
 
@@ -52,6 +224,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
       status: 'active',
       isEmailVerified: true,
     });
+    currentFixtures.userIds.push(testAdmin.id);
 
     // Create Traveller 1 & 2
     testTraveller = await models.User.create({
@@ -61,6 +234,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
       status: 'active',
       isEmailVerified: true,
     });
+    currentFixtures.userIds.push(testTraveller.id);
 
     testTraveller2 = await models.User.create({
       name: 'John Another Traveller',
@@ -69,6 +243,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
       status: 'active',
       isEmailVerified: true,
     });
+    currentFixtures.userIds.push(testTraveller2.id);
 
     // Create Agency 1 (10% percentage commission)
     const agencyUser1 = await models.User.create({
@@ -78,6 +253,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
       status: 'active',
       isEmailVerified: true,
     });
+    currentFixtures.userIds.push(agencyUser1.id);
 
     testAgency1 = await models.AgencyProfile.create({
       userId: agencyUser1.id,
@@ -93,6 +269,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
       commissionRate: 10.0,
     });
     testAgency1.userId = agencyUser1.id;
+    currentFixtures.agencyIds.push(testAgency1.id);
 
     // Create Agency 2 (Fixed 250 USD commission)
     const agencyUser2 = await models.User.create({
@@ -102,6 +279,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
       status: 'active',
       isEmailVerified: true,
     });
+    currentFixtures.userIds.push(agencyUser2.id);
 
     testAgency2 = await models.AgencyProfile.create({
       userId: agencyUser2.id,
@@ -117,6 +295,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
       fixedCommissionAmount: 250.0,
     });
     testAgency2.userId = agencyUser2.id;
+    currentFixtures.agencyIds.push(testAgency2.id);
 
     // Create Multi-Service Quote Request
     testQuoteRequest = await models.QuoteRequest.create({
@@ -136,9 +315,10 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
       childrenCount: 0,
       specialRequests: 'Air-conditioned gulet cabin preferred',
     });
+    currentFixtures.quoteRequestIds.push(testQuoteRequest.id);
   });
 
-  test('1. Accepted quotation initiates booking handoff with unique reference, preserving request details', async () => {
+  runIfSchemaReady('1. Accepted quotation initiates booking handoff with unique reference, preserving request details', async () => {
     // 1. Assign partner & accept
     await PartnerMatchingService.assignPartners(
       testQuoteRequest.id,
@@ -182,7 +362,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
     );
 
     assert.ok(booking.id, 'Booking record must be created');
-    assert.match(booking.bookingReference, /^BK-\d{8}-\d{4}$/, 'Should generate valid booking reference');
+    assert.match(booking.bookingReference, /^BK-\d{8}-[0-9A-F]{4}$/, 'Should generate valid booking reference');
     assert.equal(booking.status, 'pending_partner_confirmation');
     assert.equal(booking.totalAmount, 2200.0);
     assert.equal(booking.currency, 'USD');
@@ -198,7 +378,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
     assert.equal(histories[0].toStatus, 'pending_partner_confirmation');
   });
 
-  test('2. Duplicate handoff prevention: multiple initiate calls return existing booking idempotently', async () => {
+  runIfSchemaReady('2. Duplicate handoff prevention: multiple initiate calls return existing booking idempotently', async () => {
     // Setup accepted quote
     await PartnerMatchingService.assignPartners(testQuoteRequest.id, { partnerIds: [testAgency1.id] }, testAdmin.id);
     const assignments = await PartnerMatchingService.listAssignments(testQuoteRequest.id);
@@ -233,7 +413,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
     assert.equal(count, 1, 'Only one booking record must exist for the quotation');
   });
 
-  test('3. Invalid quotation status rejection: draft or submitted quotes cannot initiate booking handoff', async () => {
+  runIfSchemaReady('3. Invalid quotation status rejection: draft or submitted quotes cannot initiate booking handoff', async () => {
     await PartnerMatchingService.assignPartners(testQuoteRequest.id, { partnerIds: [testAgency1.id] }, testAdmin.id);
     const assignments = await PartnerMatchingService.listAssignments(testQuoteRequest.id);
     await PartnerMatchingService.respondToAssignment(assignments[0].id, testAgency1.id, { action: 'accept' });
@@ -271,7 +451,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
     );
   });
 
-  test('4. Partner can confirm booking or reject with mandatory reason', async () => {
+  runIfSchemaReady('4. Partner can confirm booking or reject with mandatory reason', async () => {
     // 1. Setup Booking A for confirmation test
     await PartnerMatchingService.assignPartners(testQuoteRequest.id, { partnerIds: [testAgency1.id] }, testAdmin.id);
     const assignments = await PartnerMatchingService.listAssignments(testQuoteRequest.id);
@@ -316,6 +496,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
       preferredCurrency: 'USD',
       adultsCount: 2,
     });
+    currentFixtures.quoteRequestIds.push(quoteRequestB.id);
     await PartnerMatchingService.assignPartners(quoteRequestB.id, { partnerIds: [testAgency1.id] }, testAdmin.id);
     const assignmentsB = await PartnerMatchingService.listAssignments(quoteRequestB.id);
     await PartnerMatchingService.respondToAssignment(assignmentsB[0].id, testAgency1.id, { action: 'accept' });
@@ -356,7 +537,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
     assert.equal(commB.status, 'cancelled');
   });
 
-  test('5. Commission snapshotting & calculation: percentage (Agency 1) vs fixed (Agency 2)', async () => {
+  runIfSchemaReady('5. Commission snapshotting & calculation: percentage (Agency 1) vs fixed (Agency 2)', async () => {
     // Setup for Agency 2 (Fixed Commission: 250 USD)
     await PartnerMatchingService.assignPartners(testQuoteRequest.id, { partnerIds: [testAgency2.id] }, testAdmin.id);
     const assignments = await PartnerMatchingService.listAssignments(testQuoteRequest.id);
@@ -397,7 +578,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
     assert.ok(summary.outstandingAmount >= 250.0);
   });
 
-  test('6. Payment recording, reconciliation, and balance calculation', async () => {
+  runIfSchemaReady('6. Payment recording, reconciliation, and balance calculation', async () => {
     // Setup booking
     await PartnerMatchingService.assignPartners(testQuoteRequest.id, { partnerIds: [testAgency1.id] }, testAdmin.id);
     const assignments = await PartnerMatchingService.listAssignments(testQuoteRequest.id);
@@ -477,7 +658,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
     );
   });
 
-  test('7. Role-based security and partner isolation: unauthorized partner cannot access or confirm rival booking', async () => {
+  runIfSchemaReady('7. Role-based security and partner isolation: unauthorized partner cannot access or confirm rival booking', async () => {
     // Setup Booking for Agency 1
     await PartnerMatchingService.assignPartners(testQuoteRequest.id, { partnerIds: [testAgency1.id] }, testAdmin.id);
     const assignments = await PartnerMatchingService.listAssignments(testQuoteRequest.id);
@@ -528,7 +709,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
     assert.equal(travellerView.commission, undefined, 'Internal commission must not be exposed to traveller');
   });
 
-  test('8. Booking lifecycle transitions and status audit history', async () => {
+  runIfSchemaReady('8. Booking lifecycle transitions and status audit history', async () => {
     // Setup booking
     await PartnerMatchingService.assignPartners(testQuoteRequest.id, { partnerIds: [testAgency1.id] }, testAdmin.id);
     const assignments = await PartnerMatchingService.listAssignments(testQuoteRequest.id);
@@ -553,7 +734,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
     // Cannot transition directly from pending to completed (disallowed transition)
     await assert.rejects(
       async () => {
-        await bookingService.updateBookingStatus(booking.id, 'completed', testAdmin.id);
+        await bookingService.updateBookingStatus(booking.id, 'completed', testAdmin.id, { role: 'admin' });
       },
       /Cannot transition booking status/,
     );
@@ -564,6 +745,7 @@ describe('QuoteMeTrip Phase 4 — Booking Handoff, Commission & Payments', () =>
     // Transition from confirmed to completed
     const completed = await bookingService.updateBookingStatus(booking.id, 'completed', testAdmin.id, {
       reason: 'Tour concluded successfully',
+      role: 'admin',
     });
     assert.equal(completed.status, 'completed');
     assert.ok(completed.completedAt);

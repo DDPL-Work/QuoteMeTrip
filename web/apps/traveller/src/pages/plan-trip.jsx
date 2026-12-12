@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useI18n } from '@troublefree/i18n';
 import { useTrip } from '../features/trip/useTrip.js';
 import { useAuth } from '../features/auth/auth-context.js';
+import { useOptionalBookingRequest } from '../features/booking/BookingRequestContext.jsx';
 import { travelRequestApi, travellerApi } from '../lib/api.js';
 import { parseSearchParams, scopeToLabel } from '../features/trip/search-trip-mapping.js';
 import { RoutePlanner } from '../components/RoutePlanner.jsx';
@@ -29,6 +30,7 @@ export function PlanTripPage() {
   const { t } = useI18n();
   const trip = useTrip();
   const { user } = useAuth();
+  const bookingCtx = useOptionalBookingRequest();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -53,13 +55,30 @@ export function PlanTripPage() {
     return parseSearchParams(location.search);
   }, [location.search]);
 
+  const hasSearchQuery = Boolean(location.search && location.search !== '?');
+  const bookingCommon = bookingCtx?.common;
+  const bookingCountry = bookingCommon?.destinationCountry || bookingCommon?.destinations?.[0]?.country;
+
   const [requestForm, setRequestForm] = useState(() => ({
-    destinationCountry: initialSearchState.country,
-    travelStartDate: initialSearchState.startDate,
-    travelEndDate: initialSearchState.travelEndDate,
-    chosenDuration: initialSearchState.days,
-    numberOfTravellers: initialSearchState.travellers,
-    luggageCount: Math.max(1, initialSearchState.travellers),
+    destinationCountry:
+      (hasSearchQuery ? initialSearchState.country : bookingCountry) || initialSearchState.country,
+    travelStartDate:
+      (hasSearchQuery ? initialSearchState.startDate : bookingCommon?.overallStartDate) ||
+      initialSearchState.startDate,
+    travelEndDate:
+      (hasSearchQuery ? initialSearchState.travelEndDate : bookingCommon?.overallEndDate) ||
+      initialSearchState.travelEndDate,
+    chosenDuration:
+      (hasSearchQuery ? initialSearchState.days : bookingCommon?.totalDays) ||
+      initialSearchState.days,
+    numberOfTravellers:
+      (hasSearchQuery ? initialSearchState.travellers : bookingCommon?.adultsCount) ||
+      initialSearchState.travellers,
+    luggageCount: Math.max(
+      1,
+      (hasSearchQuery ? initialSearchState.travellers : bookingCommon?.adultsCount) ||
+        initialSearchState.travellers,
+    ),
     accommodationType: initialSearchState.accommodationType || '4_star',
     hotelRequired: initialSearchState.hotelRequired,
     guideRequired: initialSearchState.guideRequired,
@@ -68,18 +87,51 @@ export function PlanTripPage() {
     cruiseDuration: initialSearchState.cruiseDuration,
     isFlexibleDates: initialSearchState.flexible,
     suggestRoute: initialSearchState.suggest,
-    specialRequests: initialSearchState.specialRequests || '',
+    specialRequests:
+      initialSearchState.specialRequests ||
+      (!hasSearchQuery ? bookingCommon?.specialRequirements : '') ||
+      '',
   }));
 
   const appliedSearchRef = useRef('');
+  const lastBookingSyncRef = useRef('');
+  const hydratedBookingStopsRef = useRef(false);
 
-  // Synchronize search params to TripContext and form state on mount or URL change
+  // Hydrate TripContext stops from BookingRequestContext destinations when arriving from /book/* forms
+  useEffect(() => {
+    if (hydratedBookingStopsRef.current) return;
+    const bookingDests = bookingCommon?.destinations;
+    if (Array.isArray(bookingDests) && bookingDests.length > 0 && (!trip.stops || trip.stops.length === 0)) {
+      hydratedBookingStopsRef.current = true;
+      bookingDests.forEach((d, idx) => {
+        if (!d?.cityName || !trip.addStop) return;
+        const stopType = idx === 0 ? 'start' : idx === bookingDests.length - 1 ? 'final' : 'intermediate';
+        trip.addStop({
+          name: d.cityName,
+          placeId: d.placeId || null,
+          latitude: d.latitude ?? null,
+          longitude: d.longitude ?? null,
+          country: d.country || bookingCountry || 'Türkiye',
+          type: stopType,
+        });
+      });
+    }
+  }, [bookingCommon?.destinations, bookingCountry, trip]);
+
+  // Synchronize search params (or shared BookingRequestContext) to TripContext and form state
   useEffect(() => {
     if (appliedSearchRef.current === location.search) return;
     appliedSearchRef.current = location.search;
 
-    if (initialSearchState.country && trip.setDestinationCountry) {
-      trip.setDestinationCountry(initialSearchState.country);
+    const effectiveCountry = hasSearchQuery
+      ? initialSearchState.country
+      : bookingCountry || initialSearchState.country;
+    const effectiveDays = hasSearchQuery
+      ? initialSearchState.days
+      : bookingCommon?.totalDays || initialSearchState.days;
+
+    if (effectiveCountry && trip.setDestinationCountry) {
+      trip.setDestinationCountry(effectiveCountry);
     }
     if (initialSearchState.suggest !== undefined && trip.setSuggestRoute) {
       trip.setSuggestRoute(initialSearchState.suggest);
@@ -90,25 +142,52 @@ export function PlanTripPage() {
     if (initialSearchState.scope && trip.setPackageScope) {
       trip.setPackageScope(initialSearchState.scope);
     }
-    if (initialSearchState.days && trip.setOverriddenDays) {
-      trip.setOverriddenDays(initialSearchState.days);
+    if (effectiveDays && trip.setOverriddenDays) {
+      trip.setOverriddenDays(effectiveDays);
     }
 
-    setRequestForm((prev) => ({
-      ...prev,
-      destinationCountry: initialSearchState.country || prev.destinationCountry,
-      travelStartDate: initialSearchState.startDate || prev.travelStartDate,
-      travelEndDate: initialSearchState.travelEndDate || prev.travelEndDate,
-      chosenDuration: initialSearchState.days || prev.chosenDuration,
-      numberOfTravellers: initialSearchState.travellers || prev.numberOfTravellers,
-      luggageCount: Math.max(1, initialSearchState.travellers || prev.numberOfTravellers),
-      packageType: initialSearchState.scope || prev.packageType,
-      cruiseDuration: initialSearchState.cruiseDuration || prev.cruiseDuration,
-      isFlexibleDates: initialSearchState.flexible !== undefined ? initialSearchState.flexible : prev.isFlexibleDates,
-      suggestRoute: initialSearchState.suggest !== undefined ? initialSearchState.suggest : prev.suggestRoute,
-      specialRequests: initialSearchState.specialRequests || prev.specialRequests,
-    }));
-  }, [initialSearchState, location.search, trip]);
+    if (hasSearchQuery) {
+      setRequestForm((prev) => ({
+        ...prev,
+        destinationCountry: initialSearchState.country || prev.destinationCountry,
+        travelStartDate: initialSearchState.startDate || prev.travelStartDate,
+        travelEndDate: initialSearchState.travelEndDate || prev.travelEndDate,
+        chosenDuration: initialSearchState.days || prev.chosenDuration,
+        numberOfTravellers: initialSearchState.travellers || prev.numberOfTravellers,
+        luggageCount: Math.max(1, initialSearchState.travellers || prev.numberOfTravellers),
+        packageType: initialSearchState.scope || prev.packageType,
+        cruiseDuration: initialSearchState.cruiseDuration || prev.cruiseDuration,
+        isFlexibleDates: initialSearchState.flexible !== undefined ? initialSearchState.flexible : prev.isFlexibleDates,
+        suggestRoute: initialSearchState.suggest !== undefined ? initialSearchState.suggest : prev.suggestRoute,
+        specialRequests: initialSearchState.specialRequests || prev.specialRequests,
+      }));
+    }
+  }, [initialSearchState, location.search, hasSearchQuery, bookingCountry, bookingCommon?.totalDays, trip]);
+
+  // Keep BookingRequestContext synchronized with PlanTripPage form & stops
+  useEffect(() => {
+    if (!bookingCtx?.syncFromPlanTrip) return;
+    const payload = {
+      destinationCountry: requestForm.destinationCountry,
+      startDate: requestForm.travelStartDate || '',
+      endDate: requestForm.travelEndDate || '',
+      daysCount: requestForm.chosenDuration,
+      travellers: requestForm.numberOfTravellers,
+      stops: trip.stops?.length ? trip.stops : undefined,
+    };
+    const key = JSON.stringify(payload);
+    if (lastBookingSyncRef.current === key) return;
+    lastBookingSyncRef.current = key;
+    bookingCtx.syncFromPlanTrip(payload);
+  }, [
+    bookingCtx,
+    requestForm.destinationCountry,
+    requestForm.travelStartDate,
+    requestForm.travelEndDate,
+    requestForm.chosenDuration,
+    requestForm.numberOfTravellers,
+    trip.stops,
+  ]);
 
   const [days, setDays] = useState([]);
 
@@ -313,7 +392,13 @@ export function PlanTripPage() {
         </div>
 
         {/* Search Preferences Summary Strip */}
-        {Boolean(initialSearchState.country || initialSearchState.startDate || initialSearchState.days) && (
+        {Boolean(
+          initialSearchState.country ||
+            initialSearchState.startDate ||
+            initialSearchState.days ||
+            bookingCommon?.overallStartDate ||
+            bookingCountry,
+        ) && (
           <div
             data-testid="search-preferences-strip"
             style={{
@@ -350,7 +435,7 @@ export function PlanTripPage() {
               >
                 <FiCheckCircle size={16} /> {t('planTrip.searchPrefApplied', 'Search Prefilled:')}
               </span>
-              {initialSearchState.scope && (
+              {(requestForm.packageType || initialSearchState.scope) && (
                 <span
                   style={{
                     display: 'inline-flex',
@@ -364,28 +449,32 @@ export function PlanTripPage() {
                     fontSize: '12px',
                   }}
                 >
-                  <FiTag size={12} /> {scopeToLabel(initialSearchState.scope)}
+                  <FiTag size={12} /> {scopeToLabel(requestForm.packageType || initialSearchState.scope)}
                 </span>
               )}
-              {initialSearchState.country && (
+              {(requestForm.destinationCountry || initialSearchState.country) && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: '600' }}>
-                  <FiMapPin size={14} color="#0C4E28" /> {initialSearchState.country}
+                  <FiMapPin size={14} color="#0C4E28" /> {requestForm.destinationCountry || initialSearchState.country}
                 </span>
               )}
-              {initialSearchState.startDate && (
+              {(requestForm.travelStartDate || initialSearchState.startDate) && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <FiCalendar size={14} color="#0C4E28" /> {initialSearchState.startDate}
-                  {initialSearchState.flexible ? ` (${t('planTrip.flexible', '±3 days flexible')})` : ''}
+                  <FiCalendar size={14} color="#0C4E28" /> {requestForm.travelStartDate || initialSearchState.startDate}
+                  {(requestForm.isFlexibleDates || initialSearchState.flexible)
+                    ? ` (${t('planTrip.flexible', '±3 days flexible')})`
+                    : ''}
                 </span>
               )}
-              {initialSearchState.days && (
+              {(requestForm.chosenDuration || initialSearchState.days) && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <FiClock size={14} color="#0C4E28" /> {initialSearchState.days} {t('planTrip.days', 'Days')}
+                  <FiClock size={14} color="#0C4E28" /> {requestForm.chosenDuration || initialSearchState.days}{' '}
+                  {t('planTrip.days', 'Days')}
                 </span>
               )}
-              {initialSearchState.travellers && (
+              {(requestForm.numberOfTravellers || initialSearchState.travellers) && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <FiUsers size={14} color="#0C4E28" /> {initialSearchState.travellers} {t('planTrip.travellers', 'Travellers')}
+                  <FiUsers size={14} color="#0C4E28" /> {requestForm.numberOfTravellers || initialSearchState.travellers}{' '}
+                  {t('planTrip.travellers', 'Travellers')}
                 </span>
               )}
               {initialSearchState.suggest && (

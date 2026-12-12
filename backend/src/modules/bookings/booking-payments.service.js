@@ -256,6 +256,17 @@ export async function createPendingBookingPayment(
           (p) => p.metadata?.idempotencyKey === idempotencyKey,
         );
         if (dupByIdem) {
+          const samePayload =
+            Number(dupByIdem.amount) === amount &&
+            String(dupByIdem.currency || '').toUpperCase() === requestedCurrency &&
+            dupByIdem.paymentType === paymentType &&
+            dupByIdem.paymentMethod === paymentMethod;
+          if (!samePayload) {
+            throw new ConflictError(
+              `Idempotency key '${idempotencyKey}' was already used with a different payment payload.`,
+              { code: BOOKING_ERROR_CODES.PAYMENT_ERROR },
+            );
+          }
           return {
             alreadyCreated: true,
             payment: dupByIdem,
@@ -270,7 +281,13 @@ export async function createPendingBookingPayment(
         transaction: t,
       });
       if (dupRef) {
-        if (Number(dupRef.bookingId) === booking.id && Number(dupRef.amount) === amount) {
+        if (
+          Number(dupRef.bookingId) === booking.id &&
+          Number(dupRef.amount) === amount &&
+          dupRef.paymentType === paymentType &&
+          dupRef.paymentMethod === paymentMethod &&
+          String(dupRef.currency || '').toUpperCase() === requestedCurrency
+        ) {
           return {
             alreadyCreated: true,
             payment: dupRef,
@@ -283,9 +300,13 @@ export async function createPendingBookingPayment(
       }
 
       const currentSummary = computePaymentSummary(booking, existingPayments);
-      if (amount > currentSummary.outstandingBalance) {
+      const availableForPending = Math.max(
+        0,
+        Math.round((currentSummary.outstandingBalance - currentSummary.totalPending) * 100) / 100,
+      );
+      if (amount > availableForPending) {
         throw new ValidationError(
-          `Payment amount (${amount}) exceeds outstanding balance (${currentSummary.outstandingBalance}).`,
+          `Payment amount (${amount}) exceeds available balance after pending payments (${availableForPending}).`,
           { code: BOOKING_ERROR_CODES.PAYMENT_ERROR },
         );
       }
@@ -405,6 +426,27 @@ export async function reconcileBookingPayment(
           `Cannot transition payment from '${payment.status}' to '${targetStatus}'.`,
           { code: BOOKING_ERROR_CODES.PAYMENT_ERROR },
         );
+      }
+
+      if (targetStatus === 'completed') {
+        if (['rejected', 'cancelled'].includes(booking.status)) {
+          throw new ValidationError(`Cannot complete payment for a ${booking.status} booking.`, {
+            code: BOOKING_ERROR_CODES.PAYMENT_ERROR,
+          });
+        }
+        const prePayments = await models.BookingPayment.findAll({
+          where: { bookingId: booking.id },
+          transaction: t,
+        });
+        const preSummary = computePaymentSummary(booking, prePayments);
+        const projectedPaid = Math.round((preSummary.totalPaid + Number(payment.amount)) * 100) / 100;
+        const bookingTotal = Math.round(Number(booking.totalAmount || 0) * 100) / 100;
+        if (projectedPaid > bookingTotal) {
+          throw new ValidationError(
+            `Completing payment (${payment.amount}) would exceed booking total (${bookingTotal}).`,
+            { code: BOOKING_ERROR_CODES.PAYMENT_ERROR },
+          );
+        }
       }
 
       const now = new Date();

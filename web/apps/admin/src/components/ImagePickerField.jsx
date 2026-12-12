@@ -16,8 +16,13 @@ export function ImagePickerField({
   onChangeUrl,
   onChangeAlt,
   recommendedDimensions = '1200 x 630 px (16:9)',
+  defaultMode = 'url',
 }) {
-  const [mode, setMode] = useState(() => (value && value.startsWith('/uploads/') ? 'upload' : 'url'));
+  const [mode, setMode] = useState(() => {
+    if (value && value.startsWith('/uploads/')) return 'upload';
+    if (!value && defaultMode === 'upload') return 'upload';
+    return 'url';
+  });
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
   const [imgError, setImgError] = useState(false);

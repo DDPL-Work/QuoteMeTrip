@@ -20,6 +20,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
 const SEEDERS_DIR = path.join(__dirname, 'seeders');
 const META_TABLE = 'SequelizeMeta';
+export const HELD_MIGRATIONS = new Set([
+  '202611050003-add-deduplication-key-to-notifications.js',
+]);
 
 async function listModules(dir) {
   const entries = await fs.readdir(dir);
@@ -50,15 +53,31 @@ async function getAppliedNames(sequelize) {
 /**
  * Apply all pending migrations in order. Returns the applied names.
  */
-export async function migrateUp(sequelize) {
+export async function migrateUp(
+  sequelize,
+  {
+    allowHeldMigrations = process.env.ALLOW_HELD_MIGRATIONS === 'true',
+    skipHeldMigrations = process.env.SKIP_HELD_MIGRATIONS === 'true',
+  } = {},
+) {
   const applied = await getAppliedNames(sequelize);
   const queryInterface = sequelize.getQueryInterface();
   const { Sequelize } = await import('sequelize');
   const done = [];
+  const canSkipHeldInTest = skipHeldMigrations && process.env.NODE_ENV === 'test' && !allowHeldMigrations;
 
   for (const name of await listModules(MIGRATIONS_DIR)) {
     if (applied.has(name)) {
       continue;
+    }
+    if (HELD_MIGRATIONS.has(name) && !allowHeldMigrations) {
+      if (canSkipHeldInTest) {
+        console.warn(`[Migration Runner] Skipping held migration "${name}" (NODE_ENV=test, SKIP_HELD_MIGRATIONS=true).`);
+        continue;
+      }
+      throw new Error(
+        `[Migration Runner] Migration "${name}" is currently held and requires explicit authorization (ALLOW_HELD_MIGRATIONS=true).`,
+      );
     }
     const migration = await loadModule(MIGRATIONS_DIR, name);
     await migration.up(queryInterface, Sequelize);

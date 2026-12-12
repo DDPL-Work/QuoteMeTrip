@@ -27,6 +27,7 @@ import {
   FiRefreshCw,
 } from 'react-icons/fi';
 import { adminApi } from '../lib/api.js';
+import { ImagePickerField } from '../components/ImagePickerField.jsx';
 import { AlertBanner } from '../components/AlertBanner.jsx';
 import { ConfirmModal } from '../components/ConfirmModal.jsx';
 import { useI18n } from '@troublefree/i18n';
@@ -1342,28 +1343,25 @@ function ServiceModal({ isOpen, service, onClose, onSave, loading }) {
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-            <div>
-              <label style={labelStyle}>Featured Image URL</label>
-              <input
-                type="text"
-                value={featuredImage}
-                onChange={(e) => setFeaturedImage(e.target.value)}
-                placeholder="/images/services/blue-cruise.jpg"
-                style={inputStyle}
-              />
-            </div>
+          <div>
+            <ImagePickerField
+              label="Featured Image (Upload or URL)"
+              value={featuredImage}
+              onChangeUrl={setFeaturedImage}
+              defaultMode="upload"
+              recommendedDimensions="1200 x 800 px (3:2)"
+            />
+          </div>
 
-            <div>
-              <label style={labelStyle}>CTA Button Label</label>
-              <input
-                type="text"
-                value={ctaLabel}
-                onChange={(e) => setCtaLabel(e.target.value)}
-                placeholder="e.g. Charter a Blue Cruise"
-                style={inputStyle}
-              />
-            </div>
+          <div>
+            <label style={labelStyle}>CTA Button Label</label>
+            <input
+              type="text"
+              value={ctaLabel}
+              onChange={(e) => setCtaLabel(e.target.value)}
+              placeholder="e.g. Charter a Blue Cruise"
+              style={inputStyle}
+            />
           </div>
 
           {/* Features, Inclusions & Exclusions */}

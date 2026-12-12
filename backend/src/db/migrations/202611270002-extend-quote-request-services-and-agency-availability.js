@@ -8,7 +8,10 @@
 import { tableExists, ensureIndex } from '../migration-helpers.js';
 
 export async function up(queryInterface, Sequelize) {
-  if (await tableExists(queryInterface, 'quote_request_services')) {
+  if (!(await tableExists(queryInterface, 'quote_request_services'))) {
+    throw new Error('Cannot run 202611270002: prerequisite table "quote_request_services" is missing.');
+  }
+  {
     const qrsCols = await queryInterface.describeTable('quote_request_services');
     if (!qrsCols.destination_city) {
       await queryInterface.addColumn('quote_request_services', 'destination_city', {
@@ -28,7 +31,10 @@ export async function up(queryInterface, Sequelize) {
     });
   }
 
-  if (await tableExists(queryInterface, 'agency_profiles')) {
+  if (!(await tableExists(queryInterface, 'agency_profiles'))) {
+    throw new Error('Cannot run 202611270002: prerequisite table "agency_profiles" is missing.');
+  }
+  {
     const apCols = await queryInterface.describeTable('agency_profiles');
     if (!apCols.is_accepting_requests) {
       await queryInterface.addColumn('agency_profiles', 'is_accepting_requests', {
@@ -45,7 +51,10 @@ export async function up(queryInterface, Sequelize) {
 }
 
 export async function down(queryInterface) {
-  if (await tableExists(queryInterface, 'agency_profiles')) {
+  if (!(await tableExists(queryInterface, 'agency_profiles'))) {
+    throw new Error('Cannot run 202611270002: prerequisite table "agency_profiles" is missing.');
+  }
+  {
     const apCols = await queryInterface.describeTable('agency_profiles');
     if (apCols.is_accepting_requests) {
       await queryInterface.removeColumn('agency_profiles', 'is_accepting_requests');
