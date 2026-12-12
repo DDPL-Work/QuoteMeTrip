@@ -66,7 +66,7 @@ body {
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
-  width: 100vw;
+  width: 100%;
   overflow: hidden;
   background-color: var(--admin-bg);
 }
@@ -2071,4 +2071,72 @@ body {
 .admin-action-btn.danger:hover {
   background: #fee2e2;
   border-color: #fca5a5;
+}
+
+/* Global Mobile Responsiveness for All Admin Panels, Tables, Toolbars & Modals */
+.admin-table-container {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 768px) {
+  .admin-main-content h1 {
+    font-size: 1.35rem !important;
+    line-height: 1.25;
+  }
+
+  .admin-toolbar-card {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .admin-toolbar-card select,
+  .admin-toolbar-card input {
+    min-width: 0 !important;
+  }
+
+  .admin-pagination {
+    flex-direction: column;
+    align-items: stretch !important;
+    text-align: center;
+  }
+
+  .admin-pagination > div:last-child {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-toolbar-card select,
+  .admin-toolbar-card input {
+    width: 100% !important;
+  }
+
+  .admin-main-content [style*="grid-template-columns: 1fr 1fr"],
+  .admin-main-content [style*="grid-template-columns: 1fr 1fr 1fr"],
+  .admin-main-content [style*="grid-template-columns: 1.2fr"],
+  .admin-main-content [style*="grid-template-columns: repeat(3"],
+  .admin-main-content [style*="grid-template-columns: repeat(4"],
+  .admin-modal-card [style*="grid-template-columns: 1fr 1fr"],
+  .admin-modal-card [style*="grid-template-columns: 1fr 1fr 1fr"],
+  .admin-modal-card [style*="grid-template-columns: 1.2fr"],
+  .admin-modal-card [style*="grid-template-columns: repeat(3"],
+  .admin-modal-card [style*="grid-template-columns: repeat(4"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  .admin-main-content [style*="position: fixed"] {
+    padding: 0.75rem !important;
+  }
+
+  .admin-main-content [style*="position: fixed"] > div,
+  .admin-main-content [style*="position: fixed"] > form {
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: 92vh !important;
+    overflow-y: auto !important;
+    padding: 1.15rem !important;
+  }
 }

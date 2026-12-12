@@ -2,11 +2,13 @@ import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useI18n, formatDate } from '@troublefree/i18n';
 import { adminApi } from '../services/api.js';
+import { AdminPagination } from '../components/AdminPagination.jsx';
 
 export function AuditLogsPage() {
   const { t, locale } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const [logs, setLogs] = useState([]);
+  const [pagination, setPagination] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [inspectModal, setInspectModal] = useState(null);
@@ -21,6 +23,7 @@ export function AuditLogsPage() {
       .listAuditLogs({ action, entityType, page, pageSize: 20 })
       .then((data) => {
         setLogs(data.items || []);
+        setPagination(data.pagination || null);
         setLoading(false);
       })
       .catch((err) => {
@@ -163,6 +166,12 @@ export function AuditLogsPage() {
             </tbody>
           </table>
         </div>
+      )}
+      {!loading && (
+        <AdminPagination
+          pagination={pagination}
+          onPageChange={(nextPage) => setSearchParams({ action, entityType, page: String(nextPage) })}
+        />
       )}
 
       {/* JSON Diff Inspector Modal */}

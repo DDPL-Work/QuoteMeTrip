@@ -128,10 +128,14 @@ export function TravelServicesPage() {
             >
               <div style={{ height: '12rem', position: 'relative', overflow: 'hidden' }}>
                 <img
-                  src={svc.image}
+                  src={svc.featuredImage || svc.image || '/images/hero.png'}
                   alt={getServiceName(svc, t)}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   loading="lazy"
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = '/images/hero.png';
+                  }}
                 />
                 <span
                   className="tf-card-badge"

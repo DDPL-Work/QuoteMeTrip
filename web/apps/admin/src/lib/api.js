@@ -53,5 +53,23 @@ if (typeof adminApi.uploadTravelGuideImage !== 'function') {
 if (typeof adminApi.uploadTravelGuideMedia !== 'function') {
   adminApi.uploadTravelGuideMedia = adminApi.uploadTravelGuideImage;
 }
+if (typeof adminApi.listQuoteRequests !== 'function') {
+  adminApi.listQuoteRequests = (params = {}) =>
+    apiClient.http
+      .get('/api/v1/admin/quote-requests', { params })
+      .then((r) => r?.data?.data ?? r?.data);
+}
+if (typeof adminApi.getQuoteRequestById !== 'function') {
+  adminApi.getQuoteRequestById = (id) =>
+    apiClient.http
+      .get(`/api/v1/admin/quote-requests/${id}`)
+      .then((r) => r?.data?.data ?? r?.data);
+}
+if (typeof adminApi.updateQuoteRequestStatus !== 'function') {
+  adminApi.updateQuoteRequestStatus = (id, payload) =>
+    apiClient.http
+      .patch(`/api/v1/admin/quote-requests/${id}/status`, payload)
+      .then((r) => r?.data?.data ?? r?.data);
+}
 
 export { apiBaseUrl };

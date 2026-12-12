@@ -178,7 +178,7 @@ export function normalizeTravelService(s) {
     summary: s.shortDescription || s.description || s.summary || '',
     description: s.description || s.summary || '',
     icon: s.icon || 'FiCompass',
-    image: s.featuredImage || s.image || '/images/services/default.jpg',
+    image: s.featuredImage || s.image || '/images/hero.png',
     featuredImage: s.featuredImage || null,
     galleryImages: s.galleryImages || [],
     features: s.features || [],

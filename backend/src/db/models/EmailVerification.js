@@ -81,6 +81,8 @@ export class EmailVerification extends Model {
         sequelize,
         tableName: 'email_verifications',
         modelName: 'EmailVerification',
+        timestamps: true,
+        underscored: true,
         indexes: [
           { fields: ['user_id'] },
           { fields: ['email'] },

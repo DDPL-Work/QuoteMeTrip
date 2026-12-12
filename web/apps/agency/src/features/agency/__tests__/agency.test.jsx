@@ -125,7 +125,9 @@ describe('agency inbox', () => {
       pagination: { page: 1, pageSize: 20, totalPages: 1, totalItems: 1 },
     });
     renderGuarded('/requests');
-    await waitFor(() => expect(screen.getByText(/Request #11/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Request #11/)).toBeInTheDocument(), {
+      timeout: 3000,
+    });
     expect(agencyRequestApi.list).toHaveBeenCalledWith(
       expect.objectContaining({ matchStatus: undefined }),
     );

@@ -5,9 +5,18 @@ import { hydrateFromServerQuoteRequest, CANONICAL_TO_UI_SERVICE } from './quoteR
 
 const STORAGE_KEY = 'qmt_booking_request_v2';
 
-const DEFAULT_DESTINATIONS = [{ cityName: 'Istanbul', country: 'Türkiye', orderIndex: 0 }];
+function diffDaysInclusive(startStr, endStr) {
+  if (!startStr || !endStr) return null;
+  const s = new Date(`${startStr}T00:00:00Z`);
+  const e = new Date(`${endStr}T00:00:00Z`);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return null;
+  return Math.round((e - s) / 86400000) + 1;
+}
+
+const DEFAULT_DESTINATIONS = [];
 
 const DEFAULT_COMMON = {
+  destinationCountry: 'Türkiye',
   destinations: DEFAULT_DESTINATIONS,
   overallStartDate: '',
   overallEndDate: '',
@@ -177,23 +186,26 @@ export function BookingRequestProvider({ children }) {
     }
   }, [common, selectedServices, serviceData]);
 
-  // Update common field with date safety invariant
+  // Update common field with Start Date / End Date / Total Duration (Days) bidirectional sync
   const updateCommon = useCallback((updates) => {
     setCommon((prev) => {
       const next = { ...prev, ...updates };
+      const hasStart = Object.prototype.hasOwnProperty.call(updates, 'overallStartDate');
+      const hasEnd = Object.prototype.hasOwnProperty.call(updates, 'overallEndDate');
+      const hasDays = Object.prototype.hasOwnProperty.call(updates, 'totalDays');
 
-      // Compute totalDays if both dates provided
-      if (updates.overallStartDate && updates.overallEndDate) {
-        try {
-          const s = new Date(updates.overallStartDate);
-          const e = new Date(updates.overallEndDate);
-          const diff = Math.round((e - s) / (1000 * 60 * 60 * 24)) + 1;
-          if (diff >= 1) next.totalDays = diff;
-        } catch {
-          // ignore date error
+      if (hasStart && hasEnd) {
+        const diff = diffDaysInclusive(next.overallStartDate, next.overallEndDate);
+        if (diff && diff >= 1) next.totalDays = diff;
+      } else if (hasEnd) {
+        const diff = diffDaysInclusive(next.overallStartDate, next.overallEndDate);
+        if (diff && diff >= 1) {
+          next.totalDays = diff;
         }
-      } else if (updates.overallStartDate && updates.totalDays && !updates.overallEndDate) {
-        next.overallEndDate = calculateEndDate(updates.overallStartDate, updates.totalDays);
+      } else if (hasStart || hasDays) {
+        if (next.overallStartDate && next.totalDays >= 1) {
+          next.overallEndDate = calculateEndDate(next.overallStartDate, next.totalDays);
+        }
       }
 
       // Invariant: Changing common travel dates does NOT overwrite service-specific dates
@@ -299,9 +311,11 @@ export function BookingRequestProvider({ children }) {
         ...existing,
         {
           cityName: cityObj.cityName,
-          country: cityObj.country || 'Türkiye',
+          country: cityObj.country || prev.destinationCountry || 'Türkiye',
           orderIndex: existing.length,
           placeId: cityObj.placeId || null,
+          latitude: cityObj.latitude ?? cityObj.lat ?? null,
+          longitude: cityObj.longitude ?? cityObj.lng ?? null,
         },
       ];
       return { ...prev, destinations: nextDest };
@@ -312,7 +326,6 @@ export function BookingRequestProvider({ children }) {
   const removeDestination = useCallback((cityName) => {
     setCommon((prev) => {
       const existing = prev.destinations || [];
-      if (existing.length <= 1) return prev; // Keep at least one
       const filtered = existing
         .filter((d) => d.cityName !== cityName)
         .map((d, idx) => ({ ...d, orderIndex: idx }));
@@ -320,26 +333,49 @@ export function BookingRequestProvider({ children }) {
     });
   }, []);
 
-  // Bidirectional synchronization with Plan Trip
+  // Bidirectional synchronization with Plan Trip & Home search
   const syncFromPlanTrip = useCallback((tripState) => {
     if (!tripState) return;
+    const targetCountry = tripState.destinationCountry || tripState.country;
     setCommon((prev) => {
       const next = { ...prev };
+      const fallbackCountry =
+        targetCountry || prev.destinationCountry || prev.destinations?.[0]?.country || 'Türkiye';
+
+      if (targetCountry) {
+        next.destinationCountry = targetCountry;
+      }
+
       if (tripState.stops && tripState.stops.length > 0) {
         next.destinations = tripState.stops.map((s, idx) => ({
           cityName: s.name,
-          country: prev.destinations?.[0]?.country || 'Türkiye',
+          country: s.country || fallbackCountry,
           orderIndex: idx,
           placeId: s.placeId || null,
+          latitude: s.latitude ?? s.lat ?? null,
+          longitude: s.longitude ?? s.lng ?? null,
         }));
+      } else if (targetCountry && prev.destinations?.length) {
+        next.destinations = prev.destinations.map((d) => ({ ...d, country: targetCountry }));
       }
-      if (tripState.startDate) next.overallStartDate = tripState.startDate;
+
+      if (tripState.startDate !== undefined) {
+        next.overallStartDate = tripState.startDate;
+      }
+      if (tripState.endDate !== undefined) {
+        next.overallEndDate = tripState.endDate;
+      }
       if (tripState.daysCount) {
         next.totalDays = tripState.daysCount;
-        if (next.overallStartDate) {
-          next.overallEndDate = calculateEndDate(next.overallStartDate, tripState.daysCount);
-        }
       }
+
+      if (next.overallStartDate && next.overallEndDate && tripState.endDate && !tripState.daysCount) {
+        const diff = diffDaysInclusive(next.overallStartDate, next.overallEndDate);
+        if (diff && diff >= 1) next.totalDays = diff;
+      } else if (next.overallStartDate && next.totalDays && !tripState.endDate) {
+        next.overallEndDate = calculateEndDate(next.overallStartDate, next.totalDays);
+      }
+
       if (tripState.travellers) next.adultsCount = tripState.travellers;
       return next;
     });
@@ -393,4 +429,8 @@ export function useBookingRequest() {
     throw new Error('useBookingRequest must be used within a BookingRequestProvider');
   }
   return ctx;
+}
+
+export function useOptionalBookingRequest() {
+  return useContext(BookingRequestContext);
 }

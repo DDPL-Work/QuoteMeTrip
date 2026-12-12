@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, test } from 'node:test';
-import { HELD_MIGRATIONS } from '../../src/db/runner.js';
+import { HELD_MIGRATIONS, migrateUp } from '../../src/db/runner.js';
 import {
   assertIsolatedTestEnvironment,
   resolveMigrationsTestDbName,
@@ -125,5 +125,23 @@ describe('db-test-guard isolation & migration partition', () => {
       },
     });
     assert.equal(unblockedCallbackExecuted, true);
+  });
+
+  test('SKIP_HELD_MIGRATIONS=true is ignored outside NODE_ENV=test and skips held migration only in test mode', async () => {
+    const prevEnv = process.env.NODE_ENV;
+    const partition = await getMigrationPartition(MIGRATIONS_DIR, HELD_MIGRATIONS);
+    const fakeSeq = {
+      getQueryInterface: () => ({ showAllTables: async () => ['SequelizeMeta'] }),
+      query: async () => [partition.permittedBeforeHold.map((name) => ({ name }))],
+    };
+    try {
+      process.env.NODE_ENV = 'staging';
+      await assert.rejects(
+        () => migrateUp(fakeSeq, { allowHeldMigrations: false, skipHeldMigrations: true }),
+        /currently held/,
+      );
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+    }
   });
 });

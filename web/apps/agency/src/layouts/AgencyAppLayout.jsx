@@ -392,11 +392,12 @@ export function AgencyAppLayout({ children, activeItem = null, unreadRequestsCou
       <div className="agency-body">
         {/* Desktop Fixed Sidebar */}
         <aside className={`agency-sidebar ${sidebarCollapsed ? 'collapsed' : ''}`} style={{ width: sidebarCollapsed ? '68px' : '240px', transition: 'width 0.2s ease', position: 'relative' }}>
-          <div style={{ padding: '8px 12px 0', textAlign: sidebarCollapsed ? 'center' : 'right' }}>
+          <div className="agency-sidebar-collapse-row" style={{ padding: '0 0.25rem', textAlign: sidebarCollapsed ? 'center' : 'right' }}>
             <button
               type="button"
               onClick={toggleSidebarCollapsed}
               title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               style={{
                 background: 'rgba(255,255,255,0.08)',
                 border: 'none',
@@ -427,7 +428,7 @@ export function AgencyAppLayout({ children, activeItem = null, unreadRequestsCou
 
             <div className="agency-sidebar-nav-section" style={{ marginTop: '1.25rem' }}>
               {!sidebarCollapsed && <span className="agency-sidebar-nav-heading">OPERATIONS</span>}
-              {navItems.slice(1, 5).map((item) => {
+              {navItems.slice(1, 6).map((item) => {
                 const Icon = item.icon;
                 const active = isNavActive(item);
                 return (
@@ -451,14 +452,14 @@ export function AgencyAppLayout({ children, activeItem = null, unreadRequestsCou
             <div className="agency-sidebar-nav-section" style={{ marginTop: '1.25rem' }}>
               {!sidebarCollapsed && <span className="agency-sidebar-nav-heading">ACCOUNT</span>}
               <Link
-                to="/profile"
-                className={`agency-nav-item ${isNavActive(navItems[5]) ? 'active' : ''}`}
-                aria-current={isNavActive(navItems[5]) ? 'page' : undefined}
-                title={sidebarCollapsed ? navItems[5].label : undefined}
+                to={navItems[6].path}
+                className={`agency-nav-item ${isNavActive(navItems[6]) ? 'active' : ''}`}
+                aria-current={isNavActive(navItems[6]) ? 'page' : undefined}
+                title={sidebarCollapsed ? navItems[6].label : undefined}
               >
                 <div className="agency-nav-item-content">
                   <FiUser className="agency-nav-item-icon" />
-                  {!sidebarCollapsed && <span>{navItems[5].label}</span>}
+                  {!sidebarCollapsed && <span>{navItems[6].label}</span>}
                 </div>
               </Link>
             </div>

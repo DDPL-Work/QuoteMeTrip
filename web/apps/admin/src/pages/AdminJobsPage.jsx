@@ -3,11 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import { useI18n, formatDate } from '@troublefree/i18n';
 import { adminApi } from '../services/api.js';
 import { StatusBadge } from '@troublefree/ui';
+import { AdminPagination } from '../components/AdminPagination.jsx';
 
 export function AdminJobsPage() {
   const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const [jobs, setJobs] = useState([]);
+  const [pagination, setPagination] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -22,6 +24,7 @@ export function AdminJobsPage() {
       .then((data) => {
         if (isMounted) {
           setJobs(data.items || []);
+          setPagination(data.pagination || null);
           setLoading(false);
         }
       })
@@ -125,6 +128,12 @@ export function AdminJobsPage() {
             </tbody>
           </table>
         </div>
+      )}
+      {!loading && (
+        <AdminPagination
+          pagination={pagination}
+          onPageChange={(nextPage) => setSearchParams({ status, page: String(nextPage) })}
+        />
       )}
     </div>
   );

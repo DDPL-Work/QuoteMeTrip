@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useI18n, formatDate } from '@troublefree/i18n';
 import { adminApi, quoteRequestApi } from '../services/api.js';
 import { StatusBadge } from '@troublefree/ui';
+import { AdminPagination } from '../components/AdminPagination.jsx';
 
 export function AdminTravelRequestsPage() {
   const { t } = useI18n();
@@ -11,11 +12,13 @@ export function AdminTravelRequestsPage() {
 
   // Classic Requests State
   const [requests, setRequests] = useState([]);
+  const [classicPagination, setClassicPagination] = useState({ page: 1, pageSize: 15, totalItems: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   // Quote Requests 2.0 State
   const [quoteRequests, setQuoteRequests] = useState([]);
+  const [qrPagination, setQrPagination] = useState({ page: 1, pageSize: 15, totalItems: 0, totalPages: 1 });
   const [qrLoading, setQrLoading] = useState(true);
   const [qrError, setQrError] = useState(null);
   const [qrTotal, setQrTotal] = useState(0);
@@ -23,15 +26,32 @@ export function AdminTravelRequestsPage() {
   const status = searchParams.get('status') || '';
   const page = searchParams.get('page') || '1';
 
+  const handlePageChange = (nextPage) => {
+    setSearchParams((prev) => {
+      const p = new URLSearchParams(prev);
+      p.set('page', String(nextPage));
+      return p;
+    });
+  };
+
   // Fetch Quote Requests 2.0
   const fetchQuoteRequests = () => {
     setQrLoading(true);
     setQrError(null);
     adminApi
-      .listQuoteRequests({ status, page, limit: 15 })
+      .listQuoteRequests({ status, page, pageSize: 15 })
       .then((data) => {
-        setQuoteRequests(data.items || []);
-        setQrTotal(data.pagination?.total || 0);
+        const items = data.items || [];
+        const totalItems = data.pagination?.totalItems ?? data.pagination?.total ?? data.total ?? items.length;
+        const totalPages = data.pagination?.totalPages ?? data.totalPages ?? 1;
+        setQuoteRequests(items);
+        setQrTotal(totalItems);
+        setQrPagination({
+          page: Number(data.pagination?.page ?? data.page ?? page),
+          pageSize: Number(data.pagination?.pageSize ?? data.pageSize ?? 15),
+          totalItems,
+          totalPages,
+        });
         setQrLoading(false);
       })
       .catch((err) => {
@@ -52,7 +72,11 @@ export function AdminTravelRequestsPage() {
       .listTravelRequests({ status, page, pageSize: 15 })
       .then((data) => {
         if (isMounted) {
-          setRequests(data.items || []);
+          const items = data.items || [];
+          setRequests(items);
+          setClassicPagination(
+            data.pagination || { page: Number(page), pageSize: 15, totalItems: items.length, totalPages: 1 },
+          );
           setLoading(false);
         }
       })
@@ -136,7 +160,7 @@ export function AdminTravelRequestsPage() {
             marginBottom: '-2px',
           }}
         >
-          Classic Route Requests ({requests.length})
+          Classic Route Requests ({classicPagination.totalItems ?? requests.length})
         </button>
       </div>
 
@@ -270,6 +294,7 @@ export function AdminTravelRequestsPage() {
               </table>
             </div>
           )}
+          {!qrLoading && <AdminPagination pagination={qrPagination} onPageChange={handlePageChange} />}
         </>
       )}
 
@@ -335,6 +360,7 @@ export function AdminTravelRequestsPage() {
               </table>
             </div>
           )}
+          {!loading && <AdminPagination pagination={classicPagination} onPageChange={handlePageChange} />}
         </>
       )}
     </div>

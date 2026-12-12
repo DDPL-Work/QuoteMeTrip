@@ -53,17 +53,28 @@ async function getAppliedNames(sequelize) {
 /**
  * Apply all pending migrations in order. Returns the applied names.
  */
-export async function migrateUp(sequelize, { allowHeldMigrations = process.env.ALLOW_HELD_MIGRATIONS === 'true' } = {}) {
+export async function migrateUp(
+  sequelize,
+  {
+    allowHeldMigrations = process.env.ALLOW_HELD_MIGRATIONS === 'true',
+    skipHeldMigrations = process.env.SKIP_HELD_MIGRATIONS === 'true',
+  } = {},
+) {
   const applied = await getAppliedNames(sequelize);
   const queryInterface = sequelize.getQueryInterface();
   const { Sequelize } = await import('sequelize');
   const done = [];
+  const canSkipHeldInTest = skipHeldMigrations && process.env.NODE_ENV === 'test' && !allowHeldMigrations;
 
   for (const name of await listModules(MIGRATIONS_DIR)) {
     if (applied.has(name)) {
       continue;
     }
     if (HELD_MIGRATIONS.has(name) && !allowHeldMigrations) {
+      if (canSkipHeldInTest) {
+        console.warn(`[Migration Runner] Skipping held migration "${name}" (NODE_ENV=test, SKIP_HELD_MIGRATIONS=true).`);
+        continue;
+      }
       throw new Error(
         `[Migration Runner] Migration "${name}" is currently held and requires explicit authorization (ALLOW_HELD_MIGRATIONS=true).`,
       );

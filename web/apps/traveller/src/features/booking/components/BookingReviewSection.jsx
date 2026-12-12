@@ -15,6 +15,7 @@ import {
   FiTruck,
   FiGlobe,
   FiNavigation,
+  FiArrowRight,
 } from 'react-icons/fi';
 import { quoteRequestApi } from '../../../lib/api.js';
 import { useAuth } from '../../auth/auth-context.js';
@@ -104,6 +105,37 @@ export function BookingReviewSection({ singleServiceCode = null }) {
     } finally {
       setIsSavingDraft(false);
     }
+  };
+
+  const handleContinueToPlanTrip = () => {
+    setErrorMsg(null);
+    const country = common.destinationCountry || common.destinations?.[0]?.country || 'Türkiye';
+    const totalTravellers =
+      (Number(common.adultsCount) || 1) + (Number(common.childrenCount) || 0);
+    const activeService =
+      singleServiceCode || (selectedServices?.length === 1 ? selectedServices[0] : 'full_package');
+    const scopeMap = {
+      blue_cruise: 'blue_cruise',
+      full_package: 'full_package',
+      hotel_only: 'hotel_only',
+      vehicle_driver: 'vehicle_driver',
+      guide_activities: 'guide_activities',
+      airport_transfer: 'vehicle_driver',
+    };
+
+    const params = new URLSearchParams();
+    if (country) params.set('country', country);
+    if (common.overallStartDate) params.set('startDate', common.overallStartDate);
+    if (common.totalDays) params.set('days', String(common.totalDays));
+    if (totalTravellers) params.set('travellers', String(totalTravellers));
+    params.set('scope', scopeMap[activeService] || 'full_package');
+
+    const targetPath = `/plan-trip?${params.toString()}`;
+    if (!isAuthenticated && !user) {
+      navigate(`/login?redirect=${encodeURIComponent(targetPath)}`);
+      return;
+    }
+    navigate(targetPath);
   };
 
   const handleSubmit = async (e) => {
@@ -449,10 +481,35 @@ export function BookingReviewSection({ singleServiceCode = null }) {
         }}
       >
         <div style={{ fontSize: '0.82rem', color: '#64748B' }}>
-          ⚡ Submitting triggers instant notification to verified matching local operators.
+          🗺️ Continue to <strong>Plan My Trip</strong> to map routes &amp; day-by-day plans, or submit directly.
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={handleContinueToPlanTrip}
+            disabled={isSubmitting || isSavingDraft}
+            style={{
+              backgroundColor: isSubmitting || isSavingDraft ? '#94A3B8' : '#E06D00',
+              color: '#FFFFFF',
+              border: 'none',
+              borderRadius: '12px',
+              padding: '0.85rem 1.75rem',
+              fontSize: '1rem',
+              fontWeight: 700,
+              cursor: isSubmitting || isSavingDraft ? 'not-allowed' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              boxShadow:
+                isSubmitting || isSavingDraft ? 'none' : '0 4px 14px rgba(224, 109, 0, 0.35)',
+              transition: 'background-color 0.15s ease, transform 0.1s ease',
+            }}
+          >
+            <span>Continue to Plan My Trip</span>
+            <FiArrowRight size={18} />
+          </button>
+
           {!singleServiceCode && (
             <button
               type="button"
@@ -491,19 +548,17 @@ export function BookingReviewSection({ singleServiceCode = null }) {
             onClick={handleSubmit}
             disabled={isSubmitting || isSavingDraft}
             style={{
-              backgroundColor: isSubmitting || isSavingDraft ? '#94A3B8' : '#E06D00',
-              color: '#FFFFFF',
-              border: 'none',
+              backgroundColor: '#FFFFFF',
+              color: isSubmitting || isSavingDraft ? '#94A3B8' : '#0C4E28',
+              border: '1.5px solid #0C4E28',
               borderRadius: '12px',
-              padding: '0.85rem 2rem',
-              fontSize: '1rem',
+              padding: '0.8rem 1.35rem',
+              fontSize: '0.92rem',
               fontWeight: 700,
               cursor: isSubmitting || isSavingDraft ? 'not-allowed' : 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '8px',
-              boxShadow:
-                isSubmitting || isSavingDraft ? 'none' : '0 4px 14px rgba(224, 109, 0, 0.35)',
               transition: 'background-color 0.15s ease, transform 0.1s ease',
             }}
           >

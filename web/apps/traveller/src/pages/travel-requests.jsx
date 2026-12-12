@@ -62,18 +62,32 @@ export function TravelRequestsPage() {
           : Promise.resolve([]),
       ]);
 
+      let classicFailedReason = null;
       if (classicRes.status === 'fulfilled') {
         const data = classicRes.value;
         const list = Array.isArray(data) ? data : (data?.requests ?? data?.items ?? []);
         setItems(list);
       } else {
-        throw classicRes.reason;
+        setItems([]);
+        classicFailedReason = classicRes.reason;
       }
 
+      let hasQuoteRequests = false;
       if (masterRes.status === 'fulfilled') {
         const qData = masterRes.value;
         const qList = Array.isArray(qData) ? qData : (qData?.items ?? qData?.quoteRequests ?? []);
         setQuoteRequests(qList);
+        hasQuoteRequests = qList.length > 0;
+      }
+
+      if (classicFailedReason) {
+        const isEmailVerificationGate = classicFailedReason?.code === 'AUTH_EMAIL_NOT_VERIFIED';
+        if (!isEmailVerificationGate && !hasQuoteRequests) {
+          throw classicFailedReason;
+        }
+        if (masterRes.status === 'rejected' && !isEmailVerificationGate) {
+          throw classicFailedReason;
+        }
       }
     } catch (e) {
       setError(e?.message ?? 'Failed to load travel requests.');
@@ -87,19 +101,26 @@ export function TravelRequestsPage() {
   }, []);
 
   const metrics = useMemo(() => {
-    const total = items.length;
-    const submitted = items.filter((r) => r.status === 'submitted').length;
-    const quoted = items.filter(
-      (r) =>
-        r.status === 'quoted' ||
-        (r.quotesCount && r.quotesCount > 0) ||
-        (r.quotationsCount && r.quotationsCount > 0),
-    ).length;
-    const accepted = items.filter(
-      (r) => r.status === 'accepted' || r.status === 'job_created',
-    ).length;
+    const total = items.length + quoteRequests.length;
+    const submitted =
+      items.filter((r) => r.status === 'submitted').length +
+      quoteRequests.filter((qr) =>
+        ['submitted', 'under_review', 'partner_assigned', 'waiting_for_offers'].includes(qr.status),
+      ).length;
+    const quoted =
+      items.filter(
+        (r) =>
+          r.status === 'quoted' ||
+          (r.quotesCount && r.quotesCount > 0) ||
+          (r.quotationsCount && r.quotationsCount > 0),
+      ).length + quoteRequests.filter((qr) => ['offers_ready', 'quoted'].includes(qr.status)).length;
+    const accepted =
+      items.filter((r) => r.status === 'accepted' || r.status === 'job_created').length +
+      quoteRequests.filter((qr) =>
+        ['customer_selected', 'booking_handoff', 'accepted', 'completed'].includes(qr.status),
+      ).length;
     return { total, submitted, quoted, accepted };
-  }, [items]);
+  }, [items, quoteRequests]);
 
   const filteredItems = useMemo(() => {
     return items.filter((r) => {
@@ -446,7 +467,8 @@ export function TravelRequestsPage() {
             message={error}
             onRetry={loadRequests}
           />
-        ) : filteredItems.length === 0 ? (
+        ) : filteredItems.length === 0 &&
+          (quoteRequests.length === 0 || Boolean(searchQuery.trim()) || filterStatus !== 'ALL') ? (
           <EmptyState
             icon={<FiInbox size={40} />}
             title="No travel requests found"

@@ -708,7 +708,8 @@ export async function requestPasswordResetOtp(
   // Check resend cooldown on recent active challenges (60 seconds)
   const existingChallenge = await repository.findLatestActivePasswordReset(user.id, { registry });
   if (existingChallenge && !existingChallenge.consumedAt) {
-    const elapsed = Date.now() - new Date(existingChallenge.createdAt).getTime();
+    const createdAtValue = existingChallenge.createdAt ?? existingChallenge.created_at;
+    const elapsed = Date.now() - new Date(createdAtValue).getTime();
     if (elapsed < 60 * 1000) {
       authLog('AUTH_PASSWORD_RESET_COOLDOWN_REJECTED', { userId: user.id, elapsed, ip: context.ip });
       throw new AuthError('Please wait a moment before requesting another verification code.', {
@@ -946,7 +947,8 @@ export async function requestEmailVerificationOtp(
   // 60-second cooldown check on existing active challenge
   const existingChallenge = await repository.findLatestActiveEmailVerification(user.id, { registry });
   if (existingChallenge && !existingChallenge.consumedAt) {
-    const elapsed = Date.now() - new Date(existingChallenge.createdAt).getTime();
+    const createdAtValue = existingChallenge.createdAt ?? existingChallenge.created_at;
+    const elapsed = Date.now() - new Date(createdAtValue).getTime();
     if (elapsed < 60 * 1000) {
       authLog('AUTH_EMAIL_VERIFY_COOLDOWN_REJECTED', { userId: user.id, elapsed, ip: context.ip });
       throw new AuthError('Please wait a moment before requesting another verification code.', {

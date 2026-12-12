@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/auth-context.js';
+import { useOptionalBookingRequest } from '../../features/booking/BookingRequestContext.jsx';
 import { serializeSearchToQuery } from '../../features/trip/search-trip-mapping.js';
 import { HomeHero } from '../../components/home/HomeHero.jsx';
 import { HeroTrustStrip } from '../../components/home/HeroTrustStrip.jsx';
@@ -25,10 +26,13 @@ const SCOPE_ROUTE_MAP = {
   'vehicle with driver': '/book/vehicle-driver',
   'guide & activities': '/book/guide-activities',
   'airport transfer': '/book/airport-transfer',
+  'multi-service': '/book/multi-service',
+  'multi service': '/book/multi-service',
 };
 
 export function PublicHomePage() {
   const { user } = useAuth();
+  const bookingCtx = useOptionalBookingRequest();
   const navigate = useNavigate();
 
   const [trip, setTrip] = useState({
@@ -47,6 +51,13 @@ export function PublicHomePage() {
     const rawLabel = typeof tabOrScope === 'string' ? tabOrScope : tabOrScope?.label || '';
     setScope(rawLabel);
 
+    bookingCtx?.syncFromPlanTrip?.({
+      destinationCountry: trip.country,
+      startDate: trip.startDate || '',
+      daysCount: trip.daysCount,
+      travellers: trip.travellers,
+    });
+
     const destinationUrl =
       (typeof tabOrScope === 'object' && tabOrScope?.destinationUrl) ||
       SCOPE_ROUTE_MAP[rawLabel.toLowerCase().trim()] ||
@@ -58,6 +69,13 @@ export function PublicHomePage() {
   const handleSearchSubmit = (e) => {
     if (e) e.preventDefault();
     setIsSubmitting(true);
+
+    bookingCtx?.syncFromPlanTrip?.({
+      destinationCountry: trip.country,
+      startDate: trip.startDate || '',
+      daysCount: trip.daysCount,
+      travellers: trip.travellers,
+    });
 
     const queryString = serializeSearchToQuery(trip, scope);
     const targetPath = `/plan-trip${queryString ? '?' + queryString : ''}`;

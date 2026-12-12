@@ -5,11 +5,13 @@ import { adminApi } from '../services/api.js';
 import { StatusBadge } from '@troublefree/ui';
 import { ConfirmModal } from '../components/ConfirmModal.jsx';
 import { AlertBanner } from '../components/AlertBanner.jsx';
+import { AdminPagination } from '../components/AdminPagination.jsx';
 
 export function MembershipsPage() {
   const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const [memberships, setMemberships] = useState([]);
+  const [pagination, setPagination] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [feedback, setFeedback] = useState(null);
@@ -27,6 +29,7 @@ export function MembershipsPage() {
       .listMemberships({ status, page, pageSize: 15 })
       .then((data) => {
         setMemberships(data.items || []);
+        setPagination(data.pagination || null);
         setLoading(false);
       })
       .catch((err) => {
@@ -292,6 +295,18 @@ export function MembershipsPage() {
             </tbody>
           </table>
         </div>
+      )}
+      {!loading && (
+        <AdminPagination
+          pagination={pagination}
+          onPageChange={(nextPage) => {
+            setSearchParams((prev) => {
+              const p = new URLSearchParams(prev);
+              p.set('page', String(nextPage));
+              return p;
+            });
+          }}
+        />
       )}
 
       {/* Payment Confirmation Modal */}

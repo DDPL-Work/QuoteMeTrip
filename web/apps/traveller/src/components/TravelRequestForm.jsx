@@ -17,17 +17,26 @@ import {
 } from 'react-icons/fi';
 import { validateRequestInput } from '../features/trip/validation.js';
 import { CountryAutocomplete } from './CountryAutocomplete.jsx';
+import { DateRangePicker } from './DateRangePicker.jsx';
 
 function calculateEndDate(startDateStr, durationDays) {
   if (!startDateStr || !durationDays || durationDays < 1) return '';
   try {
-    const d = new Date(startDateStr);
+    const d = new Date(`${startDateStr}T00:00:00Z`);
     if (isNaN(d.getTime())) return '';
-    d.setDate(d.getDate() + (Number(durationDays) - 1));
+    d.setUTCDate(d.getUTCDate() + (Number(durationDays) - 1));
     return d.toISOString().split('T')[0];
   } catch {
     return '';
   }
+}
+
+function diffDaysInclusive(startStr, endStr) {
+  if (!startStr || !endStr) return null;
+  const s = new Date(`${startStr}T00:00:00Z`);
+  const e = new Date(`${endStr}T00:00:00Z`);
+  if (isNaN(s.getTime()) || isNaN(e.getTime())) return null;
+  return Math.round((e - s) / 86400000) + 1;
 }
 
 const DEFAULT_FORM = {
@@ -74,6 +83,12 @@ export function TravelRequestForm({
         }
       } else if (field === 'travelEndDate') {
         next.travelEndDate = value;
+        if (prev.travelStartDate && value) {
+          const diff = diffDaysInclusive(prev.travelStartDate, value);
+          if (diff && diff >= 1) {
+            next.chosenDuration = diff;
+          }
+        }
       } else if (field === 'packageType') {
         next.packageType = value;
         if (value === 'hotel_only') {
@@ -213,6 +228,17 @@ export function TravelRequestForm({
           <FiCalendar style={{ color: '#147D33' }} /> Dates & Group Size
         </h3>
 
+        <DateRangePicker
+          startDate={form.travelStartDate}
+          endDate={form.travelEndDate}
+          onRangeChange={({ startDate, endDate }) => {
+            setField('travelStartDate', startDate);
+            if (endDate) {
+              setField('travelEndDate', endDate);
+            }
+          }}
+        />
+
         <div
           style={{
             display: 'grid',
@@ -289,6 +315,7 @@ export function TravelRequestForm({
           {/* Start Date */}
           <div>
             <label
+              htmlFor="travel-start-date"
               style={{
                 fontSize: '13px',
                 fontWeight: '700',
@@ -300,6 +327,7 @@ export function TravelRequestForm({
               Travel Start Date
             </label>
             <input
+              id="travel-start-date"
               type="date"
               role="textbox"
               value={form.travelStartDate}
@@ -329,6 +357,7 @@ export function TravelRequestForm({
           {/* End Date (Auto-calculated from Chosen Duration) */}
           <div>
             <label
+              htmlFor="travel-end-date"
               style={{
                 fontSize: '13px',
                 fontWeight: '700',
@@ -340,6 +369,7 @@ export function TravelRequestForm({
               Travel End Date (Auto)
             </label>
             <input
+              id="travel-end-date"
               type="date"
               role="textbox"
               value={form.travelEndDate}
