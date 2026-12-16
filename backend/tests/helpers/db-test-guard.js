@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs';
 import mysql from 'mysql2/promise';
-import { isLoopbackHost } from '../../src/config/database.js';
+import { isLoopbackHost, getDatabaseConfig } from '../../src/config/database.js';
 
 const SAFE_DB_IDENTIFIER_RE = /^[a-zA-Z0-9_]+$/;
 
@@ -30,9 +30,7 @@ export function assertIsolatedTestEnvironment({
   const normalizedTarget = (targetDbName || '').trim();
   const lowerTarget = normalizedTarget.toLowerCase();
   if (!normalizedTarget || !SAFE_DB_IDENTIFIER_RE.test(normalizedTarget)) {
-    throw new Error(
-      `[DB TEST GUARD] Invalid target test database name: "${targetDbName}".`,
-    );
+    throw new Error(`[DB TEST GUARD] Invalid target test database name: "${targetDbName}".`);
   }
 
   if (
@@ -47,24 +45,37 @@ export function assertIsolatedTestEnvironment({
   }
 
   if (!lowerTarget.endsWith('_test')) {
-    throw new Error(
-      `[DB TEST GUARD] Test database "${normalizedTarget}" must end with "_test".`,
-    );
+    throw new Error(`[DB TEST GUARD] Test database "${normalizedTarget}" must end with "_test".`);
   }
 
   if (disallowSameAsDbTestName) {
     const sharedTestDb = (env.DB_TEST_NAME || 'troublefree_holiday_test').trim().toLowerCase();
-    if (lowerTarget === sharedTestDb) {
+    if (lowerTarget === sharedTestDb || lowerTarget === 'troublefree_holiday_test') {
       throw new Error(
         `[DB TEST GUARD] Destructive migration test database "${normalizedTarget}" must differ from DB_TEST_NAME "${sharedTestDb}".`,
       );
     }
   }
 
-  const rawPort = env.DB_PORT !== undefined ? String(env.DB_PORT).trim() : '3307';
+  const defaultPort = String(getDatabaseConfig().port || 3306);
+  const rawPort = env.DB_PORT !== undefined ? String(env.DB_PORT).trim() : defaultPort;
   const port = Number.parseInt(rawPort, 10);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`[DB TEST GUARD] Invalid DB_PORT "${rawPort}".`);
+  }
+
+  if (env === process.env) {
+    const dbCfg = getDatabaseConfig();
+    if ((dbCfg.host || '').trim().toLowerCase() !== host.toLowerCase()) {
+      throw new Error(
+        `[DB TEST GUARD] Host mismatch: Sequelize config host "${dbCfg.host}" !== guard host "${host}".`,
+      );
+    }
+    if (Number(dbCfg.port) !== port) {
+      throw new Error(
+        `[DB TEST GUARD] Port mismatch: Sequelize config port "${dbCfg.port}" !== guard port "${port}".`,
+      );
+    }
   }
 
   return { host, port, database: normalizedTarget };
@@ -91,17 +102,42 @@ export function resolveMigrationsTestDbName(env = process.env) {
 /**
  * Verify via SQL `SELECT DATABASE()` that Sequelize is connected to the exact expected database.
  */
-export async function assertConnectedDatabaseIdentity(sequelize, expectedDbName) {
+export async function assertConnectedDatabaseIdentity(
+  sequelize,
+  expectedDbName,
+  { expectedHost, expectedPort } = {},
+) {
   const host = sequelize?.config?.host;
   if (!isLoopbackHost(host)) {
     throw new Error(
       `[DB TEST GUARD] Connected Sequelize host "${host}" is not a verified loopback address.`,
     );
   }
+  if (
+    expectedHost &&
+    String(host).trim().toLowerCase() !== String(expectedHost).trim().toLowerCase()
+  ) {
+    throw new Error(
+      `[DB TEST GUARD] Connected host mismatch: Sequelize host "${host}", expected "${expectedHost}".`,
+    );
+  }
+  if (expectedPort !== undefined) {
+    const actualPort = Number(sequelize?.config?.port);
+    if (!Number.isInteger(actualPort) || actualPort !== Number(expectedPort)) {
+      throw new Error(
+        `[DB TEST GUARD] Connected port mismatch: Sequelize port "${sequelize?.config?.port}", expected "${expectedPort}".`,
+      );
+    }
+  }
 
   const [rows] = await sequelize.query('SELECT DATABASE() AS currentDb');
   const actualDb = rows?.[0]?.currentDb || '';
-  if (actualDb.toLowerCase() !== String(expectedDbName || '').trim().toLowerCase()) {
+  if (
+    actualDb.toLowerCase() !==
+    String(expectedDbName || '')
+      .trim()
+      .toLowerCase()
+  ) {
     throw new Error(
       `[DB TEST GUARD] Connected database mismatch: SELECT DATABASE() returned "${actualDb}", expected "${expectedDbName}".`,
     );

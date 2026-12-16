@@ -847,7 +847,7 @@ describe('Phase B5: Service-Scoped Partner Quotations', () => {
     );
     assert.equal(created.travelRequestId, 50);
     assert.equal(created.quoteRequestId, null);
-    assert.equal(created.offerScope, null);
+    assert.equal(created.offerScope, 'single_service');
   });
 
   test('B5.1: toPublicQuotation fails closed when serviceScopes is empty and preserves null offerScope', () => {

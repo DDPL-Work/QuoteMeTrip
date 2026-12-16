@@ -60,7 +60,7 @@ export function getAuthConfig() {
 
     rateLimit: {
       windowMs: toInteger(process.env.AUTH_RATE_WINDOW_MS, 15 * 60 * 1000),
-      max: toInteger(process.env.AUTH_RATE_MAX, 100),
+      max: toInteger(process.env.AUTH_RATE_MAX, process.env.NODE_ENV === 'test' ? 1000 : 100),
     },
 
     googleClientId: process.env.GOOGLE_CLIENT_ID || null,

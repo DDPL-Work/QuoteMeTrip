@@ -83,6 +83,10 @@ async function registerTraveller(overrides = {}) {
     },
   });
   assert.strictEqual(res.status, 201);
+  await models.User.update(
+    { isEmailVerified: true, emailVerifiedAt: new Date() },
+    { where: { id: res.json.data.user.id } },
+  );
   return { token: res.json.data.accessToken, user: res.json.data.user, email: address };
 }
 
@@ -100,6 +104,10 @@ async function registerAgency(tag = 'msg-agency') {
     },
   });
   assert.strictEqual(res.status, 201);
+  await models.User.update(
+    { isEmailVerified: true, emailVerifiedAt: new Date() },
+    { where: { id: res.json.data.user.id } },
+  );
   return { token: res.json.data.accessToken, user: res.json.data.user, email: address };
 }
 

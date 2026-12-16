@@ -349,7 +349,7 @@ export async function createQuotation(
       }
 
       let coveredServiceIds = [];
-      let offerScope = input.offerScope || null;
+      let offerScope = input.offerScope || 'single_service';
 
       if (quoteRequest) {
         const scope = await resolveAndValidateQuoteRequestScope(models, {
