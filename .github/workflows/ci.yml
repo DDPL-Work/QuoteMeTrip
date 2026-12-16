@@ -31,6 +31,7 @@ jobs:
       DB_PASSWORD: root
       DB_DIALECT: mysql
       DB_TEST_NAME: troublefree_holiday_test
+      SKIP_HELD_MIGRATIONS: 'true'
       # Test-only auth secrets (Phase 3 integration/unit tests inject
       # fallbacks too — these make CI explicit and independent of .env).
       JWT_ACCESS_SECRET: ci-test-access-secret-not-for-production
