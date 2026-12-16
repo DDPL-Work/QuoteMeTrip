@@ -79,8 +79,13 @@ describe('Disappearing Messages TTL & Presence tests', () => {
         lastName: 'Traveller',
       },
     });
+    assert.strictEqual(trRes.status, 201, `Traveller register failed: ${JSON.stringify(trRes.json)}`);
     travellerToken = trRes.json.data.accessToken;
     travellerUser = trRes.json.data.user;
+    await models.User.update(
+      { isEmailVerified: true, emailVerifiedAt: new Date() },
+      { where: { id: travellerUser.id } },
+    );
 
     // 2. Register agency
     const agRes = await api('POST', '/api/v1/auth/register/agency', {
@@ -91,8 +96,13 @@ describe('Disappearing Messages TTL & Presence tests', () => {
         agencyName: 'TTL Travel Agency',
       },
     });
+    assert.strictEqual(agRes.status, 201, `Agency register failed: ${JSON.stringify(agRes.json)}`);
     agencyToken = agRes.json.data.accessToken;
     agencyUser = agRes.json.data.user;
+    await models.User.update(
+      { isEmailVerified: true, emailVerifiedAt: new Date() },
+      { where: { id: agencyUser.id } },
+    );
 
     // Approve agency profile & give active membership plan
     const profile = await models.AgencyProfile.findOne({ where: { userId: agencyUser.id } });

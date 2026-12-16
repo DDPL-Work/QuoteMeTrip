@@ -164,14 +164,25 @@ export function BookingRequestProvider({ children }) {
 
   // Autofill user contact details if logged in and not already filled
   useEffect(() => {
-    if (user) {
-      setCommon((prev) => ({
+    if (!user) return;
+    setCommon((prev) => {
+      const contactName = prev.contactName || user.name || '';
+      const contactEmail = prev.contactEmail || user.email || '';
+      const contactPhone = prev.contactPhone || user.phone || prev.contactPhone;
+      if (
+        contactName === prev.contactName &&
+        contactEmail === prev.contactEmail &&
+        contactPhone === prev.contactPhone
+      ) {
+        return prev;
+      }
+      return {
         ...prev,
-        contactName: prev.contactName || user.name || '',
-        contactEmail: prev.contactEmail || user.email || '',
-        contactPhone: prev.contactPhone || user.phone || prev.contactPhone,
-      }));
-    }
+        contactName,
+        contactEmail,
+        contactPhone,
+      };
+    });
   }, [user]);
 
   // Persist state to sessionStorage whenever it changes

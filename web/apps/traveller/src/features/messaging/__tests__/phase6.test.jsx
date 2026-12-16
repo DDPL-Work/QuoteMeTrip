@@ -55,6 +55,7 @@ vi.mock('../../../lib/api.js', () => ({
     listQuotations: vi.fn(),
   },
   travellerQuotationApi: { getById: vi.fn(), accept: vi.fn() },
+  bookingApi: { initiateBooking: vi.fn() },
   messagingApi: {
     listConversations: vi.fn(),
     createConversation: vi.fn(),
@@ -74,7 +75,8 @@ import { ConversationDetailPage } from '../../../pages/conversation-detail.jsx';
 import { QuotationDetailPage } from '../../../pages/quotation-detail.jsx';
 import { JobsPage } from '../../../pages/jobs.jsx';
 import { JobDetailPage } from '../../../pages/job-detail.jsx';
-import { authApi, travellerQuotationApi, messagingApi, jobApi } from '../../../lib/api.js';
+import { authApi, travellerQuotationApi, bookingApi, messagingApi, jobApi } from '../../../lib/api.js';
+import { ToastProvider } from '../../../components/feedback/ToastProvider.jsx';
 
 const travellerUser = { id: 11, email: 't@example.com', role: 'traveller', status: 'active' };
 
@@ -187,17 +189,33 @@ describe('traveller phase 6', () => {
       job: { id: 9, agency: { agencyName: 'Sun', businessEmail: 'a@x.com' } },
       requestStatus: 'accepted',
     });
+    bookingApi.initiateBooking.mockResolvedValue({
+      booking: { id: 9, bookingReference: 'BK-20261215-0001' },
+    });
     const user = userEvent.setup({ delay: null });
-    guard(<QuotationDetailPage />, '/quotations/5', '/quotations/:id');
+    guard(
+      <ToastProvider>
+        <QuotationDetailPage />
+      </ToastProvider>,
+      '/quotations/5',
+      '/quotations/:id',
+    );
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Accept Quotation' })).toBeInTheDocument(),
     );
     await user.click(screen.getByRole('button', { name: 'Accept Quotation' }));
     await waitFor(() =>
-      expect(screen.getByText('Quotation accepted. Your trip is booked.')).toBeInTheDocument(),
+      expect(screen.getByRole('button', { name: 'Confirm Acceptance' })).toBeInTheDocument(),
     );
+    await user.click(screen.getByRole('button', { name: 'Confirm Acceptance' }));
+    await waitFor(() =>
+      expect(
+        screen.getByText('Quotation accepted and booking handoff initiated successfully!'),
+      ).toBeInTheDocument(),
+    );
+    expect(bookingApi.initiateBooking).toHaveBeenCalledWith({ quotationId: '5' });
     expect(screen.getByText(/a@x\.com/)).toBeInTheDocument();
-    expect(screen.getByText('View job #9')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /View Booking/i })).toBeInTheDocument();
   });
 
   test('quotation detail message agency opens conversation', async () => {

@@ -46,6 +46,7 @@ import {
   createAdminRateLimiter,
   createTranslationRateLimiter,
   createTransientTranslationRateLimiter,
+  createRegistrationRateLimiter,
 } from '../../src/middleware/rateLimiter.js';
 
 describe('password hashing', () => {
@@ -335,6 +336,57 @@ describe('auth rate limiter', () => {
     });
     assert.strictEqual(statusCalled, 429);
     assert.ok(jsonCalled !== null);
+  });
+
+  test('createRegistrationRateLimiter({ max: 2 }) enforces 429 on third request', async () => {
+    const limiter = createRegistrationRateLimiter({ max: 2 });
+    const mockReq = {
+      ip: '127.0.0.2',
+      headers: {},
+      app: { get: () => false },
+    };
+
+    let statusCalled = null;
+    let jsonCalled = null;
+    const mockRes = {
+      setHeader: () => {},
+      getHeader: () => undefined,
+      status: (code) => {
+        statusCalled = code;
+        return mockRes;
+      },
+      json: (payload) => {
+        jsonCalled = payload;
+      },
+      send: (payload) => {
+        jsonCalled = payload;
+      },
+    };
+
+    let nextCalled = 0;
+    await new Promise((resolve) => limiter(mockReq, mockRes, () => { nextCalled += 1; resolve(); }));
+    await new Promise((resolve) => limiter(mockReq, mockRes, () => { nextCalled += 1; resolve(); }));
+    assert.strictEqual(nextCalled, 2);
+
+    await new Promise((resolve) => {
+      mockRes.send = (payload) => {
+        jsonCalled = payload;
+        resolve();
+      };
+      mockRes.json = (payload) => {
+        jsonCalled = payload;
+        resolve();
+      };
+      mockRes.end = () => {
+        resolve();
+      };
+      limiter(mockReq, mockRes, () => {
+        nextCalled += 1;
+        resolve();
+      });
+    });
+    assert.strictEqual(statusCalled, 429);
+    assert.strictEqual(jsonCalled?.error?.code, 'AUTH_RATE_LIMITED');
   });
 });
 

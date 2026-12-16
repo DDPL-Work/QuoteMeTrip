@@ -59,7 +59,7 @@ async function api(method, path, { body, token } = {}) {
   return { status: res.status, json };
 }
 
-async function registerTraveller(overrides = {}) {
+async function registerTraveller(overrides = {}, { leaveUnverified = false } = {}) {
   const res = await api('POST', '/api/v1/auth/register/traveller', {
     body: {
       name: 'Travel Tester',
@@ -71,6 +71,12 @@ async function registerTraveller(overrides = {}) {
     },
   });
   assert.strictEqual(res.status, 201);
+  if (!leaveUnverified) {
+    await models.User.update(
+      { isEmailVerified: true, emailVerifiedAt: new Date() },
+      { where: { id: res.json.data.user.id } },
+    );
+  }
   return { token: res.json.data.accessToken, user: res.json.data.user };
 }
 
@@ -295,5 +301,25 @@ describe('travel requests', () => {
     assert.strictEqual(created.json.data.request.route.stops.length, 3);
 
     void models;
+  });
+
+  test('unverified traveller cannot create or list travel requests (403 AUTH_EMAIL_NOT_VERIFIED)', async () => {
+    const { token } = await registerTraveller({}, { leaveUnverified: true });
+
+    const created = await api('POST', '/api/v1/travel-requests', {
+      token,
+      body: {
+        route: { stops: stops() },
+        travelStartDate: '2026-10-01',
+        travelEndDate: '2026-10-03',
+        numberOfTravellers: 1,
+      },
+    });
+    assert.strictEqual(created.status, 403);
+    assert.strictEqual(created.json?.error?.code, 'AUTH_EMAIL_NOT_VERIFIED');
+
+    const listed = await api('GET', '/api/v1/travel-requests', { token });
+    assert.strictEqual(listed.status, 403);
+    assert.strictEqual(listed.json?.error?.code, 'AUTH_EMAIL_NOT_VERIFIED');
   });
 });

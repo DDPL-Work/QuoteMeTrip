@@ -20,6 +20,7 @@ import { before, describe, test, after } from 'node:test';
 import { getSequelize, closeDatabase, resetSequelizeInstance } from '../../src/db/sequelize.js';
 import { migrateUp, migrateDown, HELD_MIGRATIONS } from '../../src/db/runner.js';
 import {
+  assertIsolatedTestEnvironment,
   resolveMigrationsTestDbName,
   ensureIsolatedTestDatabase,
   assertConnectedDatabaseIdentity,
@@ -159,6 +160,11 @@ before(async () => {
     : migrationPartition.permittedBeforeHold.length;
 
   migrationsDbName = resolveMigrationsTestDbName(process.env);
+  const expectedConn = assertIsolatedTestEnvironment({
+    env: process.env,
+    targetDbName: migrationsDbName,
+    disallowSameAsDbTestName: true,
+  });
   await ensureIsolatedTestDatabase({ env: process.env, dbName: migrationsDbName });
   process.env.DB_TEST_NAME = migrationsDbName;
 
@@ -167,7 +173,10 @@ before(async () => {
 
   try {
     await db.authenticate();
-    await assertConnectedDatabaseIdentity(db, migrationsDbName);
+    await assertConnectedDatabaseIdentity(db, migrationsDbName, {
+      expectedHost: expectedConn.host,
+      expectedPort: expectedConn.port,
+    });
   } catch (err) {
     throw new Error(
       `MySQL is unreachable or failed safety verification for migration tests: ${err.message}.`,

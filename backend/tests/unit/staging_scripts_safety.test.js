@@ -194,6 +194,7 @@ exit 0
       HEALTH_CHECK_SLEEP_SECONDS: '0',
       ...extraEnv,
     };
+    delete env.Path;
 
     try {
       const stdout = execFileSync(BASH_EXE, [scriptPath, ...args], {

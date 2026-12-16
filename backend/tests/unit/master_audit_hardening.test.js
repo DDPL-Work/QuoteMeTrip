@@ -147,9 +147,59 @@ describe('Master Audit Hardening Regression Suite', () => {
       };
 
       await assert.rejects(
-        () => migrateUp(fakeSequelize, { allowHeldMigrations: false }),
+        () => migrateUp(fakeSequelize, { allowHeldMigrations: false, skipHeldMigrations: false }),
         /currently held and requires explicit authorization/i,
       );
+    });
+
+    it('rejects held migrations in production even when skipHeldMigrations is true', async () => {
+      const priorApplied = readdirSync(MIGRATIONS_DIR)
+        .filter((f) => f.endsWith('.js') && f < '202611050003')
+        .map((name) => ({ name }));
+      const fakeSequelize = {
+        getQueryInterface: () => ({
+          showAllTables: async () => ['SequelizeMeta'],
+        }),
+        query: async () => [priorApplied],
+      };
+
+      const prevEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
+      try {
+        await assert.rejects(
+          () => migrateUp(fakeSequelize, { allowHeldMigrations: false, skipHeldMigrations: true }),
+          /currently held and requires explicit authorization/i,
+        );
+      } finally {
+        process.env.NODE_ENV = prevEnv;
+      }
+    });
+
+    it('skips held migrations in test mode only when skipHeldMigrations is true and allowHeldMigrations is false', async () => {
+      const priorApplied = readdirSync(MIGRATIONS_DIR)
+        .filter((f) => f.endsWith('.js') && f < '202611050003')
+        .map((name) => ({ name }));
+      const allUpToHeld = readdirSync(MIGRATIONS_DIR)
+        .filter((f) => f.endsWith('.js') && f !== '202611050003-add-deduplication-key-to-notifications.js')
+        .map((name) => ({ name }));
+      const fakeSequelize = {
+        getQueryInterface: () => ({
+          showAllTables: async () => ['SequelizeMeta'],
+        }),
+        query: async () => [allUpToHeld.length ? allUpToHeld : priorApplied],
+      };
+
+      const prevEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'test';
+      try {
+        const done = await migrateUp(fakeSequelize, {
+          allowHeldMigrations: false,
+          skipHeldMigrations: true,
+        });
+        assert.deepStrictEqual(done, []);
+      } finally {
+        process.env.NODE_ENV = prevEnv;
+      }
     });
 
     it('202611050002 uses columnName in EXPECTED_FOREIGN_KEYS and 202611170003 passes object to validateExistingColumns', () => {

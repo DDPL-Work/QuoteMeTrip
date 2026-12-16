@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, test } from 'node:test';
-import { HELD_MIGRATIONS, migrateUp } from '../../src/db/runner.js';
+import { HELD_MIGRATIONS, migrateUp, migrateDown } from '../../src/db/runner.js';
 import {
   assertIsolatedTestEnvironment,
   resolveMigrationsTestDbName,
@@ -139,6 +139,73 @@ describe('db-test-guard isolation & migration partition', () => {
       await assert.rejects(
         () => migrateUp(fakeSeq, { allowHeldMigrations: false, skipHeldMigrations: true }),
         /currently held/,
+      );
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+    }
+  });
+
+  test('assertConnectedDatabaseIdentity rejects port mismatch and assertIsolatedTestEnvironment aligns default port', async () => {
+    const conn = assertIsolatedTestEnvironment({
+      env: { NODE_ENV: 'test', DB_HOST: '127.0.0.1' },
+      targetDbName: 'quotemetrip_migrations_test',
+      disallowSameAsDbTestName: true,
+    });
+    assert.equal(conn.port, 3306);
+
+    const fakeSeq = {
+      config: { host: '127.0.0.1', port: 3307 },
+      query: async () => [[{ currentDb: 'quotemetrip_migrations_test' }]],
+    };
+    await assert.rejects(
+      () =>
+        assertConnectedDatabaseIdentity(fakeSeq, 'quotemetrip_migrations_test', {
+          expectedHost: '127.0.0.1',
+          expectedPort: 3306,
+        }),
+      /Connected port mismatch/,
+    );
+  });
+
+  test('migrateDown enforces database identity and protects production and shared test databases', async () => {
+    const prevEnv = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = 'test';
+      await assert.rejects(
+        () =>
+          migrateDown(
+            {
+              config: { host: '127.0.0.1', database: 'troublefree_holiday' },
+              query: async () => [[{ currentDb: 'troublefree_holiday' }]],
+            },
+            1,
+          ),
+        /protected\/non-test database/,
+      );
+
+      await assert.rejects(
+        () =>
+          migrateDown(
+            {
+              config: { host: '127.0.0.1', database: 'troublefree_holiday_test' },
+              query: async () => [[{ currentDb: 'troublefree_holiday_test' }]],
+            },
+            1,
+          ),
+        /shared test database/,
+      );
+
+      process.env.NODE_ENV = 'production';
+      await assert.rejects(
+        () =>
+          migrateDown(
+            {
+              config: { host: '127.0.0.1', database: 'troublefree_holiday' },
+              query: async () => [[{ currentDb: 'troublefree_holiday' }]],
+            },
+            1,
+          ),
+        /production without explicit authorization/,
       );
     } finally {
       process.env.NODE_ENV = prevEnv;
