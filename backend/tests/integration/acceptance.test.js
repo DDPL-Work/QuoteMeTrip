@@ -76,7 +76,7 @@ async function api(method, path, { body, token } = {}) {
   return { status: res.status, json };
 }
 
-async function registerTraveller() {
+async function registerTraveller({ leaveUnverified = false } = {}) {
   const res = await api('POST', '/api/v1/auth/register/traveller', {
     body: {
       name: 'Accept Tester',
@@ -87,10 +87,16 @@ async function registerTraveller() {
     },
   });
   assert.strictEqual(res.status, 201);
+  if (!leaveUnverified) {
+    await models.User.update(
+      { isEmailVerified: true, emailVerifiedAt: new Date() },
+      { where: { id: res.json.data.user.id } },
+    );
+  }
   return { token: res.json.data.accessToken, user: res.json.data.user };
 }
 
-async function registerAgency(tag = 'accept-agency') {
+async function registerAgency(tag = 'accept-agency', { leaveUnverified = false } = {}) {
   const res = await api('POST', '/api/v1/auth/register/agency', {
     body: {
       email: email(tag),
@@ -102,6 +108,12 @@ async function registerAgency(tag = 'accept-agency') {
     },
   });
   assert.strictEqual(res.status, 201);
+  if (!leaveUnverified) {
+    await models.User.update(
+      { isEmailVerified: true, emailVerifiedAt: new Date() },
+      { where: { id: res.json.data.user.id } },
+    );
+  }
   return { token: res.json.data.accessToken, user: res.json.data.user };
 }
 

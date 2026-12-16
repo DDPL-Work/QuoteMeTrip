@@ -14,11 +14,12 @@ import { MultiServiceBookingPage } from '../../../pages/book/MultiServiceBooking
 import { quoteRequestApi } from '../../../lib/api.js';
 
 // Mock auth context
+const mockAuthResult = {
+  user: { id: 101, name: 'Alice Traveller', email: 'alice@example.com', phone: '+90 555 123 4567' },
+  isAuthenticated: true,
+};
 vi.mock('../../auth/auth-context.js', () => ({
-  useAuth: () => ({
-    user: { id: 101, name: 'Alice Traveller', email: 'alice@example.com', phone: '+90 555 123 4567' },
-    isAuthenticated: true,
-  }),
+  useAuth: () => mockAuthResult,
 }));
 
 // Mock google maps loader
@@ -62,7 +63,9 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
     expect(screen.getByText(/4 Days \/ 3 Nights/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Cruise Days/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Charter Type/i)).toBeInTheDocument();
-    expect(screen.getByText(/Review & Submit Your Multi-Agency Quote Request/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Review & Submit Your Multi-Agency Quote Request/i),
+    ).toBeInTheDocument();
   });
 
   test('2. Hotel Reservation Form renders with city selection, room types, and hotel category', async () => {
@@ -77,7 +80,7 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
     );
 
     expect(screen.getByText(/Hotel Reservation Quote Request/i)).toBeInTheDocument();
-    expect(screen.getByText(/Hotel Reservation Requirements/i)).toBeInTheDocument();
+    expect(screen.getByText(/Hotel Reservation & Accommodation Requirements/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Hotel Country/i)).toHaveValue('Türkiye');
     expect(screen.getByLabelText(/Check-In Date/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Check-Out Date/i)).toBeInTheDocument();
@@ -117,7 +120,9 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
 
     expect(screen.getByText(/Licensed Guide & Activities Quote Request/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Guide Language/i)).toBeInTheDocument();
-    expect(screen.getByText(/Require Official Ministry of Tourism & Culture Licensed Historian Guide/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Require Official Ministry of Tourism & Culture Licensed Historian Guide/i),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Hot Air Balloon Flight/i)).toBeInTheDocument();
   });
 
@@ -177,7 +182,7 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
     fireEvent.click(vehicleBtn);
 
     // Both panels are dynamically visible
-    expect(screen.getByText(/Hotel Reservation Requirements/i)).toBeInTheDocument();
+    expect(screen.getByText(/Hotel Reservation & Accommodation Requirements/i)).toBeInTheDocument();
     expect(screen.getByText(/Vehicle with Private Chauffeur Requirements/i)).toBeInTheDocument();
 
     // Common details section is single instance
@@ -196,10 +201,7 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
           >
             Set Custom Hotel Date
           </button>
-          <button
-            type="button"
-            onClick={() => updateCommon({ overallStartDate: '2026-11-20' })}
-          >
+          <button type="button" onClick={() => updateCommon({ overallStartDate: '2026-11-20' })}>
             Change Common Date
           </button>
           <div data-testid="common-date">{common.overallStartDate}</div>
@@ -233,7 +235,10 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
         <BookingRequestProvider>
           <Routes>
             <Route path="/book/full-turkey" element={<FullTurkeyBookingPage />} />
-            <Route path="/book/success/:referenceNo" element={<div data-testid="success-view">Success View</div>} />
+            <Route
+              path="/book/success/:referenceNo"
+              element={<div data-testid="success-view">Success View</div>}
+            />
           </Routes>
         </BookingRequestProvider>
       </MemoryRouter>,
@@ -294,7 +299,7 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
           <div data-testid="start">{common.overallStartDate}</div>
           <div data-testid="end">{common.overallEndDate}</div>
           <div data-testid="days">{common.totalDays}</div>
-          <div data-testid="country">{common.destinations[0]?.country}</div>
+          <div data-testid="country">{common.destinationCountry}</div>
           <div data-testid="adults">{common.adultsCount}</div>
         </div>
       );

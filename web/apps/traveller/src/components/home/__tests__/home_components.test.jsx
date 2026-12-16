@@ -98,17 +98,14 @@ describe('Homepage Componentization & Interaction Tests', () => {
     };
 
     renderWithProviders(
-      <HeroSearchPanel
-        trip={trip}
-        setTrip={setTrip}
-        scope="Blue Cruise"
-        setScope={setScope}
-      />,
+      <HeroSearchPanel trip={trip} setTrip={setTrip} scope="Blue Cruise" setScope={setScope} />,
     );
 
-    const fullPackageBtn = screen.getByRole('button', { name: /Full package/i });
+    const fullPackageBtn = screen.getByRole('button', { name: /Full Turkey Package/i });
     await user.click(fullPackageBtn);
-    expect(setScope).toHaveBeenCalledWith('Full package');
+    expect(setScope).toHaveBeenCalledWith(
+      expect.objectContaining({ label: 'Full Turkey Package', code: 'FULL_PACKAGE' }),
+    );
   });
 
   test('HeroTrustStrip renders all 5 trust items', () => {
