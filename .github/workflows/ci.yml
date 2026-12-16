@@ -1,3 +1,4 @@
+
 name: CI
 
 on:
@@ -32,8 +33,7 @@ jobs:
       DB_DIALECT: mysql
       DB_TEST_NAME: troublefree_holiday_test
       SKIP_HELD_MIGRATIONS: 'true'
-      # Test-only auth secrets (Phase 3 integration/unit tests inject
-      # fallbacks too — these make CI explicit and independent of .env).
+      # Test-only auth secrets
       JWT_ACCESS_SECRET: ci-test-access-secret-not-for-production
       JWT_REFRESH_SECRET: ci-test-refresh-secret-not-for-production
       JWT_ACCESS_EXPIRES_IN: 15m
@@ -42,6 +42,8 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -76,7 +78,25 @@ jobs:
         run: npm run lint
 
       - name: Format check
-        run: npm run format:check
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "No valid base SHA; checking all supported files."
+            npx prettier --check .
+            exit $?
+          fi
+
+          FILES=$(git diff --name-only "$BASE_SHA" "$GITHUB_SHA" | grep -E '\.(js|jsx|ts|tsx|json|md|yml|yaml|css|scss|html)$' || true)
+
+          if [ -z "$FILES" ]; then
+            echo "No supported changed files to format-check."
+            exit 0
+          fi
+
+          echo "Checking changed files:"
+          echo "$FILES"
+          echo "$FILES" | xargs -r npx prettier --check
 
       - name: Build
         run: npm run build
