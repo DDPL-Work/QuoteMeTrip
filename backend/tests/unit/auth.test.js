@@ -309,11 +309,21 @@ describe('auth rate limiter', () => {
 
     // First request
     let nextCalled = 0;
-    await new Promise((resolve) => limiter(mockReq, mockRes, () => { nextCalled += 1; resolve(); }));
+    await new Promise((resolve) =>
+      limiter(mockReq, mockRes, () => {
+        nextCalled += 1;
+        resolve();
+      }),
+    );
     assert.strictEqual(nextCalled, 1);
 
     // Second request
-    await new Promise((resolve) => limiter(mockReq, mockRes, () => { nextCalled += 1; resolve(); }));
+    await new Promise((resolve) =>
+      limiter(mockReq, mockRes, () => {
+        nextCalled += 1;
+        resolve();
+      }),
+    );
     assert.strictEqual(nextCalled, 2);
 
     // Third request (exceeds max: 2)
@@ -364,8 +374,18 @@ describe('auth rate limiter', () => {
     };
 
     let nextCalled = 0;
-    await new Promise((resolve) => limiter(mockReq, mockRes, () => { nextCalled += 1; resolve(); }));
-    await new Promise((resolve) => limiter(mockReq, mockRes, () => { nextCalled += 1; resolve(); }));
+    await new Promise((resolve) =>
+      limiter(mockReq, mockRes, () => {
+        nextCalled += 1;
+        resolve();
+      }),
+    );
+    await new Promise((resolve) =>
+      limiter(mockReq, mockRes, () => {
+        nextCalled += 1;
+        resolve();
+      }),
+    );
     assert.strictEqual(nextCalled, 2);
 
     await new Promise((resolve) => {
@@ -398,7 +418,9 @@ describe('authenticate middleware', () => {
       get: (header) => (header.toLowerCase() === 'authorization' ? `Bearer ${validToken}` : null),
     };
     let nextErr = null;
-    authenticate(req, {}, (err) => { nextErr = err; });
+    authenticate(req, {}, (err) => {
+      nextErr = err;
+    });
 
     assert.strictEqual(nextErr, undefined);
     assert.ok(req.user);
@@ -410,7 +432,9 @@ describe('authenticate middleware', () => {
   test('rejects missing authorization header with 401 UNAUTHORIZED', () => {
     const req = { get: () => null };
     let nextErr = null;
-    authenticate(req, {}, (err) => { nextErr = err; });
+    authenticate(req, {}, (err) => {
+      nextErr = err;
+    });
 
     assert.ok(nextErr);
     assert.strictEqual(nextErr.statusCode, 401);
@@ -420,7 +444,9 @@ describe('authenticate middleware', () => {
   test('rejects non-bearer scheme with 401 UNAUTHORIZED', () => {
     const req = { get: () => `Basic ${validToken}` };
     let nextErr = null;
-    authenticate(req, {}, (err) => { nextErr = err; });
+    authenticate(req, {}, (err) => {
+      nextErr = err;
+    });
 
     assert.ok(nextErr);
     assert.strictEqual(nextErr.statusCode, 401);
@@ -430,7 +456,9 @@ describe('authenticate middleware', () => {
   test('rejects malformed token with 401 TOKEN_INVALID', () => {
     const req = { get: () => 'Bearer invalid.tampered.token' };
     let nextErr = null;
-    authenticate(req, {}, (err) => { nextErr = err; });
+    authenticate(req, {}, (err) => {
+      nextErr = err;
+    });
 
     assert.ok(nextErr);
     assert.strictEqual(nextErr.statusCode, 401);
@@ -445,7 +473,9 @@ describe('authenticate middleware', () => {
     );
     const req = { get: () => `Bearer ${expiredToken}` };
     let nextErr = null;
-    authenticate(req, {}, (err) => { nextErr = err; });
+    authenticate(req, {}, (err) => {
+      nextErr = err;
+    });
 
     assert.ok(nextErr);
     assert.strictEqual(nextErr.statusCode, 401);
@@ -459,7 +489,9 @@ describe('optionalAuthenticate middleware', () => {
   test('allows anonymous access when authorization header is absent, sets req.user = null', () => {
     const req = { get: () => null };
     let nextErr = null;
-    optionalAuthenticate(req, {}, (err) => { nextErr = err; });
+    optionalAuthenticate(req, {}, (err) => {
+      nextErr = err;
+    });
 
     assert.strictEqual(nextErr, undefined);
     assert.strictEqual(req.user, null);
@@ -468,7 +500,9 @@ describe('optionalAuthenticate middleware', () => {
   test('allows anonymous access when scheme is not Bearer, sets req.user = null', () => {
     const req = { get: () => 'Basic dXNlcjpwYXNz' };
     let nextErr = null;
-    optionalAuthenticate(req, {}, (err) => { nextErr = err; });
+    optionalAuthenticate(req, {}, (err) => {
+      nextErr = err;
+    });
 
     assert.strictEqual(nextErr, undefined);
     assert.strictEqual(req.user, null);
@@ -477,7 +511,9 @@ describe('optionalAuthenticate middleware', () => {
   test('authenticates valid token and maps claims into req.user', () => {
     const req = { get: () => `Bearer ${validToken}` };
     let nextErr = null;
-    optionalAuthenticate(req, {}, (err) => { nextErr = err; });
+    optionalAuthenticate(req, {}, (err) => {
+      nextErr = err;
+    });
 
     assert.strictEqual(nextErr, undefined);
     assert.ok(req.user);
@@ -489,7 +525,9 @@ describe('optionalAuthenticate middleware', () => {
   test('handles invalid token by falling back to anonymous (req.user = null) without error or fabrication', () => {
     const req = { get: () => 'Bearer bogus.token.value' };
     let nextErr = null;
-    optionalAuthenticate(req, {}, (err) => { nextErr = err; });
+    optionalAuthenticate(req, {}, (err) => {
+      nextErr = err;
+    });
 
     assert.strictEqual(nextErr, undefined);
     assert.strictEqual(req.user, null);
@@ -503,7 +541,9 @@ describe('optionalAuthenticate middleware', () => {
     );
     const req = { get: () => `Bearer ${expiredToken}` };
     let nextErr = null;
-    optionalAuthenticate(req, {}, (err) => { nextErr = err; });
+    optionalAuthenticate(req, {}, (err) => {
+      nextErr = err;
+    });
 
     assert.strictEqual(nextErr, undefined);
     assert.strictEqual(req.user, null);
@@ -550,4 +590,3 @@ describe('change password and profile validation', () => {
     }, /At least one profile field/);
   });
 });
-

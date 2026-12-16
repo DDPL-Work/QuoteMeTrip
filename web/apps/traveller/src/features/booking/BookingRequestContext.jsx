@@ -380,7 +380,12 @@ export function BookingRequestProvider({ children }) {
         next.totalDays = tripState.daysCount;
       }
 
-      if (next.overallStartDate && next.overallEndDate && tripState.endDate && !tripState.daysCount) {
+      if (
+        next.overallStartDate &&
+        next.overallEndDate &&
+        tripState.endDate &&
+        !tripState.daysCount
+      ) {
         const diff = diffDaysInclusive(next.overallStartDate, next.overallEndDate);
         if (diff && diff >= 1) next.totalDays = diff;
       } else if (next.overallStartDate && next.totalDays && !tripState.endDate) {
@@ -427,11 +432,7 @@ export function BookingRequestProvider({ children }) {
     ],
   );
 
-  return (
-    <BookingRequestContext.Provider value={value}>
-      {children}
-    </BookingRequestContext.Provider>
-  );
+  return <BookingRequestContext.Provider value={value}>{children}</BookingRequestContext.Provider>;
 }
 
 export function useBookingRequest() {

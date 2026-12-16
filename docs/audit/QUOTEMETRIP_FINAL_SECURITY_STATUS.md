@@ -7,13 +7,13 @@
 
 ## 1. Before vs. After `npm audit fix` (Production Dependencies Only)
 
-| Metric | Before (`npm audit --omit=dev`) | After (`npm audit fix`, no `--force`) |
-| --- | --- | --- |
-| Total Vulnerabilities | **29** | **6** |
-| Critical | **3** | **0** |
-| High | **16** | **4** |
-| Moderate | **10** | **2** |
-| Production Packages Audited | 409 | 398 |
+| Metric                      | Before (`npm audit --omit=dev`) | After (`npm audit fix`, no `--force`) |
+| --------------------------- | ------------------------------- | ------------------------------------- |
+| Total Vulnerabilities       | **29**                          | **6**                                 |
+| Critical                    | **3**                           | **0**                                 |
+| High                        | **16**                          | **4**                                 |
+| Moderate                    | **10**                          | **2**                                 |
+| Production Packages Audited | 409                             | 398                                   |
 
 ---
 
@@ -34,6 +34,7 @@
 ## 3. Remaining Unpatched Vulnerabilities & Risk Acceptance
 
 ### 3.1 `firebase@12.19.0` (4 High Advisories — Direct Dependency)
+
 - **Exact Dependency Path:** `firebase@12.19.0` → `@firebase/firestore-compat` → `@firebase/firestore` → `@grpc/grpc-js <=1.13.5` (`GHSA-m9gg-hp2v-232j` High, `GHSA-f596-whhp-79r4` Low).
 - **Codebase Usage Verification:**
   - Inspected all imports across `backend/src`, `web/apps/traveller/src`, `web/apps/agency/src`, and `web/apps/admin/src`.
@@ -45,6 +46,7 @@
 - **Risk Acceptance Decision Required:** **APPROVE / ACCEPT TEMPORARY RISK** on `firebase@12.19.0` (non-exploitable because Firestore/gRPC is unused) with a scheduled post-release `firebase@13.x` upgrade ticket.
 
 ### 3.2 `sequelize@6.37.8` → `uuid` (`<11.1.1`, 2 Moderate Advisories — Transitive)
+
 - **Exact Dependency Path:** `sequelize@6.37.8` (direct) → `uuid@^9.x` (transitive, `GHSA-w5hq-g745-h8pq` Moderate: missing buffer bounds check in `uuid.v3/v5/v6` when `buf` is provided).
 - **Upstream Fix Status:** No non-breaking upstream fix exists in Sequelize v6 (`npm audit` falsely suggests downgrading to `sequelize@3.30.0`, which is incompatible and unsafe).
 - **Exposure & Mitigation:** QuoteMeTrip does not pass custom `buf` buffers to `uuid.v3/v5/v6`.

@@ -8,18 +8,18 @@
 
 ## 1. Acceptance Criteria Status
 
-| Criterion | Status | Evidence |
-| --- | --- | --- |
-| Traveller frontend failures resolved | **PASS** | `17 / 17` files, `163 / 163` tests passing (`home_components.test.jsx`, `phase6.test.jsx`, `booking_forms.test.jsx` + `BookingRequestContext.jsx`) |
-| Admin, Agency, i18n test suites | **PASS** | `admin-web` (`35/35`), `agency-web` (`36/36`), `i18n` (`9/9`) |
-| All three production frontend builds | **PASS** | `admin-web`, `agency-web`, `traveller-web` Vite builds all succeed post-fix |
-| ESLint across all workspaces | **PASS** | `npm run lint` (9 workspaces): `0` errors |
-| Linux staging safety tests (`staging_scripts_safety.test.js`) | **PASS** | **13 / 13 PASS** (`18.90s`) on native Ubuntu Linux (`WSL2`) |
-| Dependency vulnerabilities remediated or risk-accepted | **PASS** (Risk Acceptance Required) | `npm audit fix` eliminated all 3 criticals (`29 → 6` prod advisories); `firebase@12.19.0` & `uuid` documented for approval |
-| Held migration restrictions intact | **HELD** | `202611050003-add-deduplication-key-to-notifications.js` remains in `HELD_MIGRATIONS` |
-| No production data or config modified | **PASS** | Zero production DB connections, zero deploys, zero commits/pushes |
-| Post-upgrade backend DB regression & `/api/v1/health` | **BLOCKED** | Docker Desktop (`docker-desktop`) stopped; `127.0.0.1:3307` `ECONNREFUSED` |
-| Disposable migration rollback suite (`quotemetrip_migrations_test`) | **BLOCKED** | Docker Desktop (`docker-desktop`) stopped; `127.0.0.1:3307` `ECONNREFUSED` |
+| Criterion                                                           | Status                              | Evidence                                                                                                                                           |
+| ------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Traveller frontend failures resolved                                | **PASS**                            | `17 / 17` files, `163 / 163` tests passing (`home_components.test.jsx`, `phase6.test.jsx`, `booking_forms.test.jsx` + `BookingRequestContext.jsx`) |
+| Admin, Agency, i18n test suites                                     | **PASS**                            | `admin-web` (`35/35`), `agency-web` (`36/36`), `i18n` (`9/9`)                                                                                      |
+| All three production frontend builds                                | **PASS**                            | `admin-web`, `agency-web`, `traveller-web` Vite builds all succeed post-fix                                                                        |
+| ESLint across all workspaces                                        | **PASS**                            | `npm run lint` (9 workspaces): `0` errors                                                                                                          |
+| Linux staging safety tests (`staging_scripts_safety.test.js`)       | **PASS**                            | **13 / 13 PASS** (`18.90s`) on native Ubuntu Linux (`WSL2`)                                                                                        |
+| Dependency vulnerabilities remediated or risk-accepted              | **PASS** (Risk Acceptance Required) | `npm audit fix` eliminated all 3 criticals (`29 → 6` prod advisories); `firebase@12.19.0` & `uuid` documented for approval                         |
+| Held migration restrictions intact                                  | **HELD**                            | `202611050003-add-deduplication-key-to-notifications.js` remains in `HELD_MIGRATIONS`                                                              |
+| No production data or config modified                               | **PASS**                            | Zero production DB connections, zero deploys, zero commits/pushes                                                                                  |
+| Post-upgrade backend DB regression & `/api/v1/health`               | **BLOCKED**                         | Docker Desktop (`docker-desktop`) stopped; `127.0.0.1:3307` `ECONNREFUSED`                                                                         |
+| Disposable migration rollback suite (`quotemetrip_migrations_test`) | **BLOCKED**                         | Docker Desktop (`docker-desktop`) stopped; `127.0.0.1:3307` `ECONNREFUSED`                                                                         |
 
 ---
 

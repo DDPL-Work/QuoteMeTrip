@@ -9,6 +9,7 @@
 ## 1. Traveller Frontend Remediation (TASK 1)
 
 ### Issue 1.1 — `home_components.test.jsx` `/Full package/i` Label Mismatch
+
 - **Original Issue:** `home_components.test.jsx:109` failed with `Unable to find an accessible element with the role "button" and name /Full package/i`.
 - **Root Cause:** `TravelScopeTabs.jsx:45` renders the tab label `'Full Turkey Package'` (`code: 'FULL_PACKAGE'`) and `onClick` passes the full tab object `onSelectScope(tab)` to `setScope`, whereas the test had a stale string assertion `'Full package'`.
 - **Files Changed:** [home_components.test.jsx](file:///c:/Users/ashish%20kathait/Downloads/troublefree-holiday/web/apps/traveller/src/components/home/__tests__/home_components.test.jsx#L109-L113)
@@ -18,6 +19,7 @@
 - **Remaining Risk:** Low.
 
 ### Issue 1.2 — `phase6.test.jsx` Quotation Acceptance Expectation Mismatch
+
 - **Original Issue:** `phase6.test.jsx` expected `'Quotation accepted. Your trip is booked.'` and `'View job #9'`.
 - **Root Cause:** `QuotationDetailPage` ([quotation-detail.jsx](file:///c:/Users/ashish%20kathait/Downloads/troublefree-holiday/web/apps/traveller/src/pages/quotation-detail.jsx#L90-L119)) now opens a `<ConfirmDialog>` (`Confirm Acceptance`), calls `travellerQuotationApi.accept(id)` followed by `bookingApi.initiateBooking({ quotationId: id })`, emits `toast.success('Quotation accepted and booking handoff initiated successfully!')`, and renders a `View Booking` button. In addition, `phase6.test.jsx` did not mock `bookingApi` or mount `<ToastProvider>`.
 - **Files Changed:** [phase6.test.jsx](file:///c:/Users/ashish%20kathait/Downloads/troublefree-holiday/web/apps/traveller/src/features/messaging/__tests__/phase6.test.jsx)
@@ -27,6 +29,7 @@
 - **Remaining Risk:** Low.
 
 ### Issue 1.3 — `booking_forms.test.jsx` Vitest Hang on Windows + Stale Assertions
+
 - **Original Issue:** `booking_forms.test.jsx` hung indefinitely in Vitest on Windows.
 - **Root Cause (Application + Test):**
   1. `booking_forms.test.jsx` mocked `useAuth: () => ({ user: { ... }, isAuthenticated: true })`, returning a brand-new `user` object reference on every render.
@@ -43,5 +46,6 @@
 ---
 
 ## 2. Revalidation of Prior Fixes (Issues A–E, TASK 5)
+
 - **Email verification enforcement & rate-limiter 429 behavior:** Revalidated via offline backend unit suites (`auth.test.js`, `email_verification.test.js`, `master_audit_hardening.test.js`). Production limits (`max: 20` / `max: 100`) and held-migration guard (`runner.js`) remain strictly intact.
 - **Database-dependent re-runs (`offerScope` default, TTL presence, seeder FK teardown, integration suites):** **BLOCKED** after the system restart because Docker Desktop (`dockerDesktopLinuxEngine`) is stopped and MySQL is unreachable on `127.0.0.1:3306–3308`.

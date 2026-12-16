@@ -98,12 +98,7 @@ describe('Homepage Componentization & Interaction Tests', () => {
     };
 
     renderWithProviders(
-      <HeroSearchPanel
-        trip={trip}
-        setTrip={setTrip}
-        scope="Blue Cruise"
-        setScope={setScope}
-      />,
+      <HeroSearchPanel trip={trip} setTrip={setTrip} scope="Blue Cruise" setScope={setScope} />,
     );
 
     const fullPackageBtn = screen.getByRole('button', { name: /Full Turkey Package/i });

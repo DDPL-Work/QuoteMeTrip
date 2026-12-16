@@ -26,6 +26,7 @@
 ## 2. Production Dependency Vulnerability Audit (`npm audit --omit=dev --json`)
 
 Executed against the lockfile across `409` production dependencies (`865` total workspace dependencies):
+
 - **Total Vulnerabilities:** `29` (`3` critical, `16` high, `10` moderate, `0` low, `0` info).
 - **Key Direct Production Packages Flagged:**
   - `sequelize` (**critical**, direct, fix available)

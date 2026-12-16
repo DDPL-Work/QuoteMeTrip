@@ -17,26 +17,47 @@ const MIGRATIONS_DIR = path.resolve(__dirname, '../../src/db/migrations');
 describe('db-test-guard isolation & migration partition', () => {
   test('rejects non-test NODE_ENV, non-loopback host, and protected DB names', () => {
     assert.throws(
-      () => assertIsolatedTestEnvironment({ env: { NODE_ENV: 'staging', DB_HOST: '127.0.0.1' }, targetDbName: 'quotemetrip_staging_test' }),
+      () =>
+        assertIsolatedTestEnvironment({
+          env: { NODE_ENV: 'staging', DB_HOST: '127.0.0.1' },
+          targetDbName: 'quotemetrip_staging_test',
+        }),
       /must be "test"/,
     );
     assert.throws(
-      () => assertIsolatedTestEnvironment({ env: { NODE_ENV: 'test', DB_HOST: '10.0.0.5' }, targetDbName: 'quotemetrip_staging_test' }),
+      () =>
+        assertIsolatedTestEnvironment({
+          env: { NODE_ENV: 'test', DB_HOST: '10.0.0.5' },
+          targetDbName: 'quotemetrip_staging_test',
+        }),
       /non-loopback/,
     );
     assert.throws(
-      () => assertIsolatedTestEnvironment({ env: { NODE_ENV: 'test', DB_HOST: '127.0.0.1' }, targetDbName: 'troublefree_holiday' }),
+      () =>
+        assertIsolatedTestEnvironment({
+          env: { NODE_ENV: 'test', DB_HOST: '127.0.0.1' },
+          targetDbName: 'troublefree_holiday',
+        }),
       /protected database/,
     );
     assert.throws(
-      () => assertIsolatedTestEnvironment({ env: { NODE_ENV: 'test', DB_HOST: '127.0.0.1' }, targetDbName: 'quotemetrip_staging' }),
+      () =>
+        assertIsolatedTestEnvironment({
+          env: { NODE_ENV: 'test', DB_HOST: '127.0.0.1' },
+          targetDbName: 'quotemetrip_staging',
+        }),
       /must end with "_test"/,
     );
   });
 
   test('resolveMigrationsTestDbName requires explicit DB_MIGRATIONS_TEST_NAME distinct from DB_TEST_NAME', () => {
     assert.throws(
-      () => resolveMigrationsTestDbName({ NODE_ENV: 'test', DB_HOST: '127.0.0.1', DB_TEST_NAME: 'quotemetrip_staging_test' }),
+      () =>
+        resolveMigrationsTestDbName({
+          NODE_ENV: 'test',
+          DB_HOST: '127.0.0.1',
+          DB_TEST_NAME: 'quotemetrip_staging_test',
+        }),
       /must be explicitly configured/,
     );
     assert.throws(

@@ -17,6 +17,7 @@
 ---
 
 ## 2. Application Security Controls Verified
+
 - Production rate limits (`100` auth, `20` registration/quote-request) remain enforced outside `NODE_ENV=test`.
 - `requireVerifiedEmail` blocks unverified travellers (`403 AUTH_EMAIL_NOT_VERIFIED`).
 - `db_test_guard.test.js` (`8/8`) and `database_config.test.js` (`43/43`) verify fail-closed TLS, staging, and rollback guards.

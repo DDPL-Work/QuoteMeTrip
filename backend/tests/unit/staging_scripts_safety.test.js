@@ -73,30 +73,47 @@ describe('Staging Deploy & Rollback Scripts — Mocked Safety Tests', { skip: !B
 
     // Create dummy node_modules/dotenv link or copy so node -e require('dotenv') works in temp dir if needed
     // Note: NODE_PATH will point to REPO_ROOT/node_modules
-    writeFileSync(join(stagingRoot, 'backend', '.env'), [
-      'NODE_ENV=staging',
-      'PORT=5001',
-      'DB_HOST=127.0.0.1',
-      'DB_PORT=3306',
-      'DB_NAME=quotemetrip_staging_db',
-      'DB_USER=qmt_staging',
-      'DB_PASSWORD=mock_secret_pw',
-      'EXPECTED_STAGING_DB_NAME=quotemetrip_staging_db',
-      'EXPECTED_STAGING_DB_HOST=127.0.0.1',
-      'EXPECTED_STAGING_DB_PORT=3306',
-    ].join('\n'));
+    writeFileSync(
+      join(stagingRoot, 'backend', '.env'),
+      [
+        'NODE_ENV=staging',
+        'PORT=5001',
+        'DB_HOST=127.0.0.1',
+        'DB_PORT=3306',
+        'DB_NAME=quotemetrip_staging_db',
+        'DB_USER=qmt_staging',
+        'DB_PASSWORD=mock_secret_pw',
+        'EXPECTED_STAGING_DB_NAME=quotemetrip_staging_db',
+        'EXPECTED_STAGING_DB_HOST=127.0.0.1',
+        'EXPECTED_STAGING_DB_PORT=3306',
+      ].join('\n'),
+    );
 
-    writeFileSync(join(stagingRoot, 'backend', 'scripts', 'db-migrate.js'), 'console.log("Mock migrate ok");\n');
-    writeFileSync(join(stagingRoot, 'deployment', 'staging', 'ecosystem.config.js'), 'module.exports = { apps: [] };\n');
-    writeFileSync(join(stagingRoot, 'deployment', 'staging', 'nginx.staging.conf'), 'server { listen 80; }\n');
+    writeFileSync(
+      join(stagingRoot, 'backend', 'scripts', 'db-migrate.js'),
+      'console.log("Mock migrate ok");\n',
+    );
+    writeFileSync(
+      join(stagingRoot, 'deployment', 'staging', 'ecosystem.config.js'),
+      'module.exports = { apps: [] };\n',
+    );
+    writeFileSync(
+      join(stagingRoot, 'deployment', 'staging', 'nginx.staging.conf'),
+      'server { listen 80; }\n',
+    );
 
     // Mocked CLI binaries
     writeMockBin('sudo', '#!/usr/bin/env bash\nexec "$@"\n');
     writeMockBin('npm', '#!/usr/bin/env bash\nexit 0\n');
     writeMockBin('pm2', '#!/usr/bin/env bash\nif [ "$1" = "-v" ]; then echo "5.3.0"; fi\nexit 0\n');
     writeMockBin('git', '#!/usr/bin/env bash\nexit 0\n');
-    writeMockBin('systemctl', '#!/usr/bin/env bash\nif [ "${MOCK_SYSTEMCTL_FAIL:-0}" = "1" ]; then exit 1; fi\nexit 0\n');
-    writeMockBin('nginx', `#!/usr/bin/env bash
+    writeMockBin(
+      'systemctl',
+      '#!/usr/bin/env bash\nif [ "${MOCK_SYSTEMCTL_FAIL:-0}" = "1" ]; then exit 1; fi\nexit 0\n',
+    );
+    writeMockBin(
+      'nginx',
+      `#!/usr/bin/env bash
 if [ "$1" = "-t" ]; then
   if [ "\${MOCK_NGINX_TEST_FAIL:-0}" = "1" ]; then
     echo "nginx: configuration file test failed" >&2
@@ -110,15 +127,21 @@ if [ "$1" = "-t" ]; then
   exit 0
 fi
 exit 0
-`);
-    writeMockBin('curl', `#!/usr/bin/env bash
+`,
+    );
+    writeMockBin(
+      'curl',
+      `#!/usr/bin/env bash
 if [ "\${MOCK_CURL_FAIL:-0}" = "1" ]; then
   exit 22
 fi
 echo '{"status":"healthy"}'
 exit 0
-`);
-    writeMockBin('mysqldump', `#!/usr/bin/env bash
+`,
+    );
+    writeMockBin(
+      'mysqldump',
+      `#!/usr/bin/env bash
 if [ "\${MOCK_MYSQLDUMP_FAIL:-0}" = "1" ]; then
   exit 1
 fi
@@ -129,8 +152,11 @@ printf '%0.s#' {1..1200}
 echo ""
 echo "-- Dump completed on 2026-11-26 12:00:00"
 exit 0
-`);
-    writeMockBin('mysql', `#!/usr/bin/env bash
+`,
+    );
+    writeMockBin(
+      'mysql',
+      `#!/usr/bin/env bash
 ARGS="$*"
 if [[ "$ARGS" == *"SELECT DATABASE()"* ]]; then
   if [ "\${MOCK_SELECT_DB_FAIL:-0}" = "1" ]; then
@@ -153,12 +179,22 @@ if [ "\${MOCK_MYSQL_RESTORE_FAIL:-0}" = "1" ]; then
   exit 1
 fi
 exit 0
-`);
+`,
+    );
 
     // Populate dummy frontend dist/index.html files (npm mock exits 0)
-    writeFileSync(join(stagingRoot, 'web', 'apps', 'traveller', 'dist', 'index.html'), '<html>traveller</html>');
-    writeFileSync(join(stagingRoot, 'web', 'apps', 'agency', 'dist', 'index.html'), '<html>agency</html>');
-    writeFileSync(join(stagingRoot, 'web', 'apps', 'admin', 'dist', 'index.html'), '<html>admin</html>');
+    writeFileSync(
+      join(stagingRoot, 'web', 'apps', 'traveller', 'dist', 'index.html'),
+      '<html>traveller</html>',
+    );
+    writeFileSync(
+      join(stagingRoot, 'web', 'apps', 'agency', 'dist', 'index.html'),
+      '<html>agency</html>',
+    );
+    writeFileSync(
+      join(stagingRoot, 'web', 'apps', 'admin', 'dist', 'index.html'),
+      '<html>admin</html>',
+    );
   });
 
   afterEach(() => {
@@ -183,14 +219,17 @@ exit 0
 
     const env = {
       ...process.env,
-      PATH: process.platform === 'win32'
-        ? `${toPosixPath(mockBin)}:${toPosixPath(nodeDir)}:/usr/bin:/bin`
-        : `${mockBin}:${nodeDir}:${process.env.PATH || ''}`,
+      PATH:
+        process.platform === 'win32'
+          ? `${toPosixPath(mockBin)}:${toPosixPath(nodeDir)}:/usr/bin:/bin`
+          : `${mockBin}:${nodeDir}:${process.env.PATH || ''}`,
       NODE_PATH: join(REPO_ROOT, 'node_modules'),
       STAGING_ROOT: process.platform === 'win32' ? toPosixPath(stagingRoot) : stagingRoot,
       LOG_DIR: process.platform === 'win32' ? toPosixPath(logDir) : logDir,
-      NGINX_SITES_AVAILABLE_DIR: process.platform === 'win32' ? toPosixPath(nginxAvailableDir) : nginxAvailableDir,
-      NGINX_SITES_ENABLED_DIR: process.platform === 'win32' ? toPosixPath(nginxEnabledDir) : nginxEnabledDir,
+      NGINX_SITES_AVAILABLE_DIR:
+        process.platform === 'win32' ? toPosixPath(nginxAvailableDir) : nginxAvailableDir,
+      NGINX_SITES_ENABLED_DIR:
+        process.platform === 'win32' ? toPosixPath(nginxEnabledDir) : nginxEnabledDir,
       HEALTH_CHECK_SLEEP_SECONDS: '0',
       ...extraEnv,
     };
@@ -233,7 +272,11 @@ exit 0
 
   it('proceeds cleanly without mysqldump when table-count query succeeds and returns 0', () => {
     const res = runBashScript(DEPLOY_SCRIPT, [], { MOCK_TABLE_COUNT_RESULT: '0' });
-    assert.strictEqual(res.status, 0, `Expected exit 0, got ${res.status}: ${res.stdout}\n${res.stderr}`);
+    assert.strictEqual(
+      res.status,
+      0,
+      `Expected exit 0, got ${res.status}: ${res.stdout}\n${res.stderr}`,
+    );
     assert.match(res.stdout, /contains exactly 0 tables \(verified empty database\)/);
     assert.match(res.stdout, /REMOTE STAGING DEPLOYMENT SUCCESSFUL/);
   });
@@ -241,11 +284,17 @@ exit 0
   it('aborts deployment when live SELECT DATABASE() identity check mismatches approved DB', () => {
     const res = runBashScript(DEPLOY_SCRIPT, [], { MOCK_SELECT_DB_RESULT: 'wrong_database' });
     assert.notStrictEqual(res.status, 0);
-    assert.match(res.stdout + res.stderr, /Connected database identity 'wrong_database' does not match approved/);
+    assert.match(
+      res.stdout + res.stderr,
+      /Connected database identity 'wrong_database' does not match approved/,
+    );
   });
 
   it('aborts deployment when mysqldump fails', () => {
-    const res = runBashScript(DEPLOY_SCRIPT, [], { MOCK_MYSQLDUMP_FAIL: '1', MOCK_TABLE_COUNT_RESULT: '5' });
+    const res = runBashScript(DEPLOY_SCRIPT, [], {
+      MOCK_MYSQLDUMP_FAIL: '1',
+      MOCK_TABLE_COUNT_RESULT: '5',
+    });
     assert.notStrictEqual(res.status, 0);
     assert.match(res.stdout + res.stderr, /mysqldump exited with error/);
   });
@@ -261,8 +310,16 @@ exit 0
     });
     assert.notStrictEqual(res.status, 0);
     assert.match(res.stdout, /Nginx reload failed/);
-    assert.strictEqual(existsSync(enabledConf), false, 'Newly created symlink should be removed during recovery');
-    assert.strictEqual(existsSync(availableConf), false, 'Newly created available conf should be removed');
+    assert.strictEqual(
+      existsSync(enabledConf),
+      false,
+      'Newly created symlink should be removed during recovery',
+    );
+    assert.strictEqual(
+      existsSync(availableConf),
+      false,
+      'Newly created available conf should be removed',
+    );
   });
 
   it('preserves original Nginx enabled-site state if reload fails', () => {
@@ -291,9 +348,17 @@ exit 0
     if (usedSymlink) {
       assert.ok(lstatSync(enabledConf).isSymbolicLink(), 'Original symlink should still exist');
     } else {
-      assert.strictEqual(readFileSync(enabledConf, 'utf8'), originalEnabled, 'Original enabled config must be restored');
+      assert.strictEqual(
+        readFileSync(enabledConf, 'utf8'),
+        originalEnabled,
+        'Original enabled config must be restored',
+      );
     }
-    assert.strictEqual(readFileSync(availableConf, 'utf8'), originalAvailable, 'Original available config must be restored');
+    assert.strictEqual(
+      readFileSync(availableConf, 'utf8'),
+      originalAvailable,
+      'Original available config must be restored',
+    );
   });
 
   it('reports Nginx restoration failure clearly without falsely claiming recovery', () => {
@@ -303,7 +368,10 @@ exit 0
     });
     assert.notStrictEqual(res.status, 0);
     assert.match(res.stdout, /CRITICAL: Restored Nginx configuration FAILED validation/);
-    assert.doesNotMatch(res.stdout, /Previous Nginx configuration restored, validated, and reloaded successfully/);
+    assert.doesNotMatch(
+      res.stdout,
+      /Previous Nginx configuration restored, validated, and reloaded successfully/,
+    );
   });
 
   it('reports changed components and safe recovery guidance on health-check failure without auto-restoring DB', () => {
@@ -327,17 +395,20 @@ exit 0
     );
 
     // Modify .env to mismatch DB_NAME
-    writeFileSync(join(stagingRoot, 'backend', '.env'), [
-      'NODE_ENV=staging',
-      'DB_HOST=127.0.0.1',
-      'DB_PORT=3306',
-      'DB_NAME=other_database',
-      'DB_USER=qmt_staging',
-      'DB_PASSWORD=mock_secret_pw',
-      'EXPECTED_STAGING_DB_NAME=quotemetrip_staging_db',
-      'EXPECTED_STAGING_DB_HOST=127.0.0.1',
-      'EXPECTED_STAGING_DB_PORT=3306',
-    ].join('\n'));
+    writeFileSync(
+      join(stagingRoot, 'backend', '.env'),
+      [
+        'NODE_ENV=staging',
+        'DB_HOST=127.0.0.1',
+        'DB_PORT=3306',
+        'DB_NAME=other_database',
+        'DB_USER=qmt_staging',
+        'DB_PASSWORD=mock_secret_pw',
+        'EXPECTED_STAGING_DB_NAME=quotemetrip_staging_db',
+        'EXPECTED_STAGING_DB_HOST=127.0.0.1',
+        'EXPECTED_STAGING_DB_PORT=3306',
+      ].join('\n'),
+    );
 
     const res = runBashScript(ROLLBACK_SCRIPT, [
       process.platform === 'win32' ? toPosixPath(backupSql) : backupSql,
@@ -386,7 +457,10 @@ exit 0
       },
     );
     assert.notStrictEqual(res.status, 0);
-    assert.match(res.stdout + res.stderr, /Staging API health check did not report healthy after rollback/);
+    assert.match(
+      res.stdout + res.stderr,
+      /Staging API health check did not report healthy after rollback/,
+    );
     assert.match(res.stdout + res.stderr, /pre_rollback_safety_/);
   });
 });

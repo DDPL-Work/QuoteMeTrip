@@ -19,12 +19,14 @@
 ---
 
 ## 2. Production Health & Backup State
+
 - Production server (`/opt/quotemetrip`, `troublefree_holiday`, `quotemetrip-backend.service`) was **NOT** accessed or modified.
 - Pre-existing backup `/opt/quotemetrip-backups/pre-deploy-20261212-070135` and `quotemetrip_restore_verify` could not be inspected due to SSH timeout.
 
 ---
 
 ## 3. Rollback & Next Steps
+
 1. Start Docker Desktop (`tfh-mysql` on `127.0.0.1:3307`) and run `migrations.test.js` against `quotemetrip_migrations_test`.
 2. Restore SSH network/firewall access to `172.110.205.92:22` and verify `/opt/quotemetrip` + `/opt/quotemetrip-backups/pre-deploy-20261212-070135`.
 3. Commit and push `release/quotemetrip-2026-12-09` only after `migrations.test.js` passes and risk acceptance is approved.

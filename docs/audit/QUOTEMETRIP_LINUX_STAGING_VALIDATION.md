@@ -3,6 +3,7 @@
 **Date:** 2026-12-15  
 **Linux Environment:** Native Ubuntu Linux (`WSL2` — `Linux ASHU 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux`, Node.js `v24.21.0`, `/usr/bin/curl`, `/usr/bin/bash`)  
 **Scripts & Configs Audited:**
+
 - [deploy-staging-vps.sh](file:///c:/Users/ashish%20kathait/Downloads/troublefree-holiday/scripts/deploy-staging-vps.sh)
 - [rollback-staging-vps.sh](file:///c:/Users/ashish%20kathait/Downloads/troublefree-holiday/scripts/rollback-staging-vps.sh)
 - [staging-nginx.conf](file:///c:/Users/ashish%20kathait/Downloads/troublefree-holiday/docs/staging-nginx.conf)
@@ -18,6 +19,7 @@
 - **Result:** **PASS — 13 / 13 passed, 0 failed** (`18.90s`)
 
 ### Verified Assertions (All 13 Passed)
+
 1. `passes bash syntax check (-n) for both deploy and rollback scripts` — **PASS**
 2. `aborts deployment (fail-closed) when table-count query fails instead of assuming 0 tables` — **PASS**
 3. `aborts deployment when table-count query returns malformed non-numeric output` — **PASS**

@@ -140,9 +140,7 @@ export function createTransientTranslationRateLimiter() {
 
 export function createRegistrationRateLimiter(options = {}) {
   const defaultMax =
-    process.env.NODE_ENV === 'test'
-      ? Number(process.env.TEST_REGISTRATION_RATE_MAX || 1000)
-      : 20;
+    process.env.NODE_ENV === 'test' ? Number(process.env.TEST_REGISTRATION_RATE_MAX || 1000) : 20;
   return rateLimit({
     windowMs: options.windowMs ?? 15 * 60 * 1000,
     max: options.max ?? defaultMax,
@@ -160,9 +158,7 @@ export function createRegistrationRateLimiter(options = {}) {
 
 export function createQuoteRequestRateLimiter(options = {}) {
   const defaultMax =
-    process.env.NODE_ENV === 'test'
-      ? Number(process.env.TEST_QUOTE_REQUEST_RATE_MAX || 1000)
-      : 20;
+    process.env.NODE_ENV === 'test' ? Number(process.env.TEST_QUOTE_REQUEST_RATE_MAX || 1000) : 20;
   return rateLimit({
     windowMs: options.windowMs ?? 15 * 60 * 1000,
     max: options.max ?? defaultMax,

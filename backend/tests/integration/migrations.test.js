@@ -32,9 +32,7 @@ import * as announcementsMigration from '../../src/db/migrations/202610260001-cr
 import * as passwordResetsMigration from '../../src/db/migrations/202610270001-create-password-resets.js';
 import * as seoFieldsMigration from '../../src/db/migrations/202610290001-add-seo-fields-to-travel-guide-articles.js';
 import * as contentJsonMigration from '../../src/db/migrations/202610300001-add-content-json-to-travel-guide-articles.js';
-import {
-  validateExistingForeignKeys,
-} from '../../src/db/migration-helpers.js';
+import { validateExistingForeignKeys } from '../../src/db/migration-helpers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -150,10 +148,22 @@ async function listTables() {
 
 before(async () => {
   migrationPartition = await getMigrationPartition(MIGRATIONS_DIR, HELD_MIGRATIONS);
-  assert.strictEqual(migrationPartition.totalDiscovered, 66, 'Expected 66 discovered migration files');
+  assert.strictEqual(
+    migrationPartition.totalDiscovered,
+    66,
+    'Expected 66 discovered migration files',
+  );
   assert.strictEqual(migrationPartition.heldMigrations.length, 1, 'Expected 1 held migration');
-  assert.strictEqual(migrationPartition.permittedBeforeHold.length, 47, 'Expected 47 pre-hold migrations');
-  assert.strictEqual(migrationPartition.downstreamAfterHold.length, 18, 'Expected 18 downstream migrations');
+  assert.strictEqual(
+    migrationPartition.permittedBeforeHold.length,
+    47,
+    'Expected 47 pre-hold migrations',
+  );
+  assert.strictEqual(
+    migrationPartition.downstreamAfterHold.length,
+    18,
+    'Expected 18 downstream migrations',
+  );
 
   permittedMigrationCount = allowHeldMigrations
     ? migrationPartition.totalDiscovered
@@ -300,7 +310,7 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     // Assert row was not altered or lost
     const [rows] = await db.query(
       'SELECT `translated_text` FROM `translation_cache` WHERE `cache_key` = ?',
-      { replacements: ['preserve_test_key_1'] }
+      { replacements: ['preserve_test_key_1'] },
     );
     assert.strictEqual(rows.length, 1);
     assert.strictEqual(rows[0].translated_text, 'Korunmus Metin');
@@ -364,17 +374,14 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     `);
 
     try {
-      await assert.rejects(
-        async () => {
-          await translationCacheMigration.up(qi(), Sequelize());
-        },
-        /cannot create unique index "translation_cache_cache_key_unique" because \d+ duplicate cache_key group\(s\) exist/
-      );
+      await assert.rejects(async () => {
+        await translationCacheMigration.up(qi(), Sequelize());
+      }, /cannot create unique index "translation_cache_cache_key_unique" because \d+ duplicate cache_key group\(s\) exist/);
 
       // Assert records were preserved and NOT deleted automatically
       const [rows] = await db.query(
         'SELECT COUNT(*) as cnt FROM `translation_cache` WHERE `cache_key` = ?',
-        { replacements: [dupKey] }
+        { replacements: [dupKey] },
       );
       assert.strictEqual(Number(rows[0].cnt), 2);
     } finally {
@@ -390,12 +397,9 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     await qi().removeColumn('announcements', 'title_tr');
 
     try {
-      await assert.rejects(
-        async () => {
-          await announcementsMigration.up(qi(), Sequelize());
-        },
-        /required column "title_tr" is missing/
-      );
+      await assert.rejects(async () => {
+        await announcementsMigration.up(qi(), Sequelize());
+      }, /required column "title_tr" is missing/);
     } finally {
       // Restore column
       await qi().addColumn('announcements', 'title_tr', {
@@ -408,20 +412,17 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
 
   test('6. Rejects existing table with incompatible column type', async () => {
     await db.query(
-      'ALTER TABLE `announcements` MODIFY COLUMN `recipient_count` VARCHAR(50) NOT NULL'
+      'ALTER TABLE `announcements` MODIFY COLUMN `recipient_count` VARCHAR(50) NOT NULL',
     );
 
     try {
-      await assert.rejects(
-        async () => {
-          await announcementsMigration.up(qi(), Sequelize());
-        },
-        /column "recipient_count" has incompatible type/
-      );
+      await assert.rejects(async () => {
+        await announcementsMigration.up(qi(), Sequelize());
+      }, /column "recipient_count" has incompatible type/);
     } finally {
       // Restore column
       await db.query(
-        'ALTER TABLE `announcements` MODIFY COLUMN `recipient_count` INT UNSIGNED NOT NULL DEFAULT 0'
+        'ALTER TABLE `announcements` MODIFY COLUMN `recipient_count` INT UNSIGNED NOT NULL DEFAULT 0',
       );
       await announcementsMigration.up(qi(), Sequelize());
     }
@@ -435,12 +436,9 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     await qi().addIndex('announcements', ['type'], { name: idxName });
 
     try {
-      await assert.rejects(
-        async () => {
-          await announcementsMigration.up(qi(), Sequelize());
-        },
-        /indexes columns \[type\] \(expected \[status\]\)/
-      );
+      await assert.rejects(async () => {
+        await announcementsMigration.up(qi(), Sequelize());
+      }, /indexes columns \[type\] \(expected \[status\]\)/);
     } finally {
       // Clean up and restore valid index
       await qi().removeIndex('announcements', idxName);
@@ -464,16 +462,13 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     await db.query(`ALTER TABLE \`password_resets\` DROP FOREIGN KEY \`${constraintName}\``);
 
     try {
-      await assert.rejects(
-        async () => {
-          await passwordResetsMigration.up(qi(), Sequelize());
-        },
-        /missing foreign key constraint on "user_id" referencing "users\(id\)"/
-      );
+      await assert.rejects(async () => {
+        await passwordResetsMigration.up(qi(), Sequelize());
+      }, /missing foreign key constraint on "user_id" referencing "users\(id\)"/);
     } finally {
       // Restore foreign key
       await db.query(
-        `ALTER TABLE \`password_resets\` ADD CONSTRAINT \`${constraintName}\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\` (\`id\`) ON DELETE CASCADE ON UPDATE CASCADE`
+        `ALTER TABLE \`password_resets\` ADD CONSTRAINT \`${constraintName}\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\` (\`id\`) ON DELETE CASCADE ON UPDATE CASCADE`,
       );
       // Verify recovery succeeds after restoration
       await passwordResetsMigration.up(qi(), Sequelize());
@@ -535,14 +530,18 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
         AND kcu.REFERENCED_TABLE_NAME IS NOT NULL
     `);
 
-    const announceFk = fks.find((fk) => fk.tableName === 'announcements' && fk.columnName === 'created_by');
+    const announceFk = fks.find(
+      (fk) => fk.tableName === 'announcements' && fk.columnName === 'created_by',
+    );
     assert.ok(announceFk, 'announcements.created_by FK must exist');
     assert.strictEqual(announceFk.referencedTableName, 'users');
     assert.strictEqual(announceFk.referencedColumnName, 'id');
     assert.strictEqual(announceFk.onDelete, 'SET NULL');
     assert.strictEqual(announceFk.onUpdate, 'CASCADE');
 
-    const resetFk = fks.find((fk) => fk.tableName === 'password_resets' && fk.columnName === 'user_id');
+    const resetFk = fks.find(
+      (fk) => fk.tableName === 'password_resets' && fk.columnName === 'user_id',
+    );
     assert.ok(resetFk, 'password_resets.user_id FK must exist');
     assert.strictEqual(resetFk.referencedTableName, 'users');
     assert.strictEqual(resetFk.referencedColumnName, 'id');
@@ -554,12 +553,9 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     await db.query("ALTER TABLE `announcements` ALTER COLUMN `status` SET DEFAULT 'published'");
 
     try {
-      await assert.rejects(
-        async () => {
-          await announcementsMigration.up(qi(), Sequelize());
-        },
-        /column "status" defaultValue mismatch \(expected "draft", found "published"\)/
-      );
+      await assert.rejects(async () => {
+        await announcementsMigration.up(qi(), Sequelize());
+      }, /column "status" defaultValue mismatch \(expected "draft", found "published"\)/);
     } finally {
       // Restore
       await db.query("ALTER TABLE `announcements` ALTER COLUMN `status` SET DEFAULT 'draft'");
@@ -571,12 +567,9 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     await db.query('ALTER TABLE `announcements` ALTER COLUMN `recipient_count` SET DEFAULT 10');
 
     try {
-      await assert.rejects(
-        async () => {
-          await announcementsMigration.up(qi(), Sequelize());
-        },
-        /column "recipient_count" defaultValue mismatch \(expected 0, found "10"\)/
-      );
+      await assert.rejects(async () => {
+        await announcementsMigration.up(qi(), Sequelize());
+      }, /column "recipient_count" defaultValue mismatch \(expected 0, found "10"\)/);
     } finally {
       // Restore
       await db.query('ALTER TABLE `announcements` ALTER COLUMN `recipient_count` SET DEFAULT 0');
@@ -587,20 +580,17 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
   test('12. Rejects existing table with incorrect timestamp default or missing on-update trigger', async () => {
     // Drop ON UPDATE CURRENT_TIMESTAMP from updated_at
     await db.query(
-      'ALTER TABLE `announcements` MODIFY COLUMN `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP'
+      'ALTER TABLE `announcements` MODIFY COLUMN `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP',
     );
 
     try {
-      await assert.rejects(
-        async () => {
-          await announcementsMigration.up(qi(), Sequelize());
-        },
-        /column "updated_at" onUpdate mismatch/
-      );
+      await assert.rejects(async () => {
+        await announcementsMigration.up(qi(), Sequelize());
+      }, /column "updated_at" onUpdate mismatch/);
     } finally {
       // Restore ON UPDATE CURRENT_TIMESTAMP
       await db.query(
-        'ALTER TABLE `announcements` MODIFY COLUMN `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP'
+        'ALTER TABLE `announcements` MODIFY COLUMN `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP',
       );
       await announcementsMigration.up(qi(), Sequelize());
     }
@@ -621,21 +611,18 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     // Drop and re-add with RESTRICT instead of CASCADE
     await db.query(`ALTER TABLE \`password_resets\` DROP FOREIGN KEY \`${constraintName}\``);
     await db.query(
-      `ALTER TABLE \`password_resets\` ADD CONSTRAINT \`${constraintName}\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\` (\`id\`) ON DELETE RESTRICT ON UPDATE CASCADE`
+      `ALTER TABLE \`password_resets\` ADD CONSTRAINT \`${constraintName}\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\` (\`id\`) ON DELETE RESTRICT ON UPDATE CASCADE`,
     );
 
     try {
-      await assert.rejects(
-        async () => {
-          await passwordResetsMigration.up(qi(), Sequelize());
-        },
-        /foreign key on "user_id" has ON DELETE RESTRICT \(expected CASCADE\)/
-      );
+      await assert.rejects(async () => {
+        await passwordResetsMigration.up(qi(), Sequelize());
+      }, /foreign key on "user_id" has ON DELETE RESTRICT \(expected CASCADE\)/);
     } finally {
       // Restore with CASCADE
       await db.query(`ALTER TABLE \`password_resets\` DROP FOREIGN KEY \`${constraintName}\``);
       await db.query(
-        `ALTER TABLE \`password_resets\` ADD CONSTRAINT \`${constraintName}\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\` (\`id\`) ON DELETE CASCADE ON UPDATE CASCADE`
+        `ALTER TABLE \`password_resets\` ADD CONSTRAINT \`${constraintName}\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\` (\`id\`) ON DELETE CASCADE ON UPDATE CASCADE`,
       );
       await passwordResetsMigration.up(qi(), Sequelize());
     }
@@ -658,12 +645,9 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
       },
     ];
 
-    await assert.rejects(
-      async () => {
-        await validateExistingForeignKeys(db, 'password_resets', expectedWithInvalid);
-      },
-      /missing foreign key constraint on "user_id" referencing "traveller_profiles\(id\)"/
-    );
+    await assert.rejects(async () => {
+      await validateExistingForeignKeys(db, 'password_resets', expectedWithInvalid);
+    }, /missing foreign key constraint on "user_id" referencing "traveller_profiles\(id\)"/);
   });
 
   test('15. Bounded duplicate key error reporting limits samples to 10 and reports total group count', async () => {
@@ -678,10 +662,10 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     for (let i = 1; i <= 15; i++) {
       const key = `bounded_dup_key_${String(i).padStart(2, '0')}`;
       values.push(
-        `('${key}', 'article', '${i}', 'title', 'en', 'tr', 'hash_${i}', 'Text A ${i}', NOW(), NOW())`
+        `('${key}', 'article', '${i}', 'title', 'en', 'tr', 'hash_${i}', 'Text A ${i}', NOW(), NOW())`,
       );
       values.push(
-        `('${key}', 'article', '${i}', 'title', 'en', 'tr', 'hash_${i}', 'Text B ${i}', NOW(), NOW())`
+        `('${key}', 'article', '${i}', 'title', 'en', 'tr', 'hash_${i}', 'Text B ${i}', NOW(), NOW())`,
       );
     }
 
@@ -701,7 +685,7 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
         (err) => {
           assert.match(
             err.message,
-            /cannot create unique index "translation_cache_cache_key_unique" because 15 duplicate cache_key group\(s\) exist:/
+            /cannot create unique index "translation_cache_cache_key_unique" because 15 duplicate cache_key group\(s\) exist:/,
           );
           assert.match(err.message, /\(and 5 more duplicate groups\)/);
           // Confirm exactly 10 sample groups are presented in the message
@@ -710,12 +694,12 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
           const sampleCount = (matchSamples[1].match(/"bounded_dup_key_\d+"/g) || []).length;
           assert.strictEqual(sampleCount, 10, 'Must output exactly 10 sample groups');
           return true;
-        }
+        },
       );
 
       // Verify no records were deleted
       const [rows] = await db.query(
-        "SELECT COUNT(*) AS cnt FROM `translation_cache` WHERE `cache_key` LIKE 'bounded_dup_key_%'"
+        "SELECT COUNT(*) AS cnt FROM `translation_cache` WHERE `cache_key` LIKE 'bounded_dup_key_%'",
       );
       assert.strictEqual(Number(rows[0].cnt), 30);
     } finally {
@@ -729,19 +713,16 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
   test('16. Rejects existing translation_cache with incorrect default values', async () => {
     // Test translation_provider default mismatch
     await db.query(
-      "ALTER TABLE `translation_cache` ALTER COLUMN `translation_provider` SET DEFAULT 'custom_provider'"
+      "ALTER TABLE `translation_cache` ALTER COLUMN `translation_provider` SET DEFAULT 'custom_provider'",
     );
 
     try {
-      await assert.rejects(
-        async () => {
-          await translationCacheMigration.up(qi(), Sequelize());
-        },
-        /column "translation_provider" defaultValue mismatch \(expected "google_cloud_v3", found "custom_provider"\)/
-      );
+      await assert.rejects(async () => {
+        await translationCacheMigration.up(qi(), Sequelize());
+      }, /column "translation_provider" defaultValue mismatch \(expected "google_cloud_v3", found "custom_provider"\)/);
     } finally {
       await db.query(
-        "ALTER TABLE `translation_cache` ALTER COLUMN `translation_provider` SET DEFAULT 'google_cloud_v3'"
+        "ALTER TABLE `translation_cache` ALTER COLUMN `translation_provider` SET DEFAULT 'google_cloud_v3'",
       );
       await translationCacheMigration.up(qi(), Sequelize());
     }
@@ -750,12 +731,9 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     await db.query("ALTER TABLE `translation_cache` ALTER COLUMN `scope` SET DEFAULT 'internal'");
 
     try {
-      await assert.rejects(
-        async () => {
-          await translationCacheMigration.up(qi(), Sequelize());
-        },
-        /column "scope" defaultValue mismatch \(expected "public", found "internal"\)/
-      );
+      await assert.rejects(async () => {
+        await translationCacheMigration.up(qi(), Sequelize());
+      }, /column "scope" defaultValue mismatch \(expected "public", found "internal"\)/);
     } finally {
       await db.query("ALTER TABLE `translation_cache` ALTER COLUMN `scope` SET DEFAULT 'public'");
       await translationCacheMigration.up(qi(), Sequelize());
@@ -778,20 +756,17 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
       await announcementsMigration.up(qi(), Sequelize());
 
       // If we ask for ON DELETE RESTRICT (which neither candidate has), it rejects with the rule mismatch.
-      await assert.rejects(
-        async () => {
-          await validateExistingForeignKeys(db, 'announcements', [
-            {
-              columnName: 'created_by',
-              referencedTableName: 'users',
-              referencedColumnName: 'id',
-              onDelete: 'RESTRICT',
-              onUpdate: 'CASCADE',
-            },
-          ]);
-        },
-        /foreign key on "created_by" has ON DELETE/
-      );
+      await assert.rejects(async () => {
+        await validateExistingForeignKeys(db, 'announcements', [
+          {
+            columnName: 'created_by',
+            referencedTableName: 'users',
+            referencedColumnName: 'id',
+            onDelete: 'RESTRICT',
+            onUpdate: 'CASCADE',
+          },
+        ]);
+      }, /foreign key on "created_by" has ON DELETE/);
     } finally {
       // Remove temporary constraint
       await db.query(`ALTER TABLE \`announcements\` DROP FOREIGN KEY \`${tempConstraint}\``);
@@ -872,7 +847,7 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
       // Assert row data was preserved and not overwritten
       const [rows] = await db.query(
         'SELECT `cover_image_alt`, `meta_title`, `meta_robots`, `twitter_card`, `content_json` FROM `travel_guide_articles` WHERE `slug` = ?',
-        { replacements: [slug] }
+        { replacements: [slug] },
       );
       assert.strictEqual(rows.length, 1);
       assert.strictEqual(rows[0].cover_image_alt, 'Custom Alt Text');
@@ -880,9 +855,10 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
       assert.strictEqual(rows[0].meta_robots, 'noindex, follow');
       assert.strictEqual(rows[0].twitter_card, 'summary');
 
-      const jsonVal = typeof rows[0].content_json === 'string'
-        ? JSON.parse(rows[0].content_json)
-        : rows[0].content_json;
+      const jsonVal =
+        typeof rows[0].content_json === 'string'
+          ? JSON.parse(rows[0].content_json)
+          : rows[0].content_json;
       assert.deepStrictEqual(jsonVal, { type: 'doc', content: [] });
     } finally {
       await db.query('DELETE FROM `travel_guide_articles` WHERE `slug` = ?', {
@@ -902,27 +878,25 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     await db.query('ALTER TABLE `travel_guide_articles` MODIFY COLUMN `meta_title` INT NULL');
 
     try {
-      await assert.rejects(
-        async () => {
-          await seoFieldsMigration.up(qi(), Sequelize());
-        },
-        /column "meta_title" has incompatible type/
-      );
+      await assert.rejects(async () => {
+        await seoFieldsMigration.up(qi(), Sequelize());
+      }, /column "meta_title" has incompatible type/);
     } finally {
-      await db.query('ALTER TABLE `travel_guide_articles` MODIFY COLUMN `meta_title` VARCHAR(255) NULL');
+      await db.query(
+        'ALTER TABLE `travel_guide_articles` MODIFY COLUMN `meta_title` VARCHAR(255) NULL',
+      );
       await seoFieldsMigration.up(qi(), Sequelize());
     }
 
     // Test incompatible content_json (change to VARCHAR(100))
-    await db.query('ALTER TABLE `travel_guide_articles` MODIFY COLUMN `content_json` VARCHAR(100) NULL');
+    await db.query(
+      'ALTER TABLE `travel_guide_articles` MODIFY COLUMN `content_json` VARCHAR(100) NULL',
+    );
 
     try {
-      await assert.rejects(
-        async () => {
-          await contentJsonMigration.up(qi(), Sequelize());
-        },
-        /column "content_json" has incompatible type/
-      );
+      await assert.rejects(async () => {
+        await contentJsonMigration.up(qi(), Sequelize());
+      }, /column "content_json" has incompatible type/);
     } finally {
       await db.query('ALTER TABLE `travel_guide_articles` MODIFY COLUMN `content_json` JSON NULL');
       await contentJsonMigration.up(qi(), Sequelize());
@@ -931,32 +905,34 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
 
   test('22. Travel guide articles additive migrations: Incorrect defaults are rejected', async () => {
     // Test incorrect meta_robots default
-    await db.query("ALTER TABLE `travel_guide_articles` ALTER COLUMN `meta_robots` SET DEFAULT 'none'");
+    await db.query(
+      "ALTER TABLE `travel_guide_articles` ALTER COLUMN `meta_robots` SET DEFAULT 'none'",
+    );
 
     try {
-      await assert.rejects(
-        async () => {
-          await seoFieldsMigration.up(qi(), Sequelize());
-        },
-        /column "meta_robots" defaultValue mismatch \(expected "index, follow", found "none"\)/
-      );
+      await assert.rejects(async () => {
+        await seoFieldsMigration.up(qi(), Sequelize());
+      }, /column "meta_robots" defaultValue mismatch \(expected "index, follow", found "none"\)/);
     } finally {
-      await db.query("ALTER TABLE `travel_guide_articles` ALTER COLUMN `meta_robots` SET DEFAULT 'index, follow'");
+      await db.query(
+        "ALTER TABLE `travel_guide_articles` ALTER COLUMN `meta_robots` SET DEFAULT 'index, follow'",
+      );
       await seoFieldsMigration.up(qi(), Sequelize());
     }
 
     // Test incorrect twitter_card default
-    await db.query("ALTER TABLE `travel_guide_articles` ALTER COLUMN `twitter_card` SET DEFAULT 'app'");
+    await db.query(
+      "ALTER TABLE `travel_guide_articles` ALTER COLUMN `twitter_card` SET DEFAULT 'app'",
+    );
 
     try {
-      await assert.rejects(
-        async () => {
-          await seoFieldsMigration.up(qi(), Sequelize());
-        },
-        /column "twitter_card" defaultValue mismatch \(expected "summary_large_image", found "app"\)/
-      );
+      await assert.rejects(async () => {
+        await seoFieldsMigration.up(qi(), Sequelize());
+      }, /column "twitter_card" defaultValue mismatch \(expected "summary_large_image", found "app"\)/);
     } finally {
-      await db.query("ALTER TABLE `travel_guide_articles` ALTER COLUMN `twitter_card` SET DEFAULT 'summary_large_image'");
+      await db.query(
+        "ALTER TABLE `travel_guide_articles` ALTER COLUMN `twitter_card` SET DEFAULT 'summary_large_image'",
+      );
       await seoFieldsMigration.up(qi(), Sequelize());
     }
   });
@@ -996,22 +972,24 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     await seoFieldsMigration.down(qi(), Sequelize());
 
     // 2. Simulate that cover_image_alt was a pre-existing column created outside this migration
-    await db.query('ALTER TABLE `travel_guide_articles` ADD COLUMN `cover_image_alt` VARCHAR(255) NULL');
+    await db.query(
+      'ALTER TABLE `travel_guide_articles` ADD COLUMN `cover_image_alt` VARCHAR(255) NULL',
+    );
 
     try {
       // 3. Run migration.up() — fails safely because cover_image_alt exists without ownership tracking
-      await assert.rejects(
-        async () => {
-          await seoFieldsMigration.up(qi(), Sequelize());
-        },
-        /Migration preflight validation failed for table "travel_guide_articles": column "cover_image_alt" exists physically in the database but is not tracked in "_migration_column_ownership"/
-      );
+      await assert.rejects(async () => {
+        await seoFieldsMigration.up(qi(), Sequelize());
+      }, /Migration preflight validation failed for table "travel_guide_articles": column "cover_image_alt" exists physically in the database but is not tracked in "_migration_column_ownership"/);
 
       // 4. Run migration.down() — must preserve untracked pre-existing cover_image_alt
       await seoFieldsMigration.down(qi(), Sequelize());
 
       const cols = await qi().describeTable('travel_guide_articles');
-      assert.ok(cols.cover_image_alt, 'Pre-existing column cover_image_alt must NOT be deleted during rollback');
+      assert.ok(
+        cols.cover_image_alt,
+        'Pre-existing column cover_image_alt must NOT be deleted during rollback',
+      );
       assert.ok(!cols.meta_title, 'Migration-created column meta_title should not be present');
     } finally {
       // Clean up pre-existing test column and restore full migration
@@ -1042,21 +1020,22 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
 
   test('26. Travel guide articles additive migrations: Rollback fails safely if ownership tracking cannot be established', async () => {
     // Temporarily rename ownership table to simulate missing metadata across environments
-    await db.query('RENAME TABLE `_migration_column_ownership` TO `_migration_column_ownership_backup`');
+    await db.query(
+      'RENAME TABLE `_migration_column_ownership` TO `_migration_column_ownership_backup`',
+    );
 
     try {
-      await assert.rejects(
-        async () => {
-          await seoFieldsMigration.down(qi(), Sequelize());
-        },
-        /column ownership tracking table "_migration_column_ownership" does not exist/
-      );
+      await assert.rejects(async () => {
+        await seoFieldsMigration.down(qi(), Sequelize());
+      }, /column ownership tracking table "_migration_column_ownership" does not exist/);
 
       // Verify no columns were dropped
       const cols = await qi().describeTable('travel_guide_articles');
       assert.ok(cols.meta_title, 'Columns must not be dropped when ownership tracking is missing');
     } finally {
-      await db.query('RENAME TABLE `_migration_column_ownership_backup` TO `_migration_column_ownership`');
+      await db.query(
+        'RENAME TABLE `_migration_column_ownership_backup` TO `_migration_column_ownership`',
+      );
       await seoFieldsMigration.up(qi(), Sequelize());
     }
   });
@@ -1073,50 +1052,55 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     sequelize.query = async function (...args) {
       const sql = args[0];
       const options = args[1];
-      const sqlString = typeof sql === 'string' ? sql : (sql && sql.query ? sql.query : '');
+      const sqlString = typeof sql === 'string' ? sql : sql && sql.query ? sql.query : '';
       const replacements = options && options.replacements ? options.replacements : [];
-      const isContentJson = sqlString.includes('content_json') || replacements.includes('content_json');
-      if (
-        sqlString.includes('INSERT INTO `_migration_column_ownership`') &&
-        isContentJson
-      ) {
+      const isContentJson =
+        sqlString.includes('content_json') || replacements.includes('content_json');
+      if (sqlString.includes('INSERT INTO `_migration_column_ownership`') && isContentJson) {
         injectionTriggered = true;
-        throw new Error('Injected failure: simulated crash during ownership INSERT after addColumn');
+        throw new Error(
+          'Injected failure: simulated crash during ownership INSERT after addColumn',
+        );
       }
       return Reflect.apply(originalQuery, this, args);
     };
 
     try {
       // 2. Execute migration.up() — addColumn() succeeds, but ownership INSERT fails
-      await assert.rejects(
-        async () => {
-          await contentJsonMigration.up(qi(), Sequelize());
-        },
-        /Injected failure: simulated crash during ownership INSERT after addColumn/
-      );
+      await assert.rejects(async () => {
+        await contentJsonMigration.up(qi(), Sequelize());
+      }, /Injected failure: simulated crash during ownership INSERT after addColumn/);
 
-      assert.strictEqual(injectionTriggered, true, 'Failure injection must be triggered on ownership INSERT');
+      assert.strictEqual(
+        injectionTriggered,
+        true,
+        'Failure injection must be triggered on ownership INSERT',
+      );
 
       // 3. Restore original query method immediately
       sequelize.query = originalQuery;
 
       // 4. Verify column physically exists on table
       const cols = await qi().describeTable('travel_guide_articles');
-      assert.ok(cols.content_json, 'content_json must physically exist on table after addColumn() succeeded');
+      assert.ok(
+        cols.content_json,
+        'content_json must physically exist on table after addColumn() succeeded',
+      );
 
       // 5. Verify no ownership record exists
       const [rows] = await db.query(
-        "SELECT COUNT(*) AS cnt FROM `_migration_column_ownership` WHERE `table_name` = 'travel_guide_articles' AND `column_name` = 'content_json'"
+        "SELECT COUNT(*) AS cnt FROM `_migration_column_ownership` WHERE `table_name` = 'travel_guide_articles' AND `column_name` = 'content_json'",
       );
-      assert.strictEqual(Number(rows[0].cnt), 0, 'No ownership record must exist for untracked column');
+      assert.strictEqual(
+        Number(rows[0].cnt),
+        0,
+        'No ownership record must exist for untracked column',
+      );
 
       // 6. Verify subsequent up() rejects the untracked column
-      await assert.rejects(
-        async () => {
-          await contentJsonMigration.up(qi(), Sequelize());
-        },
-        /Migration preflight validation failed for table "travel_guide_articles": column "content_json" exists physically in the database but is not tracked in "_migration_column_ownership"/
-      );
+      await assert.rejects(async () => {
+        await contentJsonMigration.up(qi(), Sequelize());
+      }, /Migration preflight validation failed for table "travel_guide_articles": column "content_json" exists physically in the database but is not tracked in "_migration_column_ownership"/);
 
       // 7. Verify down() preserves untracked column
       await contentJsonMigration.down(qi(), Sequelize());
@@ -1130,7 +1114,7 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
         /* already removed */
       }
       await db.query(
-        "DELETE FROM `_migration_column_ownership` WHERE `table_name` = 'travel_guide_articles' AND `column_name` = 'content_json'"
+        "DELETE FROM `_migration_column_ownership` WHERE `table_name` = 'travel_guide_articles' AND `column_name` = 'content_json'",
       );
       await contentJsonMigration.up(qi(), Sequelize());
     }
@@ -1148,16 +1132,13 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
 
     try {
       // 3. Re-run migration.up() — must NOT silently proceed and must NOT claim ownership
-      await assert.rejects(
-        async () => {
-          await contentJsonMigration.up(qi(), Sequelize());
-        },
-        /Migration preflight validation failed for table "travel_guide_articles": column "content_json" exists physically in the database but is not tracked in "_migration_column_ownership".*Manual schema inspection is required/
-      );
+      await assert.rejects(async () => {
+        await contentJsonMigration.up(qi(), Sequelize());
+      }, /Migration preflight validation failed for table "travel_guide_articles": column "content_json" exists physically in the database but is not tracked in "_migration_column_ownership".*Manual schema inspection is required/);
 
       // Verify ownership record was NOT falsely created
       const [rows] = await db.query(
-        "SELECT COUNT(*) AS cnt FROM `_migration_column_ownership` WHERE `table_name` = 'travel_guide_articles' AND `column_name` = 'content_json'"
+        "SELECT COUNT(*) AS cnt FROM `_migration_column_ownership` WHERE `table_name` = 'travel_guide_articles' AND `column_name` = 'content_json'",
       );
       assert.strictEqual(Number(rows[0].cnt), 0, 'Ownership must NOT be falsely claimed');
     } finally {
@@ -1194,16 +1175,20 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
       await contentJsonMigration.down(qi(), Sequelize());
 
       const cols = await qi().describeTable('travel_guide_articles');
-      assert.ok(cols.content_json, 'Untracked column content_json must NOT be deleted during rollback');
+      assert.ok(
+        cols.content_json,
+        'Untracked column content_json must NOT be deleted during rollback',
+      );
 
       const [rows] = await db.query(
         'SELECT `content_json` FROM `travel_guide_articles` WHERE `slug` = ?',
-        { replacements: [testSlug] }
+        { replacements: [testSlug] },
       );
       assert.strictEqual(rows.length, 1);
-      const jsonVal = typeof rows[0].content_json === 'string'
-        ? JSON.parse(rows[0].content_json)
-        : rows[0].content_json;
+      const jsonVal =
+        typeof rows[0].content_json === 'string'
+          ? JSON.parse(rows[0].content_json)
+          : rows[0].content_json;
       assert.deepStrictEqual(jsonVal, { preserved: true });
     } finally {
       await db.query('DELETE FROM `travel_guide_articles` WHERE `slug` = ?', {
@@ -1234,12 +1219,9 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
           PRIMARY KEY (\`migration_name\`, \`table_name\`, \`column_name\`)
         ) ENGINE=MEMORY DEFAULT CHARSET=utf8mb4;
       `);
-      await assert.rejects(
-        async () => {
-          await seoFieldsMigration.up(qi(), Sequelize());
-        },
-        /storage engine is "MEMORY" \(expected InnoDB\)/
-      );
+      await assert.rejects(async () => {
+        await seoFieldsMigration.up(qi(), Sequelize());
+      }, /storage engine is "MEMORY" \(expected InnoDB\)/);
 
       // Recreate standard InnoDB table for subsequent attribute checks
       await db.query('DROP TABLE IF EXISTS `_migration_column_ownership`');
@@ -1254,35 +1236,38 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
       `);
 
       // B) Incompatible column type (modify migration_name to INT)
-      await db.query('ALTER TABLE `_migration_column_ownership` MODIFY COLUMN `migration_name` INT NOT NULL');
-      await assert.rejects(
-        async () => {
-          await seoFieldsMigration.up(qi(), Sequelize());
-        },
-        /column "migration_name" has incompatible type/
+      await db.query(
+        'ALTER TABLE `_migration_column_ownership` MODIFY COLUMN `migration_name` INT NOT NULL',
       );
-      await db.query('ALTER TABLE `_migration_column_ownership` MODIFY COLUMN `migration_name` VARCHAR(255) NOT NULL');
+      await assert.rejects(async () => {
+        await seoFieldsMigration.up(qi(), Sequelize());
+      }, /column "migration_name" has incompatible type/);
+      await db.query(
+        'ALTER TABLE `_migration_column_ownership` MODIFY COLUMN `migration_name` VARCHAR(255) NOT NULL',
+      );
 
       // C) Nullable column (drop PK first, then modify column_name to NULL)
       await db.query('ALTER TABLE `_migration_column_ownership` DROP PRIMARY KEY');
-      await db.query('ALTER TABLE `_migration_column_ownership` MODIFY COLUMN `column_name` VARCHAR(64) NULL');
-      await assert.rejects(
-        async () => {
-          await seoFieldsMigration.up(qi(), Sequelize());
-        },
-        /column "column_name" allowNull mismatch \(expected NOT NULL, found nullable\)/
+      await db.query(
+        'ALTER TABLE `_migration_column_ownership` MODIFY COLUMN `column_name` VARCHAR(64) NULL',
       );
-      await db.query('ALTER TABLE `_migration_column_ownership` MODIFY COLUMN `column_name` VARCHAR(64) NOT NULL');
-      await db.query('ALTER TABLE `_migration_column_ownership` ADD PRIMARY KEY (`migration_name`, `table_name`, `column_name`)');
+      await assert.rejects(async () => {
+        await seoFieldsMigration.up(qi(), Sequelize());
+      }, /column "column_name" allowNull mismatch \(expected NOT NULL, found nullable\)/);
+      await db.query(
+        'ALTER TABLE `_migration_column_ownership` MODIFY COLUMN `column_name` VARCHAR(64) NOT NULL',
+      );
+      await db.query(
+        'ALTER TABLE `_migration_column_ownership` ADD PRIMARY KEY (`migration_name`, `table_name`, `column_name`)',
+      );
 
       // D) Primary key mismatch (drop composite PK and add single column PK)
-      await db.query('ALTER TABLE `_migration_column_ownership` DROP PRIMARY KEY, ADD PRIMARY KEY (`migration_name`)');
-      await assert.rejects(
-        async () => {
-          await seoFieldsMigration.up(qi(), Sequelize());
-        },
-        /primary key mismatch \(expected composite PRIMARY KEY/
+      await db.query(
+        'ALTER TABLE `_migration_column_ownership` DROP PRIMARY KEY, ADD PRIMARY KEY (`migration_name`)',
       );
+      await assert.rejects(async () => {
+        await seoFieldsMigration.up(qi(), Sequelize());
+      }, /primary key mismatch \(expected composite PRIMARY KEY/);
 
       // Recreate standard table before testing extra column
       await db.query('DROP TABLE IF EXISTS `_migration_column_ownership`');
@@ -1297,13 +1282,12 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
       `);
 
       // E) Unexpected incompatible column in _migration_column_ownership
-      await db.query('ALTER TABLE `_migration_column_ownership` ADD COLUMN `unmanaged_extra_col` INT NOT NULL');
-      await assert.rejects(
-        async () => {
-          await seoFieldsMigration.up(qi(), Sequelize());
-        },
-        /unexpected column "unmanaged_extra_col" detected \(NOT NULL without default value\)/
+      await db.query(
+        'ALTER TABLE `_migration_column_ownership` ADD COLUMN `unmanaged_extra_col` INT NOT NULL',
       );
+      await assert.rejects(async () => {
+        await seoFieldsMigration.up(qi(), Sequelize());
+      }, /unexpected column "unmanaged_extra_col" detected \(NOT NULL without default value\)/);
       await db.query('ALTER TABLE `_migration_column_ownership` DROP COLUMN `unmanaged_extra_col`');
     } finally {
       // Restore valid table schema
@@ -1321,7 +1305,7 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
       for (const row of savedRows) {
         await db.query(
           'INSERT IGNORE INTO `_migration_column_ownership` (`migration_name`, `table_name`, `column_name`, `created_at`) VALUES (?, ?, ?, ?)',
-          { replacements: [row.migration_name, row.table_name, row.column_name, row.created_at] }
+          { replacements: [row.migration_name, row.table_name, row.column_name, row.created_at] },
         );
       }
       await seoFieldsMigration.up(qi(), Sequelize());
@@ -1344,23 +1328,32 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     try {
       // 3. Attempt to run seoFieldsMigration.up()
       // Preflight (Phase A) must detect untracked twitter_card and abort before adding cover_image_alt or any other columns (Phase B)
-      await assert.rejects(
-        async () => {
-          await seoFieldsMigration.up(qi(), Sequelize());
-        },
-        /Migration preflight validation failed for table "travel_guide_articles": column "twitter_card" exists physically in the database but is not tracked in "_migration_column_ownership"/
-      );
+      await assert.rejects(async () => {
+        await seoFieldsMigration.up(qi(), Sequelize());
+      }, /Migration preflight validation failed for table "travel_guide_articles": column "twitter_card" exists physically in the database but is not tracked in "_migration_column_ownership"/);
 
       // 4. Verify Phase B never ran: earlier expected columns (e.g. cover_image_alt, meta_title) were NOT added
       const cols = await qi().describeTable('travel_guide_articles');
-      assert.strictEqual(cols.cover_image_alt, undefined, 'cover_image_alt was NOT added because preflight aborted early');
-      assert.strictEqual(cols.meta_title, undefined, 'meta_title was NOT added because preflight aborted early');
+      assert.strictEqual(
+        cols.cover_image_alt,
+        undefined,
+        'cover_image_alt was NOT added because preflight aborted early',
+      );
+      assert.strictEqual(
+        cols.meta_title,
+        undefined,
+        'meta_title was NOT added because preflight aborted early',
+      );
 
       // 5. Verify no ownership records were created
       const [rows] = await db.query(
-        "SELECT COUNT(*) AS cnt FROM `_migration_column_ownership` WHERE `migration_name` = '202610290001-add-seo-fields-to-travel-guide-articles'"
+        "SELECT COUNT(*) AS cnt FROM `_migration_column_ownership` WHERE `migration_name` = '202610290001-add-seo-fields-to-travel-guide-articles'",
       );
-      assert.strictEqual(Number(rows[0].cnt), 0, 'No ownership records should be inserted when preflight aborts');
+      assert.strictEqual(
+        Number(rows[0].cnt),
+        0,
+        'No ownership records should be inserted when preflight aborts',
+      );
     } finally {
       try {
         await qi().removeColumn('travel_guide_articles', 'twitter_card');
@@ -1396,7 +1389,7 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
       // Verify row data preserved
       const [rows] = await db.query(
         'SELECT `cover_image_alt`, `meta_title`, `content_json` FROM `travel_guide_articles` WHERE `slug` = ?',
-        { replacements: [testSlug] }
+        { replacements: [testSlug] },
       );
       assert.strictEqual(rows.length, 1);
       assert.strictEqual(rows[0].cover_image_alt, 'Lifecycle Alt');
@@ -1441,7 +1434,7 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
     // 2. Verify its ownership record exists
     const [initialOwnership] = await db.query(
       'SELECT COUNT(*) AS cnt FROM `_migration_column_ownership` WHERE `migration_name` = ? AND `table_name` = ? AND `column_name` = ?',
-      { replacements: [migrationName, 'travel_guide_articles', 'content_json'] }
+      { replacements: [migrationName, 'travel_guide_articles', 'content_json'] },
     );
     assert.strictEqual(Number(initialOwnership[0].cnt), 1, 'Initial ownership record must exist');
 
@@ -1455,9 +1448,13 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
 
       const [staleOwnership] = await db.query(
         'SELECT COUNT(*) AS cnt FROM `_migration_column_ownership` WHERE `migration_name` = ? AND `table_name` = ? AND `column_name` = ?',
-        { replacements: [migrationName, 'travel_guide_articles', 'content_json'] }
+        { replacements: [migrationName, 'travel_guide_articles', 'content_json'] },
       );
-      assert.strictEqual(Number(staleOwnership[0].cnt), 1, 'Ownership record remains while column is absent (stale ownership state)');
+      assert.strictEqual(
+        Number(staleOwnership[0].cnt),
+        1,
+        'Ownership record remains while column is absent (stale ownership state)',
+      );
 
       // 5. Execute the migration up() function again
       await contentJsonMigration.up(qi(), Sequelize());
@@ -1469,21 +1466,33 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
       // 7. Verify exactly one ownership record exists for migration/table/column combination
       const [ownershipAfterUp] = await db.query(
         'SELECT COUNT(*) AS cnt FROM `_migration_column_ownership` WHERE `migration_name` = ? AND `table_name` = ? AND `column_name` = ?',
-        { replacements: [migrationName, 'travel_guide_articles', 'content_json'] }
+        { replacements: [migrationName, 'travel_guide_articles', 'content_json'] },
       );
-      assert.strictEqual(Number(ownershipAfterUp[0].cnt), 1, 'Exactly one ownership record must exist after up() without duplicate insertion');
+      assert.strictEqual(
+        Number(ownershipAfterUp[0].cnt),
+        1,
+        'Exactly one ownership record must exist after up() without duplicate insertion',
+      );
 
       // 8. Execute down() and verify that recreated migration-owned column is removed
       await contentJsonMigration.down(qi(), Sequelize());
       const colsAfterDown = await qi().describeTable('travel_guide_articles');
-      assert.strictEqual(colsAfterDown.content_json, undefined, 'Column must be removed after down()');
+      assert.strictEqual(
+        colsAfterDown.content_json,
+        undefined,
+        'Column must be removed after down()',
+      );
 
       // 9. Verify that ownership record is removed after successful rollback
       const [ownershipAfterDown] = await db.query(
         'SELECT COUNT(*) AS cnt FROM `_migration_column_ownership` WHERE `migration_name` = ? AND `table_name` = ? AND `column_name` = ?',
-        { replacements: [migrationName, 'travel_guide_articles', 'content_json'] }
+        { replacements: [migrationName, 'travel_guide_articles', 'content_json'] },
       );
-      assert.strictEqual(Number(ownershipAfterDown[0].cnt), 0, 'Ownership record must be removed after successful rollback');
+      assert.strictEqual(
+        Number(ownershipAfterDown[0].cnt),
+        0,
+        'Ownership record must be removed after successful rollback',
+      );
     } finally {
       // 10. Restore test database to expected initial state
       try {
@@ -1499,7 +1508,7 @@ describe('Production-Safe Migration Recovery & Idempotency Tests', () => {
         }
         await db.query(
           'DELETE FROM `_migration_column_ownership` WHERE `migration_name` = ? AND `table_name` = ? AND `column_name` = ?',
-          { replacements: [migrationName, 'travel_guide_articles', 'content_json'] }
+          { replacements: [migrationName, 'travel_guide_articles', 'content_json'] },
         );
         await contentJsonMigration.up(qi(), Sequelize());
       }

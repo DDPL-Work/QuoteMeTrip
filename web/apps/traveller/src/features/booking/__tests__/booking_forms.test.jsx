@@ -63,7 +63,9 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
     expect(screen.getByText(/4 Days \/ 3 Nights/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Cruise Days/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Charter Type/i)).toBeInTheDocument();
-    expect(screen.getByText(/Review & Submit Your Multi-Agency Quote Request/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Review & Submit Your Multi-Agency Quote Request/i),
+    ).toBeInTheDocument();
   });
 
   test('2. Hotel Reservation Form renders with city selection, room types, and hotel category', async () => {
@@ -118,7 +120,9 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
 
     expect(screen.getByText(/Licensed Guide & Activities Quote Request/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Guide Language/i)).toBeInTheDocument();
-    expect(screen.getByText(/Require Official Ministry of Tourism & Culture Licensed Historian Guide/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Require Official Ministry of Tourism & Culture Licensed Historian Guide/i),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Hot Air Balloon Flight/i)).toBeInTheDocument();
   });
 
@@ -197,10 +201,7 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
           >
             Set Custom Hotel Date
           </button>
-          <button
-            type="button"
-            onClick={() => updateCommon({ overallStartDate: '2026-11-20' })}
-          >
+          <button type="button" onClick={() => updateCommon({ overallStartDate: '2026-11-20' })}>
             Change Common Date
           </button>
           <div data-testid="common-date">{common.overallStartDate}</div>
@@ -234,7 +235,10 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
         <BookingRequestProvider>
           <Routes>
             <Route path="/book/full-turkey" element={<FullTurkeyBookingPage />} />
-            <Route path="/book/success/:referenceNo" element={<div data-testid="success-view">Success View</div>} />
+            <Route
+              path="/book/success/:referenceNo"
+              element={<div data-testid="success-view">Success View</div>}
+            />
           </Routes>
         </BookingRequestProvider>
       </MemoryRouter>,

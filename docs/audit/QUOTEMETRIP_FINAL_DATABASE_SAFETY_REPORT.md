@@ -30,5 +30,6 @@
 ---
 
 ## 3. Remaining Risks & Rollback Instructions
+
 - **Remaining Risk:** Disposable migration rollback suite (`migrations.test.js`) must execute cleanly against `quotemetrip_migrations_test` once Docker Desktop / `tfh-mysql` is running.
 - **Deployment Status:** **NOT DEPLOYED**. Production database `troublefree_holiday` untouched.

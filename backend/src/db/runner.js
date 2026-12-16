@@ -21,9 +21,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
 const SEEDERS_DIR = path.join(__dirname, 'seeders');
 const META_TABLE = 'SequelizeMeta';
-export const HELD_MIGRATIONS = new Set([
-  '202611050003-add-deduplication-key-to-notifications.js',
-]);
+export const HELD_MIGRATIONS = new Set(['202611050003-add-deduplication-key-to-notifications.js']);
 
 async function listModules(dir) {
   const entries = await fs.readdir(dir);
@@ -65,7 +63,8 @@ export async function migrateUp(
   const queryInterface = sequelize.getQueryInterface();
   const { Sequelize } = await import('sequelize');
   const done = [];
-  const canSkipHeldInTest = skipHeldMigrations && process.env.NODE_ENV === 'test' && !allowHeldMigrations;
+  const canSkipHeldInTest =
+    skipHeldMigrations && process.env.NODE_ENV === 'test' && !allowHeldMigrations;
 
   for (const name of await listModules(MIGRATIONS_DIR)) {
     if (applied.has(name)) {
@@ -73,7 +72,9 @@ export async function migrateUp(
     }
     if (HELD_MIGRATIONS.has(name) && !allowHeldMigrations) {
       if (canSkipHeldInTest) {
-        console.warn(`[Migration Runner] Skipping held migration "${name}" (NODE_ENV=test, SKIP_HELD_MIGRATIONS=true).`);
+        console.warn(
+          `[Migration Runner] Skipping held migration "${name}" (NODE_ENV=test, SKIP_HELD_MIGRATIONS=true).`,
+        );
         continue;
       }
       throw new Error(
@@ -93,7 +94,10 @@ export async function migrateUp(
 
 async function assertRollbackTargetSafety(
   sequelize,
-  { allowSharedTestDb = false, allowProductionRollback = process.env.ALLOW_PRODUCTION_MIGRATION_UNDO === 'true' } = {},
+  {
+    allowSharedTestDb = false,
+    allowProductionRollback = process.env.ALLOW_PRODUCTION_MIGRATION_UNDO === 'true',
+  } = {},
 ) {
   const [rows] = await sequelize.query('SELECT DATABASE() AS currentDb');
   const actualDb = String(rows?.[0]?.currentDb || '').trim();
@@ -120,7 +124,9 @@ async function assertRollbackTargetSafety(
   if (nodeEnv === 'test') {
     const host = sequelize?.config?.host;
     if (!isLoopbackHost(host)) {
-      throw new Error(`[Migration Runner] Refusing migrateDown in test on non-loopback host "${host}".`);
+      throw new Error(
+        `[Migration Runner] Refusing migrateDown in test on non-loopback host "${host}".`,
+      );
     }
     if (
       lowerDb === 'troublefree_holiday' ||

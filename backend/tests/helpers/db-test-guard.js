@@ -30,9 +30,7 @@ export function assertIsolatedTestEnvironment({
   const normalizedTarget = (targetDbName || '').trim();
   const lowerTarget = normalizedTarget.toLowerCase();
   if (!normalizedTarget || !SAFE_DB_IDENTIFIER_RE.test(normalizedTarget)) {
-    throw new Error(
-      `[DB TEST GUARD] Invalid target test database name: "${targetDbName}".`,
-    );
+    throw new Error(`[DB TEST GUARD] Invalid target test database name: "${targetDbName}".`);
   }
 
   if (
@@ -47,9 +45,7 @@ export function assertIsolatedTestEnvironment({
   }
 
   if (!lowerTarget.endsWith('_test')) {
-    throw new Error(
-      `[DB TEST GUARD] Test database "${normalizedTarget}" must end with "_test".`,
-    );
+    throw new Error(`[DB TEST GUARD] Test database "${normalizedTarget}" must end with "_test".`);
   }
 
   if (disallowSameAsDbTestName) {
@@ -117,7 +113,10 @@ export async function assertConnectedDatabaseIdentity(
       `[DB TEST GUARD] Connected Sequelize host "${host}" is not a verified loopback address.`,
     );
   }
-  if (expectedHost && String(host).trim().toLowerCase() !== String(expectedHost).trim().toLowerCase()) {
+  if (
+    expectedHost &&
+    String(host).trim().toLowerCase() !== String(expectedHost).trim().toLowerCase()
+  ) {
     throw new Error(
       `[DB TEST GUARD] Connected host mismatch: Sequelize host "${host}", expected "${expectedHost}".`,
     );
@@ -133,7 +132,12 @@ export async function assertConnectedDatabaseIdentity(
 
   const [rows] = await sequelize.query('SELECT DATABASE() AS currentDb');
   const actualDb = rows?.[0]?.currentDb || '';
-  if (actualDb.toLowerCase() !== String(expectedDbName || '').trim().toLowerCase()) {
+  if (
+    actualDb.toLowerCase() !==
+    String(expectedDbName || '')
+      .trim()
+      .toLowerCase()
+  ) {
     throw new Error(
       `[DB TEST GUARD] Connected database mismatch: SELECT DATABASE() returned "${actualDb}", expected "${expectedDbName}".`,
     );

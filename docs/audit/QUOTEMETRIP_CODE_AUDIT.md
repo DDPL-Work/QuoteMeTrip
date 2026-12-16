@@ -12,6 +12,7 @@
 A full-stack technical audit was conducted across the QuoteMeTrip monorepo (`backend/`, `web/apps/traveller`, `web/apps/agency`, `web/apps/admin`, `web/packages/*`). Static analysis (`npm run lint` across all 9 workspaces) and production builds (`admin-web`, `agency-web`, `traveller-web`) pass with **0 errors**.
 
 During integration and unit test execution, **five distinct root causes** were identified and resolved:
+
 1. **Integration Test Email Verification Gate (`AUTH_EMAIL_NOT_VERIFIED`):** Five integration test suites (`acceptance.test.js`, `travel.test.js`, `messaging.test.js`, `socket.test.js`, `quotations.test.js`) and `ttl-presence.test.js` registered test accounts without verifying their email, causing downstream protected API calls to return `403 AUTH_EMAIL_NOT_VERIFIED`.
 2. **Held Migration Unit Test Default Override (`master_audit_hardening.test.js`):** The held-migration rejection test did not explicitly override `skipHeldMigrations` / `allowHeldMigrations`, making it sensitive to `SKIP_HELD_MIGRATIONS=true` in the test process environment.
 3. **Seeder Foreign-Key Teardown Ordering (`seeders.test.js`):** Test cleanup destroyed `MembershipPlan` before `AgencyMembership`, causing a MySQL foreign-key constraint failure.
@@ -23,12 +24,14 @@ During integration and unit test execution, **five distinct root causes** were i
 ## 2. Architecture & Component Findings
 
 ### 2.1 Backend (`backend/`)
+
 - **Runtime & Framework:** Node.js (`>=24.0.0`), Express `^4.21.0`, Sequelize `^6.37.0`, `mysql2` `^3.11.0`, Socket.IO `^4.8.3`.
 - **Database & Migrations:** 66 versioned Sequelize migrations under `backend/src/db/migrations/`. `sequelize.sync()` is not used for schema management. One migration (`202611050003-add-deduplication-key-to-notifications.js`) remains intentionally held in `HELD_MIGRATIONS` (`backend/src/db/runner.js`).
 - **Authentication & Authorization:** JWT access/refresh tokens (`jsonwebtoken`), `bcryptjs`, `authenticate` / `authorize` / `requireVerifiedEmail` middleware, and per-endpoint `express-rate-limit` factories (`backend/src/middleware/rateLimiter.js`).
 - **Notifications:** Event-driven notification pipeline (`notification-events.js`) with `EmailNotificationHandler` supporting mock (`EMAIL_PROVIDER=mock`) and live providers, plus deterministic SHA-256 deduplication key normalization.
 
 ### 2.2 Frontend Applications (`web/apps/*` & `web/packages/*`)
+
 - **Apps:** `@troublefree/admin-web`, `@troublefree/agency-web`, `@troublefree/traveller-web` (React + Vite `v5.4.21`).
 - **Shared Packages:** `@troublefree/api-client`, `@troublefree/config`, `@troublefree/i18n` (EN/TR), `@troublefree/types`, `@troublefree/ui`.
 - **Static Checks:** `npm run lint` passes across all 9 workspaces with **0 errors** (182 warnings in `traveller-web`, 1 warning in `i18n`, minor unused-var warnings in `backend`).

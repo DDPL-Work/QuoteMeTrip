@@ -17,9 +17,7 @@ import {
   createPendingBookingPayment,
   reconcileBookingPayment,
 } from '../../src/modules/bookings/booking-payments.service.js';
-import {
-  approveBookingChangeRequest,
-} from '../../src/modules/bookings/booking-change-requests.service.js';
+import { approveBookingChangeRequest } from '../../src/modules/bookings/booking-change-requests.service.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.resolve(__dirname, '../../src/db/migrations');
@@ -30,15 +28,35 @@ describe('Master Audit Hardening Regression Suite', () => {
       assert.throws(() => validatePaymentPayload({ amount: -100 }), /positive number/i);
       assert.throws(() => validatePaymentPayload({ amount: 0 }), /positive number/i);
       assert.throws(() => validatePaymentPayload({ amount: 'abc' }), /positive number/i);
-      const ok = validatePaymentPayload({ amount: '125.55', currency: 'eur', paymentType: 'partial' });
+      const ok = validatePaymentPayload({
+        amount: '125.55',
+        currency: 'eur',
+        paymentType: 'partial',
+      });
       assert.equal(ok.amount, 125.55);
       assert.equal(ok.currency, 'EUR');
     });
 
     it('prevents cumulative pending payments from exceeding booking totalAmount', async () => {
-      const booking = { id: 1, partnerId: 10, customerId: 20, status: 'confirmed', totalAmount: 500, currency: 'USD' };
+      const booking = {
+        id: 1,
+        partnerId: 10,
+        customerId: 20,
+        status: 'confirmed',
+        totalAmount: 500,
+        currency: 'USD',
+      };
       const existingPayments = [
-        { id: 1, bookingId: 1, amount: 300, status: 'pending', paymentType: 'deposit', paymentMethod: 'bank_transfer', currency: 'USD', paymentReference: 'REF-1' },
+        {
+          id: 1,
+          bookingId: 1,
+          amount: 300,
+          status: 'pending',
+          paymentType: 'deposit',
+          paymentMethod: 'bank_transfer',
+          currency: 'USD',
+          paymentReference: 'REF-1',
+        },
       ];
       const models = {
         sequelize: { transaction: async (a, b) => (typeof a === 'function' ? a({}) : b({})) },
@@ -55,7 +73,12 @@ describe('Master Audit Hardening Regression Suite', () => {
           createPendingBookingPayment(
             1,
             99,
-            { amount: 250, currency: 'USD', paymentType: 'balance', paymentMethod: 'bank_transfer' },
+            {
+              amount: 250,
+              currency: 'USD',
+              paymentType: 'balance',
+              paymentMethod: 'bank_transfer',
+            },
             { role: 'agency', modelsProvider: () => models },
           ),
         /exceeds available balance after pending payments/i,
@@ -63,7 +86,14 @@ describe('Master Audit Hardening Regression Suite', () => {
     });
 
     it('rejects duplicate paymentReference when paymentType or currency differs', async () => {
-      const booking = { id: 1, partnerId: 10, customerId: 20, status: 'confirmed', totalAmount: 500, currency: 'USD' };
+      const booking = {
+        id: 1,
+        partnerId: 10,
+        customerId: 20,
+        status: 'confirmed',
+        totalAmount: 500,
+        currency: 'USD',
+      };
       const dup = {
         id: 5,
         bookingId: 1,
@@ -88,7 +118,13 @@ describe('Master Audit Hardening Regression Suite', () => {
           createPendingBookingPayment(
             1,
             99,
-            { amount: 200, currency: 'USD', paymentType: 'full', paymentMethod: 'bank_transfer', paymentReference: 'REF-DUP' },
+            {
+              amount: 200,
+              currency: 'USD',
+              paymentType: 'full',
+              paymentMethod: 'bank_transfer',
+              paymentReference: 'REF-DUP',
+            },
             { role: 'agency', modelsProvider: () => models },
           ),
         /already exists/i,
@@ -96,8 +132,21 @@ describe('Master Audit Hardening Regression Suite', () => {
     });
 
     it('blocks reconciling a pending payment on a cancelled booking', async () => {
-      const booking = { id: 1, partnerId: 10, customerId: 20, status: 'cancelled', totalAmount: 500, currency: 'USD' };
-      const payment = { id: 7, bookingId: 1, amount: 200, status: 'pending', paymentType: 'deposit' };
+      const booking = {
+        id: 1,
+        partnerId: 10,
+        customerId: 20,
+        status: 'cancelled',
+        totalAmount: 500,
+        currency: 'USD',
+      };
+      const payment = {
+        id: 7,
+        bookingId: 1,
+        amount: 200,
+        status: 'pending',
+        paymentType: 'deposit',
+      };
       const models = {
         sequelize: { transaction: async (a, b) => (typeof a === 'function' ? a({}) : b({})) },
         Booking: { findByPk: async () => booking },
@@ -106,12 +155,11 @@ describe('Master Audit Hardening Regression Suite', () => {
 
       await assert.rejects(
         () =>
-          reconcileBookingPayment(
-            1,
-            7,
-            1,
-            { role: 'admin', targetStatus: 'completed', modelsProvider: () => models },
-          ),
+          reconcileBookingPayment(1, 7, 1, {
+            role: 'admin',
+            targetStatus: 'completed',
+            modelsProvider: () => models,
+          }),
         /Cannot complete payment for a cancelled booking/i,
       );
     });
@@ -180,7 +228,10 @@ describe('Master Audit Hardening Regression Suite', () => {
         .filter((f) => f.endsWith('.js') && f < '202611050003')
         .map((name) => ({ name }));
       const allUpToHeld = readdirSync(MIGRATIONS_DIR)
-        .filter((f) => f.endsWith('.js') && f !== '202611050003-add-deduplication-key-to-notifications.js')
+        .filter(
+          (f) =>
+            f.endsWith('.js') && f !== '202611050003-add-deduplication-key-to-notifications.js',
+        )
         .map((name) => ({ name }));
       const fakeSequelize = {
         getQueryInterface: () => ({
@@ -203,14 +254,21 @@ describe('Master Audit Hardening Regression Suite', () => {
     });
 
     it('202611050002 uses columnName in EXPECTED_FOREIGN_KEYS and 202611170003 passes object to validateExistingColumns', () => {
-      const m002 = readFileSync(path.join(MIGRATIONS_DIR, '202611050002-create-email-verifications.js'), 'utf8');
+      const m002 = readFileSync(
+        path.join(MIGRATIONS_DIR, '202611050002-create-email-verifications.js'),
+        'utf8',
+      );
       assert.match(m002, /columnName:\s*'user_id'/);
-      const m003 = readFileSync(path.join(MIGRATIONS_DIR, '202611170003-create-quote-requests.js'), 'utf8');
+      const m003 = readFileSync(
+        path.join(MIGRATIONS_DIR, '202611170003-create-quote-requests.js'),
+        'utf8',
+      );
       assert.match(m003, /validateExistingColumns\(queryInterface,\s*TABLE_NAME,\s*\{/);
     });
 
     it('202611170007 down() refuses to revert when NULL travel_request_id rows exist', async () => {
-      const m007 = await import('../../src/db/migrations/202611170007-make-quotations-travel-request-id-nullable.js');
+      const m007 =
+        await import('../../src/db/migrations/202611170007-make-quotations-travel-request-id-nullable.js');
       const fakeQi = {
         sequelize: {
           query: async () => [[{ nullCount: 2 }]],
@@ -220,7 +278,8 @@ describe('Master Audit Hardening Regression Suite', () => {
     });
 
     it('202611230001 only updates legacy /travel-services/ CTA URLs', async () => {
-      const m23 = await import('../../src/db/migrations/202611230001-update-hero-ctas-booking-routes.js');
+      const m23 =
+        await import('../../src/db/migrations/202611230001-update-hero-ctas-booking-routes.js');
       const calls = [];
       const fakeQi = {
         showAllTables: async () => ['hero_cta_configs'],
@@ -228,28 +287,51 @@ describe('Master Audit Hardening Regression Suite', () => {
       };
       await m23.up(fakeQi);
       assert.equal(calls.length, 6);
-      assert.ok(calls.every((c) => typeof c.where.destination_url === 'string' && c.where.destination_url.startsWith('/travel-services/')));
+      assert.ok(
+        calls.every(
+          (c) =>
+            typeof c.where.destination_url === 'string' &&
+            c.where.destination_url.startsWith('/travel-services/'),
+        ),
+      );
     });
 
     it('B7 migrations throw explicit error when prerequisite tables are missing', async () => {
-      const m2801 = await import('../../src/db/migrations/202611280001-extend-bookings-b7-foundation.js');
-      const m2802 = await import('../../src/db/migrations/202611280002-create-booking-service-items-and-change-requests.js');
-      const m2803 = await import('../../src/db/migrations/202611280003-extend-booking-status-histories-b7.js');
+      const m2801 =
+        await import('../../src/db/migrations/202611280001-extend-bookings-b7-foundation.js');
+      const m2802 =
+        await import('../../src/db/migrations/202611280002-create-booking-service-items-and-change-requests.js');
+      const m2803 =
+        await import('../../src/db/migrations/202611280003-extend-booking-status-histories-b7.js');
       const fakeQi = { showAllTables: async () => [] };
       await assert.rejects(() => m2801.up(fakeQi, {}), /prerequisite table "bookings" is missing/i);
       await assert.rejects(() => m2802.up(fakeQi, {}), /prerequisite table "bookings" is missing/i);
-      await assert.rejects(() => m2803.up(fakeQi, {}), /prerequisite table "booking_status_histories" is missing/i);
+      await assert.rejects(
+        () => m2803.up(fakeQi, {}),
+        /prerequisite table "booking_status_histories" is missing/i,
+      );
     });
 
     it('202611170005, 202611180001, and 202611180003 fail closed on missing prerequisites and block unsafe drops when rows exist', async () => {
-      const m1705 = await import('../../src/db/migrations/202611170005-create-quote-assignments.js');
-      const m1801 = await import('../../src/db/migrations/202611180001-create-bookings-and-histories.js');
+      const m1705 =
+        await import('../../src/db/migrations/202611170005-create-quote-assignments.js');
+      const m1801 =
+        await import('../../src/db/migrations/202611180001-create-bookings-and-histories.js');
       const m1803 = await import('../../src/db/migrations/202611180003-create-booking-payments.js');
 
       const emptyQi = { showAllTables: async () => [] };
-      await assert.rejects(() => m1705.up(emptyQi, {}), /prerequisite table "quote_requests" is missing/i);
-      await assert.rejects(() => m1801.up(emptyQi, {}), /prerequisite table "quotations" is missing/i);
-      await assert.rejects(() => m1803.up(emptyQi, {}), /prerequisite table "bookings" is missing/i);
+      await assert.rejects(
+        () => m1705.up(emptyQi, {}),
+        /prerequisite table "quote_requests" is missing/i,
+      );
+      await assert.rejects(
+        () => m1801.up(emptyQi, {}),
+        /prerequisite table "quotations" is missing/i,
+      );
+      await assert.rejects(
+        () => m1803.up(emptyQi, {}),
+        /prerequisite table "bookings" is missing/i,
+      );
 
       const nonEmptyQi = {
         showAllTables: async () => ['quote_assignments', 'bookings', 'booking_payments'],
@@ -280,18 +362,41 @@ describe('Master Audit Hardening Regression Suite', () => {
         },
       };
 
-      const first = await createCommissionSnapshotForBooking({ models, booking, quotation, actorUserId: 1, transaction: {} });
+      const first = await createCommissionSnapshotForBooking({
+        models,
+        booking,
+        quotation,
+        actorUserId: 1,
+        transaction: {},
+      });
       assert.equal(first.created, true);
       assert.equal(first.commission.commissionAmount, 120);
 
-      const second = await createCommissionSnapshotForBooking({ models, booking, quotation, actorUserId: 1, transaction: {} });
+      const second = await createCommissionSnapshotForBooking({
+        models,
+        booking,
+        quotation,
+        actorUserId: 1,
+        transaction: {},
+      });
       assert.equal(second.created, false);
       assert.equal(second.commission.id, 10);
 
       createdCommission = null;
-      models.AgencyProfile.findByPk = async () => ({ id: 5, commissionType: 'fixed', fixedCommissionAmount: null });
+      models.AgencyProfile.findByPk = async () => ({
+        id: 5,
+        commissionType: 'fixed',
+        fixedCommissionAmount: null,
+      });
       await assert.rejects(
-        () => createCommissionSnapshotForBooking({ models, booking, quotation, actorUserId: 1, transaction: {} }),
+        () =>
+          createCommissionSnapshotForBooking({
+            models,
+            booking,
+            quotation,
+            actorUserId: 1,
+            transaction: {},
+          }),
         /without a valid fixedCommissionAmount/i,
       );
     });
@@ -313,8 +418,22 @@ describe('Master Audit Hardening Regression Suite', () => {
             items: [{ title: 'Hotel' }],
           },
           serviceItems: [
-            { id: 1, bookingId: 9, partnerId: 10, serviceType: 'hotel', serviceStatus: 'confirmed', currency: 'USD' },
-            { id: 2, bookingId: 9, partnerId: 99, serviceType: 'transfer', serviceStatus: 'pending_confirmation', currency: 'USD' },
+            {
+              id: 1,
+              bookingId: 9,
+              partnerId: 10,
+              serviceType: 'hotel',
+              serviceStatus: 'confirmed',
+              currency: 'USD',
+            },
+            {
+              id: 2,
+              bookingId: 9,
+              partnerId: 99,
+              serviceType: 'transfer',
+              serviceStatus: 'pending_confirmation',
+              currency: 'USD',
+            },
           ],
         },
         10,
@@ -364,7 +483,8 @@ describe('Master Audit Hardening Regression Suite', () => {
       process.env.JWT_ACCESS_SECRET ||= 'test-access-secret-at-least-32-characters-long';
       const handler = createUploadAccessHandler({
         uploadsDir: os.tmpdir(),
-        findPrivateDocument: async (p) => (p === '/uploads/license.pdf' ? { id: 1, ownerUserId: 50 } : null),
+        findPrivateDocument: async (p) =>
+          p === '/uploads/license.pdf' ? { id: 1, ownerUserId: 50 } : null,
       });
 
       const callHandler = (reqPath, authHeader = '') =>
@@ -409,7 +529,14 @@ describe('Master Audit Hardening Regression Suite', () => {
 
   describe('PAY-01 idempotency conflict & CR-01/CR-02 change request rules', () => {
     it('PAY-01 rejects reusing idempotencyKey with a different amount, currency, paymentType, or paymentMethod', async () => {
-      const booking = { id: 1, partnerId: 10, customerId: 20, status: 'confirmed', totalAmount: 500, currency: 'USD' };
+      const booking = {
+        id: 1,
+        partnerId: 10,
+        customerId: 20,
+        status: 'confirmed',
+        totalAmount: 500,
+        currency: 'USD',
+      };
       const existingPayments = [
         {
           id: 1,
@@ -435,7 +562,12 @@ describe('Master Audit Hardening Regression Suite', () => {
           createPendingBookingPayment(
             1,
             99,
-            { amount: 200, currency: 'USD', paymentType: 'deposit', paymentMethod: 'bank_transfer' },
+            {
+              amount: 200,
+              currency: 'USD',
+              paymentType: 'deposit',
+              paymentMethod: 'bank_transfer',
+            },
             { role: 'agency', idempotencyKey: 'idem-key-1', modelsProvider: () => models },
           ),
         /already used with a different payment payload/i,
@@ -456,8 +588,23 @@ describe('Master Audit Hardening Regression Suite', () => {
           _meta: { previousBookingStatus: 'confirmed', previousServiceItemStatus: 'confirmed' },
         },
       };
-      const item = { id: 10, bookingId: 1, partnerId: 7, serviceStatus: 'modification_requested', startDate: '2026-12-10', endDate: '2026-12-15', passengerCount: 2 };
-      const booking = { id: 1, partnerId: 7, customerId: 3, bookingReference: 'BK-1', status: 'modification_requested', totalAmount: 2000 };
+      const item = {
+        id: 10,
+        bookingId: 1,
+        partnerId: 7,
+        serviceStatus: 'modification_requested',
+        startDate: '2026-12-10',
+        endDate: '2026-12-15',
+        passengerCount: 2,
+      };
+      const booking = {
+        id: 1,
+        partnerId: 7,
+        customerId: 3,
+        bookingReference: 'BK-1',
+        status: 'modification_requested',
+        totalAmount: 2000,
+      };
       let updatedItemArgs = null;
       let recordedHistoryMeta = null;
 
@@ -488,11 +635,11 @@ describe('Master Audit Hardening Regression Suite', () => {
         },
       };
 
-      const res = await approveBookingChangeRequest(
-        50,
-        1,
-        { role: 'admin', responseNotes: 'Approved dates', modelsProvider: () => models },
-      );
+      const res = await approveBookingChangeRequest(50, 1, {
+        role: 'admin',
+        responseNotes: 'Approved dates',
+        modelsProvider: () => models,
+      });
       assert.equal(res.bookingStatus, 'confirmed');
       assert.equal(updatedItemArgs?.startDate, '2026-12-20');
       assert.equal(updatedItemArgs?.passengerCount, 4);
@@ -511,7 +658,13 @@ describe('Master Audit Hardening Regression Suite', () => {
         status: 'pending',
         requestedChanges: { _meta: { previousBookingStatus: 'confirmed' } },
       };
-      const booking = { id: 2, partnerId: 7, customerId: 3, bookingReference: 'BK-2', status: 'cancellation_requested' };
+      const booking = {
+        id: 2,
+        partnerId: 7,
+        customerId: 3,
+        bookingReference: 'BK-2',
+        status: 'cancellation_requested',
+      };
       let bookingUpdatePayload = null;
       let commissionUpdatePayload = null;
       const commission = {

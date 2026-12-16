@@ -75,7 +75,13 @@ import { ConversationDetailPage } from '../../../pages/conversation-detail.jsx';
 import { QuotationDetailPage } from '../../../pages/quotation-detail.jsx';
 import { JobsPage } from '../../../pages/jobs.jsx';
 import { JobDetailPage } from '../../../pages/job-detail.jsx';
-import { authApi, travellerQuotationApi, bookingApi, messagingApi, jobApi } from '../../../lib/api.js';
+import {
+  authApi,
+  travellerQuotationApi,
+  bookingApi,
+  messagingApi,
+  jobApi,
+} from '../../../lib/api.js';
 import { ToastProvider } from '../../../components/feedback/ToastProvider.jsx';
 
 const travellerUser = { id: 11, email: 't@example.com', role: 'traveller', status: 'active' };
