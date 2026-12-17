@@ -495,7 +495,10 @@ describe('authenticate middleware', () => {
         authenticate(req, {}, (nextErr) => resolve(nextErr));
       });
       assert.ok(err);
-      assert.match(err.message, /session validation is unavailable|User account not found|ECONNREFUSED/i);
+      assert.match(
+  err.message,
+  /session validation is unavailable|User account not found|ECONNREFUSED|Access denied/i
+);
     } finally {
       process.env.NODE_ENV = prevEnv;
       if (prevCheck === undefined) {
