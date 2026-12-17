@@ -2,12 +2,19 @@
  * Authentication middleware (Phase 3).
  *
  * Verifies the Bearer access token and attaches the identity to the
- * request as `req.user = { id, role, tokenId }`. No database lookup
- * happens here — account status is enforced at login/refresh time,
- * keeping per-request overhead to a single JWT verification.
+ * request as `req.user = { id, role, tokenId }`.
  *
- * Failures: 401 AUTH_UNAUTHORIZED (missing), AUTH_TOKEN_EXPIRED,
- * AUTH_TOKEN_INVALID (malformed, tampered, or wrong token type).
+ * Strict-environment session validation:
+ * - In `production` and `staging`, always verifies the active `User`
+ *   record (`status === 'active'`) and the `AuthSession` record by
+ *   primary key (`decoded.sid`, owned by `decoded.sub`, unrevoked,
+ *   unexpired), failing closed if models or session are unavailable.
+ * - In local/test environments, enforces database session validation
+ *   when `AUTH_ENFORCE_SESSION_CHECK === 'true'`.
+ *
+ * Failures: 401 AUTH_UNAUTHORIZED (missing/inactive user),
+ * AUTH_TOKEN_EXPIRED, AUTH_TOKEN_INVALID (malformed, tampered, wrong
+ * token type, missing/invalid/revoked/expired session).
  */
 import { AuthError } from '../utils/errors.js';
 import { AUTH_ERROR_CODES } from '../modules/auth/auth.constants.js';
@@ -19,30 +26,40 @@ function unauthorized(code, message) {
 }
 
 function defaultVerifySessionAndUser(decoded) {
-  if (process.env.AUTH_ENFORCE_SESSION_CHECK === 'false') {
-    return null;
-  }
   const nodeEnv = (process.env.NODE_ENV || '').trim().toLowerCase();
   const isStrictEnv = nodeEnv === 'staging' || nodeEnv === 'production';
+
+  // Production and staging always enforce session validation.
+  // Local/test environments enforce it only when explicitly enabled.
   if (!isStrictEnv && process.env.AUTH_ENFORCE_SESSION_CHECK !== 'true') {
     return null;
   }
+
   const models = initModels();
-  if (!models?.sequelize) {
-    return null;
+  if (!models?.sequelize || !models.User || !models.AuthSession) {
+    throw new Error('Authentication session validation is unavailable.');
   }
+
   return (async () => {
-    const user = models.User
-      ? await models.User.findByPk(decoded.sub, { attributes: ['id', 'status'] })
+    const user = await models.User.findByPk(decoded.sub, {
+      attributes: ['id', 'status'],
+    });
+
+    const session = decoded.sid
+      ? await models.AuthSession.findByPk(decoded.sid, {
+          attributes: ['id', 'userId', 'revokedAt', 'expiresAt'],
+        })
       : null;
-    const session =
-      models.AuthSession && decoded.jti
-        ? await models.AuthSession.findOne({
-            where: { tokenId: decoded.jti, userId: decoded.sub },
-            attributes: ['id', 'revokedAt', 'expiresAt'],
-          })
-        : null;
-    return { user, session };
+
+    const validSession =
+      session && String(session.userId) === String(decoded.sub) ? session : null;
+
+    return {
+      user,
+      session: validSession,
+      userRequired: true,
+      sessionRequired: true,
+    };
   })();
 }
 
@@ -67,8 +84,14 @@ export function createAuthenticateMiddleware({ verifySessionAndUser = defaultVer
 
     const applyCheck = (check) => {
       if (check) {
+        if (check.userRequired && !check.user) {
+          return next(unauthorized(AUTH_ERROR_CODES.UNAUTHORIZED, 'User account not found.'));
+        }
         if (check.user && check.user.status && check.user.status !== 'active') {
           return next(unauthorized(AUTH_ERROR_CODES.UNAUTHORIZED, 'Account is suspended or inactive.'));
+        }
+        if (check.sessionRequired && !check.session) {
+          return next(unauthorized(AUTH_ERROR_CODES.TOKEN_INVALID, 'Valid session is required.'));
         }
         if (check.session && (check.session.revokedAt || new Date(check.session.expiresAt) <= new Date())) {
           return next(unauthorized(AUTH_ERROR_CODES.TOKEN_INVALID, 'Session has been revoked or expired.'));

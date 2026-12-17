@@ -38,7 +38,11 @@ import {
 } from '../../src/modules/auth/auth.validation.js';
 import { AUTH_ROLES } from '../../src/modules/auth/auth.constants.js';
 import { authorize } from '../../src/middleware/authorize.js';
-import { authenticate, optionalAuthenticate } from '../../src/middleware/authenticate.js';
+import {
+  authenticate,
+  optionalAuthenticate,
+  createAuthenticateMiddleware,
+} from '../../src/middleware/authenticate.js';
 import {
   createAuthRateLimiter,
   createQuotationRateLimiter,
@@ -98,6 +102,17 @@ describe('JWT access tokens', () => {
     assert.ok(decoded.exp);
     assert.strictEqual(decoded.password, undefined);
     assert.strictEqual(decoded.passwordHash, undefined);
+    assert.strictEqual(decoded.sid, undefined);
+  });
+
+  test('access token embeds sid claim when sessionId is provided', () => {
+    const token = signAccessToken(user, 987);
+    const decoded = verifyAccessToken(token);
+    assert.strictEqual(decoded.sub, 42);
+    assert.strictEqual(decoded.role, 'traveller');
+    assert.strictEqual(decoded.type, 'access');
+    assert.strictEqual(decoded.sid, 987);
+    assert.ok(decoded.jti);
   });
 
   test('access token expires after its configured lifetime', async () => {
@@ -398,6 +413,147 @@ describe('authenticate middleware', () => {
     assert.ok(nextErr);
     assert.strictEqual(nextErr.statusCode, 401);
     assert.strictEqual(nextErr.code, 'AUTH_TOKEN_EXPIRED');
+  });
+
+  test('strict session validation rejects missing user, inactive user, missing/revoked/expired session, and accepts valid session', async () => {
+    const tokenWithSid = signAccessToken({ id: 42, role: 'admin' }, 555);
+    const runMw = async (verifySessionAndUser, token = tokenWithSid) => {
+      const mw = createAuthenticateMiddleware({ verifySessionAndUser });
+      const req = { get: () => `Bearer ${token}` };
+      return new Promise((resolve) => {
+        mw(req, {}, (err) => resolve({ err, user: req.user }));
+      });
+    };
+
+    const missingUser = await runMw(async () => ({
+      user: null,
+      session: { id: 555, userId: 42, revokedAt: null, expiresAt: new Date(Date.now() + 60_000) },
+      userRequired: true,
+      sessionRequired: true,
+    }));
+    assert.strictEqual(missingUser.err?.statusCode, 401);
+    assert.strictEqual(missingUser.err?.code, 'AUTH_UNAUTHORIZED');
+
+    const inactiveUser = await runMw(async () => ({
+      user: { id: 42, status: 'suspended' },
+      session: { id: 555, userId: 42, revokedAt: null, expiresAt: new Date(Date.now() + 60_000) },
+      userRequired: true,
+      sessionRequired: true,
+    }));
+    assert.strictEqual(inactiveUser.err?.statusCode, 401);
+    assert.strictEqual(inactiveUser.err?.code, 'AUTH_UNAUTHORIZED');
+
+    const missingSession = await runMw(async () => ({
+      user: { id: 42, status: 'active' },
+      session: null,
+      userRequired: true,
+      sessionRequired: true,
+    }));
+    assert.strictEqual(missingSession.err?.statusCode, 401);
+    assert.strictEqual(missingSession.err?.code, 'AUTH_TOKEN_INVALID');
+
+    const revokedSession = await runMw(async () => ({
+      user: { id: 42, status: 'active' },
+      session: { id: 555, userId: 42, revokedAt: new Date(), expiresAt: new Date(Date.now() + 60_000) },
+      userRequired: true,
+      sessionRequired: true,
+    }));
+    assert.strictEqual(revokedSession.err?.statusCode, 401);
+    assert.strictEqual(revokedSession.err?.code, 'AUTH_TOKEN_INVALID');
+
+    const expiredSession = await runMw(async () => ({
+      user: { id: 42, status: 'active' },
+      session: { id: 555, userId: 42, revokedAt: null, expiresAt: new Date(Date.now() - 1000) },
+      userRequired: true,
+      sessionRequired: true,
+    }));
+    assert.strictEqual(expiredSession.err?.statusCode, 401);
+    assert.strictEqual(expiredSession.err?.code, 'AUTH_TOKEN_INVALID');
+
+    const valid = await runMw(async () => ({
+      user: { id: 42, status: 'active' },
+      session: { id: 555, userId: 42, revokedAt: null, expiresAt: new Date(Date.now() + 60_000) },
+      userRequired: true,
+      sessionRequired: true,
+    }));
+    assert.strictEqual(valid.err, undefined);
+    assert.strictEqual(valid.user.id, 42);
+    assert.strictEqual(valid.user.role, 'admin');
+  });
+
+  test('production mode ignores AUTH_ENFORCE_SESSION_CHECK=false and fails closed if DB models are unavailable', async () => {
+    const prevEnv = process.env.NODE_ENV;
+    const prevCheck = process.env.AUTH_ENFORCE_SESSION_CHECK;
+    const token = signAccessToken({ id: 42, role: 'admin' }, 555);
+    const req = { get: () => `Bearer ${token}` };
+
+    try {
+      process.env.NODE_ENV = 'production';
+      process.env.AUTH_ENFORCE_SESSION_CHECK = 'false';
+
+      const err = await new Promise((resolve) => {
+        authenticate(req, {}, (nextErr) => resolve(nextErr));
+      });
+      assert.ok(err);
+      assert.match(err.message, /session validation is unavailable|User account not found|ECONNREFUSED/i);
+    } finally {
+      process.env.NODE_ENV = prevEnv;
+      if (prevCheck === undefined) {
+        delete process.env.AUTH_ENFORCE_SESSION_CHECK;
+      } else {
+        process.env.AUTH_ENFORCE_SESSION_CHECK = prevCheck;
+      }
+    }
+  });
+
+  test('rejects a session belonging to another user (sub=42, sid=555, session.userId=99) with 401 AUTH_TOKEN_INVALID', async () => {
+    const token = signAccessToken({ id: 42, role: 'admin' }, 555);
+    const mw = createAuthenticateMiddleware({
+      verifySessionAndUser: async (decoded) => {
+        const session = {
+          id: 555,
+          userId: 99,
+          revokedAt: null,
+          expiresAt: new Date(Date.now() + 60_000),
+        };
+        const validSession =
+          session && String(session.userId) === String(decoded.sub) ? session : null;
+        return {
+          user: { id: 42, status: 'active' },
+          session: validSession,
+          userRequired: true,
+          sessionRequired: true,
+        };
+      },
+    });
+    const req = { get: () => `Bearer ${token}` };
+    const result = await new Promise((resolve) => {
+      mw(req, {}, (err) => resolve({ err, user: req.user }));
+    });
+    assert.strictEqual(result.err?.statusCode, 401);
+    assert.strictEqual(result.err?.code, 'AUTH_TOKEN_INVALID');
+    assert.strictEqual(result.user, undefined);
+  });
+
+  test('rejects an access token without sid when strict session validation is enforced (401 AUTH_TOKEN_INVALID)', async () => {
+    const tokenWithoutSid = signAccessToken({ id: 42, role: 'admin' });
+    const mw = createAuthenticateMiddleware({
+      verifySessionAndUser: async (decoded) => ({
+        user: { id: 42, status: 'active' },
+        session: decoded.sid
+          ? { id: decoded.sid, userId: decoded.sub, revokedAt: null, expiresAt: new Date(Date.now() + 60_000) }
+          : null,
+        userRequired: true,
+        sessionRequired: true,
+      }),
+    });
+    const req = { get: () => `Bearer ${tokenWithoutSid}` };
+    const result = await new Promise((resolve) => {
+      mw(req, {}, (err) => resolve({ err, user: req.user }));
+    });
+    assert.strictEqual(result.err?.statusCode, 401);
+    assert.strictEqual(result.err?.code, 'AUTH_TOKEN_INVALID');
+    assert.strictEqual(result.user, undefined);
   });
 });
 

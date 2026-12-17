@@ -2,7 +2,7 @@
  * JWT utilities (Phase 3).
  *
  * Access tokens are short-lived and carry only authorization claims:
- * `{ sub, role, type: 'access', jti }`. Refresh tokens carry
+ * `{ sub, role, type: 'access', sid?, jti }`. Refresh tokens carry
  * `{ sub, type: 'refresh', sid, jti }` where `sid` is the server-side
  * session id. No passwords, hashes, or profile data ever enter a JWT.
  */
@@ -19,12 +19,13 @@ function requireSecret(secret, name) {
   return secret;
 }
 
-export function signAccessToken(user) {
+export function signAccessToken(user, sessionId = null) {
   const config = getAuthConfig();
   const payload = {
     sub: user.id,
     role: user.role,
     type: 'access',
+    ...(sessionId ? { sid: sessionId } : {}),
     jti: newTokenId(),
   };
   return jwt.sign(payload, requireSecret(config.accessSecret, 'JWT_ACCESS_SECRET'), {

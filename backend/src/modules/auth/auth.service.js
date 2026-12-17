@@ -125,7 +125,11 @@ async function issueSession(
   const refreshToken = signRefreshToken({ userId: user.id, sessionId: session.id });
   await session.update({ tokenHash: sha256Hex(refreshToken) }, { transaction });
 
-  return { session, refreshToken, accessToken: signAccessToken(user) };
+  return {
+    session,
+    refreshToken,
+    accessToken: signAccessToken(user, session.id),
+  };
 }
 
 async function publicUserWithProfile(user, { registry = null } = {}) {
