@@ -21,18 +21,32 @@ export function EmailVerificationModal({
   role = 'traveller',
   authApi,
   onVerified,
+  autoSendOnOpen = false,
 }) {
   const { t } = useI18n();
 
   const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState('');
   const [loading, setLoading] = useState(false);
+  const [sendingInitial, setSendingInitial] = useState(false);
+  const [otpSent, setOtpSent] = useState(!autoSendOnOpen);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState('');
-  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
+  const [cooldown, setCooldown] = useState(autoSendOnOpen ? 0 : RESEND_COOLDOWN_SECONDS);
   const [success, setSuccess] = useState(false);
 
   const timerRef = useRef(null);
+  const inFlightSendRef = useRef(false);
+  const lastSentAtRef = useRef(0);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (initialEmail) {
@@ -40,15 +54,10 @@ export function EmailVerificationModal({
     }
   }, [initialEmail]);
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, []);
-
-  const startCooldown = () => {
-    setCooldown(RESEND_COOLDOWN_SECONDS);
+  const startCooldown = (initialSeconds = RESEND_COOLDOWN_SECONDS) => {
+    setCooldown(initialSeconds);
     if (timerRef.current) clearInterval(timerRef.current);
+    if (initialSeconds <= 0) return;
     timerRef.current = setInterval(() => {
       setCooldown((prev) => {
         if (prev <= 1) {
@@ -61,13 +70,70 @@ export function EmailVerificationModal({
   };
 
   useEffect(() => {
-    if (isOpen) {
-      setOtp('');
-      setError('');
-      setSuccess(false);
-      startCooldown();
+    if (!isOpen) return;
+
+    setOtp('');
+    setError('');
+    setSuccess(false);
+
+    if (!autoSendOnOpen) {
+      setSendingInitial(false);
+      setOtpSent(true);
+      startCooldown(RESEND_COOLDOWN_SECONDS);
+      return;
     }
-  }, [isOpen]);
+
+    const targetEmail = (initialEmail || email || '').trim();
+    const elapsedSec = lastSentAtRef.current
+      ? Math.floor((Date.now() - lastSentAtRef.current) / 1000)
+      : RESEND_COOLDOWN_SECONDS;
+
+    if (lastSentAtRef.current && elapsedSec < RESEND_COOLDOWN_SECONDS) {
+      setSendingInitial(false);
+      setOtpSent(true);
+      startCooldown(RESEND_COOLDOWN_SECONDS - elapsedSec);
+      return;
+    }
+
+    const sendFn = authApi?.resendVerification || authApi?.sendVerificationOtp;
+    if (!sendFn || !targetEmail || inFlightSendRef.current) {
+      return;
+    }
+
+    inFlightSendRef.current = true;
+    setSendingInitial(true);
+    setOtpSent(false);
+    setCooldown(0);
+
+    Promise.resolve(sendFn({ email: targetEmail }))
+      .then(() => {
+        if (!isMountedRef.current) return;
+        lastSentAtRef.current = Date.now();
+        setOtpSent(true);
+        startCooldown(RESEND_COOLDOWN_SECONDS);
+      })
+      .catch((err) => {
+        if (!isMountedRef.current) return;
+        const isCooldownError =
+          err?.code === 'AUTH_OTP_COOLDOWN' || err?.status === 429 || err?.statusCode === 429;
+        if (isCooldownError) {
+          setOtpSent(true);
+          startCooldown(RESEND_COOLDOWN_SECONDS);
+        } else {
+          setOtpSent(false);
+          setCooldown(0);
+        }
+        setError(
+          err?.message || t('auth.sendFailed', 'Failed to send verification code. Please try again.'),
+        );
+      })
+      .finally(() => {
+        inFlightSendRef.current = false;
+        if (isMountedRef.current) {
+          setSendingInitial(false);
+        }
+      });
+  }, [isOpen, autoSendOnOpen]);
 
   const handleVerifyOtp = async (e) => {
     e?.preventDefault();
@@ -99,7 +165,8 @@ export function EmailVerificationModal({
   };
 
   const handleResend = async () => {
-    if (cooldown > 0 || resending) return;
+    if (cooldown > 0 || resending || sendingInitial || inFlightSendRef.current) return;
+    inFlightSendRef.current = true;
     setResending(true);
     setError('');
 
@@ -109,10 +176,13 @@ export function EmailVerificationModal({
       } else if (authApi?.sendVerificationOtp) {
         await authApi.sendVerificationOtp({ email: email.trim() });
       }
-      startCooldown();
+      lastSentAtRef.current = Date.now();
+      setOtpSent(true);
+      startCooldown(RESEND_COOLDOWN_SECONDS);
     } catch (err) {
       setError(err?.message || t('auth.resendFailed', 'Failed to resend code. Please try again.'));
     } finally {
+      inFlightSendRef.current = false;
       setResending(false);
     }
   };
@@ -246,10 +316,20 @@ export function EmailVerificationModal({
           ) : (
             <form onSubmit={handleVerifyOtp}>
               <p style={{ margin: '0 0 16px', fontSize: '14px', color: '#475569', lineHeight: 1.6 }}>
-                {t(
-                  'auth.otpSentNotice',
-                  'We sent a 6-digit verification code to your email. Enter it below to confirm your address:',
-                )}
+                {sendingInitial
+                  ? t(
+                      'auth.otpSendingNotice',
+                      'Sending a 6-digit verification code to your email...',
+                    )
+                  : otpSent
+                    ? t(
+                        'auth.otpSentNotice',
+                        'We sent a 6-digit verification code to your email. Enter it below to confirm your address:',
+                      )
+                    : t(
+                        'auth.otpSendFailedNotice',
+                        'Enter your 6-digit verification code below or request a new code:',
+                      )}
               </p>
 
               {email && (
@@ -363,18 +443,18 @@ export function EmailVerificationModal({
                 <button
                   type="button"
                   onClick={handleResend}
-                  disabled={cooldown > 0 || resending}
+                  disabled={cooldown > 0 || resending || sendingInitial}
                   style={{
                     background: 'none',
                     border: 'none',
                     fontSize: '13px',
-                    color: cooldown > 0 ? '#94A3B8' : '#147D33',
+                    color: cooldown > 0 || sendingInitial ? '#94A3B8' : '#147D33',
                     fontWeight: 600,
-                    cursor: cooldown > 0 || resending ? 'not-allowed' : 'pointer',
-                    textDecoration: cooldown > 0 ? 'none' : 'underline',
+                    cursor: cooldown > 0 || resending || sendingInitial ? 'not-allowed' : 'pointer',
+                    textDecoration: cooldown > 0 || sendingInitial ? 'none' : 'underline',
                   }}
                 >
-                  {resending
+                  {sendingInitial || resending
                     ? t('common.sending', 'Sending...')
                     : cooldown > 0
                       ? `${t('auth.resendCodeIn', 'Resend code in')} ${cooldown}s`

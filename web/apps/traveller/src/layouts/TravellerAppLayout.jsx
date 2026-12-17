@@ -170,7 +170,9 @@ export function TravellerAppLayout({ children }) {
               </div>
               <button
                 type="button"
-                onClick={() => setVerifyModalOpen(true)}
+                onClick={() => {
+                  if (!verifyModalOpen) setVerifyModalOpen(true);
+                }}
                 style={{
                   background: '#d97706',
                   color: '#ffffff',
@@ -204,6 +206,7 @@ export function TravellerAppLayout({ children }) {
             email={user?.email || ''}
             role="traveller"
             authApi={apiModule?.authApi}
+            autoSendOnOpen
             onClose={() => setVerifyModalOpen(false)}
             onVerified={() => {
               updateUser?.({ isEmailVerified: true });

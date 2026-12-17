@@ -9,6 +9,7 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { EmailVerificationModal } from '@troublefree/ui';
 
 import { AuthProvider } from '../AuthContext.jsx';
 import { useAuth } from '../auth-context.js';
@@ -329,5 +330,157 @@ describe('google login button', () => {
     await waitFor(() =>
       expect(screen.getByText(/Signed in as ada@example.com/)).toBeInTheDocument(),
     );
+  });
+});
+
+describe('email verification modal OTP flow', () => {
+  test('autoSendOnOpen triggers resendVerification on open, shows sending state, starts cooldown after success, and verifies OTP', async () => {
+    const user = userEvent.setup({ delay: null });
+    let resolveSend;
+    const mockAuthApi = {
+      resendVerification: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveSend = resolve;
+          }),
+      ),
+      verifyEmail: vi.fn().mockResolvedValue({ user: { ...travellerUser, isEmailVerified: true } }),
+    };
+    const onVerified = vi.fn();
+
+    render(
+      <EmailVerificationModal
+        isOpen
+        email="ada@example.com"
+        role="traveller"
+        authApi={mockAuthApi}
+        autoSendOnOpen
+        onVerified={onVerified}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(mockAuthApi.resendVerification).toHaveBeenCalledTimes(1);
+    expect(mockAuthApi.resendVerification).toHaveBeenCalledWith({ email: 'ada@example.com' });
+    expect(
+      screen.getByText('Sending a 6-digit verification code to your email...'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/We sent a 6-digit verification code/)).not.toBeInTheDocument();
+
+    resolveSend({ success: true });
+
+    await waitFor(() =>
+      expect(screen.getByText(/We sent a 6-digit verification code to your email/)).toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: /Resend code in 60s/i })).toBeDisabled();
+
+    await user.type(screen.getByLabelText(/6-Digit Verification Code/i), '123456');
+    await user.click(screen.getByRole('button', { name: 'Verify Email' }));
+
+    await waitFor(() =>
+      expect(mockAuthApi.verifyEmail).toHaveBeenCalledWith({
+        email: 'ada@example.com',
+        otp: '123456',
+      }),
+    );
+    expect(onVerified).toHaveBeenCalled();
+    expect(screen.getByText('Email Verified Successfully!')).toBeInTheDocument();
+  });
+
+  test('provider failure shows error instead of false success and allows immediate retry', async () => {
+    const user = userEvent.setup({ delay: null });
+    const mockAuthApi = {
+      resendVerification: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('Email service temporarily unavailable'))
+        .mockResolvedValueOnce({ success: true }),
+      verifyEmail: vi.fn(),
+    };
+
+    render(
+      <EmailVerificationModal
+        isOpen
+        email="ada@example.com"
+        role="traveller"
+        authApi={mockAuthApi}
+        autoSendOnOpen
+        onVerified={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('Email service temporarily unavailable'),
+    );
+    expect(screen.queryByText(/We sent a 6-digit verification code/)).not.toBeInTheDocument();
+
+    const retryBtn = screen.getByRole('button', { name: /Resend code/i });
+    expect(retryBtn).toBeEnabled();
+
+    await user.click(retryBtn);
+    await waitFor(() => expect(mockAuthApi.resendVerification).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.getByText(/We sent a 6-digit verification code to your email/)).toBeInTheDocument(),
+    );
+  });
+
+  test('closing and reopening within cooldown does not duplicate OTP requests, and autoSendOnOpen=false skips initial send', async () => {
+    const mockAuthApi = {
+      resendVerification: vi.fn().mockResolvedValue({ success: true }),
+      verifyEmail: vi.fn(),
+    };
+
+    const { rerender } = render(
+      <EmailVerificationModal
+        isOpen
+        email="ada@example.com"
+        role="traveller"
+        authApi={mockAuthApi}
+        autoSendOnOpen
+        onVerified={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => expect(mockAuthApi.resendVerification).toHaveBeenCalledTimes(1));
+
+    rerender(
+      <EmailVerificationModal
+        isOpen={false}
+        email="ada@example.com"
+        role="traveller"
+        authApi={mockAuthApi}
+        autoSendOnOpen
+        onVerified={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    rerender(
+      <EmailVerificationModal
+        isOpen
+        email="ada@example.com"
+        role="traveller"
+        authApi={mockAuthApi}
+        autoSendOnOpen
+        onVerified={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(mockAuthApi.resendVerification).toHaveBeenCalledTimes(1);
+
+    const registerMockApi = { resendVerification: vi.fn(), verifyEmail: vi.fn() };
+    render(
+      <EmailVerificationModal
+        isOpen
+        email="new@example.com"
+        role="traveller"
+        authApi={registerMockApi}
+        autoSendOnOpen={false}
+        onVerified={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(registerMockApi.resendVerification).not.toHaveBeenCalled();
   });
 });

@@ -657,6 +657,7 @@ export function AgencyAppLayout({ children, activeItem = null, unreadRequestsCou
         email={user?.email || ''}
         role="agency"
         authApi={apiModule?.authApi}
+        autoSendOnOpen
         onClose={() => setEmailVerifyModalOpen(false)}
         onVerified={() => {
           updateUser?.({ isEmailVerified: true });
