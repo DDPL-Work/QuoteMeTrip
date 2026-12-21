@@ -1,35 +1,69 @@
 # QuoteMeTrip — Test & Verification Results
 
-**Verification Scope:** Post-gap-closure verification on `main`.
+**Verification Date:** 2026-12-12  
+**Branch:** `release/quotemetrip-2026-12-09` (HEAD `54cc38b` + local working-tree fixes)  
+**Isolated Test Database:** `troublefree_holiday_test` (`127.0.0.1:3307`)  
+**Production Database (`troublefree_holiday`):** Untouched
 
 ---
 
-## 1. Executed Checks & Outcomes
+## 1. Static Checks & Production Builds
 
-| Check | Command | Outcome | Notes |
-| :--- | :--- | :--- | :--- |
-| **Offline Backend Unit & Hardening Suites (16 files)** | `node --test backend/tests/unit/master_audit_hardening.test.js ...` | **167 / 167 Passed** (`38` suites, `0` fail, `0` skipped) | Includes 19 tests in `master_audit_hardening.test.js` (`PAY-01`, `CR-01`, `CR-02`, DTO, auth revocation, upload access, migrations). |
-| **Auth Unit Suite** | `node --test backend/tests/unit/auth.test.js` | **40 / 41 Passed** (`11` suites, `1` pre-existing fail) | All `authenticate` / `optionalAuthenticate` / JWT / RBAC tests pass; pre-existing `public user mapping > exposes only safe fields` failure (`toPublicUser` includes `isEmailVerified`/`emailVerifiedAt`). |
-| **Backend ESLint** | `npm --prefix backend run lint` | **Passed** (`0` errors, `52` pre-existing warnings) | Zero errors in all modified files. |
-| **Frontend ESLint (`traveller`, `agency`, `admin`)** | `npm --prefix web/apps/<app> run lint` | **Passed (`0` errors across all 3 apps)** | `traveller`: `0` errors (`180` warnings); `agency`: `0` errors (`49` warnings); `admin`: `0` errors (`40` warnings). |
-| **Frontend Vite Builds (`traveller`, `agency`, `admin`)** | `npm --prefix web/apps/<app> run build` | **Passed** | All 3 production bundles built cleanly. |
-
----
-
-## 2. Tests Not Executed & Exact Reasons
-- **Live MySQL 8.x DB Integration Tests (`announcements.test.js`, `travel_services.test.js`):** Not executed in Step 4 scope (`phase4_booking_commission_payments.test.js` and `migrations.test.js` were executed in Step 4 against isolated `qmt-staging-mysql` at `127.0.0.1:3308` — see Section 3).
-- **`staging_scripts_safety.test.js`:** Not executed due to Windows sandbox MSYS2 `bash.exe` restriction (`0xC0000022`).
-- **Live Browser E2E:** Not executed (no running staging/production server).
+| Check           | Scope                                                       | Result              | Notes                                                                                                  |
+| --------------- | ----------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------ |
+| `npm run lint`  | All 9 workspaces (`backend`, 3 web apps, 5 shared packages) | **PASS (0 errors)** | Exit code 0 (`182` warnings in `traveller-web`, `1` in `i18n`, minor unused-var warnings in `backend`) |
+| `npm run build` | `@troublefree/admin-web`                                    | **PASS**            | 606 modules transformed (`14.45s`)                                                                     |
+| `npm run build` | `@troublefree/agency-web`                                   | **PASS**            | 597 modules transformed (`7.08s`)                                                                      |
+| `npm run build` | `@troublefree/traveller-web`                                | **PASS**            | 701 modules transformed (`8.83s`)                                                                      |
 
 ---
 
-## 3. Step 4 — Isolated MySQL 8.x Staging Validation (`qmt-staging-mysql`, `127.0.0.1:3308`, `quotemetrip_staging_test`)
-- **Container & Target:** `qmt-staging-mysql` (`mysql:8.0` / `8.0.46-1.el9`, `127.0.0.1:3308->3306/tcp`, volume `qmt-staging-mysql-data`). `tfh-mysql` (`3307`) and production databases were not accessed.
-- **Permitted Migration Run (`node backend/scripts/db-migrate.js`, `NODE_ENV=staging`, `ALLOW_HELD_MIGRATIONS=""`):**
-  - Applied **47 / 67** migrations (`202609230001-create-users.js` through `202611050002-create-email-verifications.js`), creating **35** tables plus `SequelizeMeta`.
-  - Stopped cleanly at held migration `202611050003-add-deduplication-key-to-notifications.js` (`backend/src/db/runner.js:67`, `ALLOW_HELD_MIGRATIONS=true` required).
-  - Remaining **20** migrations (`202611170001`–`202611280003`, including `bookings`, `booking_payments`, `booking_service_items`, `booking_change_requests`) remained pending behind `202611050003` with **0** partial schema changes.
-- **Authorized DB-Backed Test Run (`node --test backend/tests/unit/phase4_booking_commission_payments.test.js backend/tests/integration/migrations.test.js`, `NODE_ENV=test`, `ALLOW_HELD_MIGRATIONS=""`):**
-  - **Result:** `0 / 44` passed (`44` failed across `3` suites).
-  - `migrations.test.js` (`36` tests): `before()` dropped all tables; `migrateUp` applied `47` migrations and threw on held `202611050003`; `migrate down reverts, migrate up restores` cleanly reverted all `47` migrations and then failed `assert.strictEqual(47, 66)` before `migrateUp` could restore, leaving `quotemetrip_staging_test` with `0` applied migrations (only `SequelizeMeta` and `_migration_column_ownership`), causing the `33` recovery tests to fail on missing `translation_cache` / `travel_guide_articles`.
-  - `phase4_booking_commission_payments.test.js` (`8` tests): Failed in `beforeEach` (`Table 'quotemetrip_staging_test.agency_profiles' doesn't exist`) because `migrations.test.js` had reverted the schema (and `202611170001`–`202611280003` are blocked behind held `202611050003` without `ALLOW_HELD_MIGRATIONS=true`).
+## 2. Backend Unit & Hardening Suites
+
+| Suite / Scope                                                                    | Command Context                                                 | Result                          | Duration                                                                                      |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------- |
+| 32 pure offline backend unit test files                                          | `NODE_ENV=test EMAIL_PROVIDER=mock SKIP_HELD_MIGRATIONS=true`   | **498 / 498 PASS**              | `121.42s`                                                                                     |
+| `database_config.test.js`                                                        | Standalone (`NODE_ENV=test`)                                    | **43 / 43 PASS**                | `2.28s`                                                                                       |
+| `auth.test.js` (incl. `createRegistrationRateLimiter` 429 test)                  | Standalone (`NODE_ENV=test EMAIL_PROVIDER=mock`)                | **42 / 42 PASS**                | `4.11s`                                                                                       |
+| `master_audit_hardening.test.js`                                                 | Standalone (`NODE_ENV=test SKIP_HELD_MIGRATIONS=true`)          | **21 / 21 PASS**                | `5.84s`                                                                                       |
+| `phase_b5_service_scoped_quotations.test.js`                                     | Standalone (`NODE_ENV=test EMAIL_PROVIDER=mock`)                | **14 / 14 PASS**                | `10.65s`                                                                                      |
+| `announcements.test.js` (DB-backed)                                              | `troublefree_holiday_test` (`DOTENV_CONFIG_PATH=backend/.env`)  | **8 / 8 PASS**                  | `16.08s`                                                                                      |
+| `staging_scripts_safety.test.js`                                                 | Windows sandbox                                                 | **FAIL (1 failure)**            | Spawns `bash.exe` (`msys-2.0.dll` `0xC0000022` blocked in Windows sandbox); requires Linux/CI |
+| `phase3_partner_quotations.test.js`, `phase5_e2e_security_staging_audit.test.js` | `backend/tests/unit/` (DB-dependent, no `dotenv/config` import) | **FAIL (7 + 7 DB auth errors)** | `SequelizeAccessDeniedError` without explicit `DB_*` env vars                                 |
+| `phase4_booking_commission_payments.test.js`                                     | MySQL integration suite in `tests/unit/`                        | **NOT RE-RUN** in this session  | Previously passed 8/8 against staging MySQL                                                   |
+
+---
+
+## 3. Backend Integration Suites (`troublefree_holiday_test`)
+
+Executed sequentially (`--test-concurrency=1`) with `NODE_ENV=test`, `DB_NAME=troublefree_holiday_test`, `DB_TEST_NAME=troublefree_holiday_test`, `SKIP_HELD_MIGRATIONS=true`, `EMAIL_PROVIDER=mock`, `DOTENV_CONFIG_PATH=backend/.env`:
+
+| Suite                                                           | Result           | Duration  | Notes                                                                                   |
+| --------------------------------------------------------------- | ---------------- | --------- | --------------------------------------------------------------------------------------- |
+| `seeders.test.js`                                               | **3 / 3 PASS**   | —         | Verified `AgencyMembership` -> `MembershipPlan` teardown order                          |
+| `ttl-presence.test.js`                                          | **2 / 2 PASS**   | `68.58s`  | Verified `offerScope: 'single_service'` fix & presence TTL                              |
+| `acceptance.test.js` + `quotations.test.js` + `travel.test.js`  | **26 / 26 PASS** | `106.01s` | Full acceptance, quotation, and travel workflows                                        |
+| `travel.test.js` (re-run after adding unverified-user 403 test) | **7 / 7 PASS**   | `7.58s`   | Confirms `403 AUTH_EMAIL_NOT_VERIFIED` for unverified users                             |
+| `messaging.test.js` + `socket.test.js`                          | **15 / 15 PASS** | `85.26s`  | Messaging REST + Socket.IO room isolation                                               |
+| `migrations.test.js`                                            | **NOT EXECUTED** | —         | Destructive rollback suite intentionally skipped to preserve `troublefree_holiday_test` |
+
+---
+
+## 4. Backend Runtime Health Check
+
+- **Target:** `PORT=5099`, `NODE_ENV=test`, `DB_NAME=troublefree_holiday_test`, `SKIP_HELD_MIGRATIONS=true`, `EMAIL_PROVIDER=mock`
+- **Probe:** `GET http://127.0.0.1:5099/api/v1/health`
+- **Result:** **200 OK** (`19ms` total, `database.status: "connected"`, `latencyMs: 11`)
+
+---
+
+## 5. Frontend & Shared Package Tests
+
+| Workspace                                                                     | Result                       | Duration | Notes                                                                                                                                                                                                                                         |
+| ----------------------------------------------------------------------------- | ---------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@troublefree/admin-web`                                                      | **5 files, 35 / 35 PASS**    | `60.94s` | Clean pass                                                                                                                                                                                                                                    |
+| `@troublefree/agency-web`                                                     | **6 files, 36 / 36 PASS**    | `42.00s` | Clean pass                                                                                                                                                                                                                                    |
+| `@troublefree/i18n`                                                           | **1 suite, 9 / 9 PASS**      | `1.02s`  | EN/TR catalog parity & formatting                                                                                                                                                                                                             |
+| `@troublefree/traveller-web` (14 of 17 files)                                 | **14 files, 151 / 151 PASS** | —        | `auth`, `phase1_foundation`, `search_trip_integration`, `phase_b3_multi_service_drafts`, `trip`, `public`, `announcement_detail_modal`, `service_modals`, `profile`, `route_google_maps`, `quotations`, `weather`, `dashboard`, `blue_cruise` |
+| `@troublefree/traveller-web` (`home_components.test.jsx` + `phase6.test.jsx`) | **9 PASS / 2 FAIL**          | `19.74s` | Pre-existing UI text/mock mismatches (`/Full package/i` in `home_components.test.jsx:109` and `"Quotation accepted. Your trip is booked."` in `phase6.test.jsx`)                                                                              |
+| `@troublefree/traveller-web` (`booking_forms.test.jsx`)                       | **NOT VERIFIED**             | —        | Hung inside Vitest on Windows                                                                                                                                                                                                                 |

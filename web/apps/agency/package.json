@@ -16,7 +16,7 @@
     "@troublefree/i18n": "*",
     "@troublefree/types": "*",
     "@troublefree/ui": "*",
-    "firebase": "^12.19.0",
+    "firebase": "^13.5.1",
     "framer-motion": "^13.4.5",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -36,7 +36,7 @@
     "eslint-plugin-react-refresh": "^0.4.12",
     "globals": "^15.9.0",
     "jsdom": "^30.1.1",
-    "vite": "^5.4.8",
-    "vitest": "^2.1.9"
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12"
   }
 }

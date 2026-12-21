@@ -15,14 +15,13 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { DataTypes } from 'sequelize';
+import { isLoopbackHost } from '../config/database.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
 const SEEDERS_DIR = path.join(__dirname, 'seeders');
 const META_TABLE = 'SequelizeMeta';
-export const HELD_MIGRATIONS = new Set([
-  '202611050003-add-deduplication-key-to-notifications.js',
-]);
+export const HELD_MIGRATIONS = new Set(['202611050003-add-deduplication-key-to-notifications.js']);
 
 async function listModules(dir) {
   const entries = await fs.readdir(dir);
@@ -64,7 +63,8 @@ export async function migrateUp(
   const queryInterface = sequelize.getQueryInterface();
   const { Sequelize } = await import('sequelize');
   const done = [];
-  const canSkipHeldInTest = skipHeldMigrations && process.env.NODE_ENV === 'test' && !allowHeldMigrations;
+  const canSkipHeldInTest =
+    skipHeldMigrations && process.env.NODE_ENV === 'test' && !allowHeldMigrations;
 
   for (const name of await listModules(MIGRATIONS_DIR)) {
     if (applied.has(name)) {
@@ -72,7 +72,9 @@ export async function migrateUp(
     }
     if (HELD_MIGRATIONS.has(name) && !allowHeldMigrations) {
       if (canSkipHeldInTest) {
-        console.warn(`[Migration Runner] Skipping held migration "${name}" (NODE_ENV=test, SKIP_HELD_MIGRATIONS=true).`);
+        console.warn(
+          `[Migration Runner] Skipping held migration "${name}" (NODE_ENV=test, SKIP_HELD_MIGRATIONS=true).`,
+        );
         continue;
       }
       throw new Error(
@@ -90,11 +92,69 @@ export async function migrateUp(
   return done;
 }
 
+async function assertRollbackTargetSafety(
+  sequelize,
+  {
+    allowSharedTestDb = false,
+    allowProductionRollback = process.env.ALLOW_PRODUCTION_MIGRATION_UNDO === 'true',
+  } = {},
+) {
+  const [rows] = await sequelize.query('SELECT DATABASE() AS currentDb');
+  const actualDb = String(rows?.[0]?.currentDb || '').trim();
+  const configuredDb = String(sequelize?.config?.database || '').trim();
+
+  if (!actualDb) {
+    throw new Error('[Migration Runner] Refusing migrateDown: SELECT DATABASE() returned empty.');
+  }
+  if (configuredDb && actualDb.toLowerCase() !== configuredDb.toLowerCase()) {
+    throw new Error(
+      `[Migration Runner] Refusing migrateDown: SELECT DATABASE() "${actualDb}" !== Sequelize config "${configuredDb}".`,
+    );
+  }
+
+  const lowerDb = actualDb.toLowerCase();
+  const nodeEnv = (process.env.NODE_ENV || '').trim().toLowerCase();
+
+  if (nodeEnv === 'production' && !allowProductionRollback) {
+    throw new Error(
+      '[Migration Runner] Refusing migrateDown in production without explicit authorization (ALLOW_PRODUCTION_MIGRATION_UNDO=true).',
+    );
+  }
+
+  if (nodeEnv === 'test') {
+    const host = sequelize?.config?.host;
+    if (!isLoopbackHost(host)) {
+      throw new Error(
+        `[Migration Runner] Refusing migrateDown in test on non-loopback host "${host}".`,
+      );
+    }
+    if (
+      lowerDb === 'troublefree_holiday' ||
+      lowerDb === 'quotemetrip' ||
+      lowerDb.includes('prod') ||
+      lowerDb.includes('production') ||
+      !lowerDb.endsWith('_test')
+    ) {
+      throw new Error(
+        `[Migration Runner] Refusing migrateDown in test against protected/non-test database "${actualDb}".`,
+      );
+    }
+    if (!allowSharedTestDb && lowerDb === 'troublefree_holiday_test') {
+      throw new Error(
+        `[Migration Runner] Refusing destructive migrateDown against shared test database "${actualDb}".`,
+      );
+    }
+  }
+
+  return actualDb;
+}
+
 /**
  * Revert the last `steps` applied migrations (default 1).
  * Returns the reverted names (most recent first).
  */
-export async function migrateDown(sequelize, steps = 1) {
+export async function migrateDown(sequelize, steps = 1, options = {}) {
+  await assertRollbackTargetSafety(sequelize, options);
   await ensureMetaTable(sequelize);
   const [rows] = await sequelize.query(
     `SELECT \`name\` FROM \`${META_TABLE}\` ORDER BY \`name\` DESC LIMIT ?`,

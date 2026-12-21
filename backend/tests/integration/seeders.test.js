@@ -15,6 +15,7 @@ import { initModels } from '../../src/db/models/index.js';
 import { migrateUp, runSeeds, undoSeeds } from '../../src/db/runner.js';
 
 let db;
+let AgencyMembership;
 let MembershipPlan;
 
 async function planCount() {
@@ -34,8 +35,9 @@ before(async () => {
     );
   }
 
-  ({ MembershipPlan } = initModels(db));
+  ({ AgencyMembership, MembershipPlan } = initModels(db));
   await migrateUp(db);
+  await AgencyMembership.destroy({ where: {}, force: true });
   await MembershipPlan.destroy({ where: {}, force: true });
 });
 
@@ -62,6 +64,7 @@ describe('Phase 2 seeders', () => {
 
   test('undo removes seeded plans and re-seed restores them', async () => {
     await undoSeeds(db);
+    await AgencyMembership.destroy({ where: {}, force: true });
     await MembershipPlan.destroy({ where: {}, force: true });
     assert.strictEqual(await planCount(), 0);
     await runSeeds(db);
