@@ -13,6 +13,7 @@ import {
   NOTIFICATION_EVENTS,
   emitNotificationEvent,
 } from '../notifications/notification-events.js';
+import { normalizeLocationText } from '../agency-matching/matching.service.js';
 
 const ASSIGNABLE_REQUEST_STATUSES = [
   'submitted',
@@ -73,20 +74,21 @@ export function getEffectiveCapabilities(agency) {
 
 export function getAgencyCoverages(agency) {
   const rawCoverages = (agency?.coverages || [])
-    .map((c) => (c.locationName ? String(c.locationName).toLowerCase().trim() : ''))
+    .map((c) => normalizeLocationText(c.locationName))
     .filter(Boolean);
   const fallbackCoverages = [agency?.city, agency?.country]
     .filter(Boolean)
-    .map((l) => String(l).toLowerCase().trim());
+    .map((l) => normalizeLocationText(l))
+    .filter(Boolean);
   return rawCoverages.length > 0 ? rawCoverages : fallbackCoverages;
 }
 
 function matchesDestination(agencyCoverages, destCity) {
   if (!destCity) return true;
-  const target = String(destCity).toLowerCase().trim();
+  const target = normalizeLocationText(destCity);
   if (!target) return true;
   return agencyCoverages.some(
-    (cov) => target.includes(cov) || cov.includes(target) || cov === 'türkiye' || cov === 'turkey',
+    (cov) => target.includes(cov) || cov.includes(target) || cov === 'turkey',
   );
 }
 

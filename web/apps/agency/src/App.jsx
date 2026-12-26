@@ -19,6 +19,7 @@ import { ConversationDetailPage } from './pages/conversation-detail.jsx';
 import { JobsPage } from './pages/jobs.jsx';
 import { JobDetailPage } from './pages/job-detail.jsx';
 import { ProfilePage } from './pages/profile.jsx';
+import { AgencyRatingsPage } from './pages/AgencyRatingsPage.jsx';
 
 function Guarded({ children }) {
   return (
@@ -152,6 +153,14 @@ function App() {
               element={
                 <Guarded>
                   <JobDetailPage />
+                </Guarded>
+              }
+            />
+            <Route
+              path="/reviews"
+              element={
+                <Guarded>
+                  <AgencyRatingsPage />
                 </Guarded>
               }
             />

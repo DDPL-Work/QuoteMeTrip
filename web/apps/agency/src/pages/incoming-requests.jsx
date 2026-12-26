@@ -6,6 +6,7 @@ import {
   FiAlertCircle,
   FiChevronLeft,
   FiChevronRight,
+  FiRefreshCw,
 } from 'react-icons/fi';
 import { AgencyAppLayout } from '../layouts/AgencyAppLayout.jsx';
 import { AgencyRequestCard } from '../components/AgencyRequestCard.jsx';
@@ -85,7 +86,10 @@ export function IncomingRequestsPage() {
   return (
     <AgencyAppLayout activeItem="requests">
       {/* Page Header */}
-      <div className="agency-page-header">
+      <div
+        className="agency-page-header"
+        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}
+      >
         <div>
           <h1 className="agency-page-title">Travel Requests</h1>
           <p className="agency-page-subtitle">
@@ -93,6 +97,36 @@ export function IncomingRequestsPage() {
             group sizes, and service requirements.
           </p>
         </div>
+        <button
+          type="button"
+          className="agency-btn agency-btn-secondary"
+          disabled={loading}
+          onClick={() => loadRequests(pagination.page, matchStatus, debouncedSearch)}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
+        >
+          <FiRefreshCw className={loading ? 'agency-spin' : ''} size={15} aria-hidden="true" />
+          <span>Refresh</span>
+        </button>
+      </div>
+
+      {/* Quick Status Filter Pills */}
+      <div className="qmt-filter-pills" role="group" aria-label="Quick status filters">
+        {[
+          { value: '', label: 'All Active' },
+          { value: 'matched', label: 'New / Matched' },
+          { value: 'viewed', label: 'Viewed' },
+          { value: 'quoted', label: 'Quoted' },
+          { value: 'declined', label: 'Declined' },
+        ].map((pill) => (
+          <button
+            key={pill.label}
+            type="button"
+            className={`qmt-filter-pill ${matchStatus === pill.value ? 'is-active' : ''}`}
+            onClick={() => setMatchStatus(pill.value)}
+          >
+            {pill.label}
+          </button>
+        ))}
       </div>
 
       {/* Filter & Search Bar */}
@@ -182,7 +216,7 @@ export function IncomingRequestsPage() {
           style={{
             display: 'flex',
             alignItems: 'center',
-            justify: 'space-between',
+            justifyContent: 'space-between',
             marginTop: '2rem',
             paddingTop: '1rem',
             borderTop: '1px solid var(--agency-border)',

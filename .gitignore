@@ -25,3 +25,4 @@ api-project-642772088722-e7c870c3a5b7.json
 *-*.json
 # Local database backups - never commit
 backend/backups/
+doc/

@@ -106,6 +106,12 @@ describe('Phase B3: Multi-Service Quote Request Frontend & Draft Lifecycle', () 
     ]);
   });
 
+  function goToReviewStep() {
+    while (screen.queryByRole('button', { name: /^Next:/i })) {
+      fireEvent.click(screen.getByRole('button', { name: /^Next:/i }));
+    }
+  }
+
   test('incomplete draft can be saved, shows referenceNo, and prevents unauthenticated draft save', async () => {
     quoteRequestApi.createDraft.mockResolvedValueOnce({
       id: 77,
@@ -126,6 +132,7 @@ describe('Phase B3: Multi-Service Quote Request Frontend & Draft Lifecycle', () 
 
     // Select Blue Cruise in addition to default Full Turkey Package
     fireEvent.click(screen.getByRole('button', { name: /Blue Cruise Charter/i }));
+    goToReviewStep();
     fireEvent.click(screen.getByRole('button', { name: /Save Draft/i }));
 
     await waitFor(() => {
@@ -154,6 +161,7 @@ describe('Phase B3: Multi-Service Quote Request Frontend & Draft Lifecycle', () 
       </MemoryRouter>,
     );
 
+    goToReviewStep();
     fireEvent.click(screen.getByRole('button', { name: /Save Draft/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/sign in as a traveller/i);
     expect(quoteRequestApi.createDraft).not.toHaveBeenCalled();
@@ -218,10 +226,11 @@ describe('Phase B3: Multi-Service Quote Request Frontend & Draft Lifecycle', () 
     await waitFor(() => {
       expect(quoteRequestApi.getByReferenceOrId).toHaveBeenCalledWith('QMT-20261127-RS88');
     });
-    expect(await screen.findByText(/Draft: QMT-20261127-RS88/i)).toBeInTheDocument();
 
     // Intentionally remove Blue Cruise (service id 902)
     fireEvent.click(screen.getByRole('button', { name: /Blue Cruise Charter/i }));
+    goToReviewStep();
+    expect(await screen.findByText(/Draft: QMT-20261127-RS88/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Submit Quote Request/i }));
 
     await waitFor(() => {

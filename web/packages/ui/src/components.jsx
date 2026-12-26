@@ -251,22 +251,27 @@ export function Modal({ isOpen, onClose, title, children }) {
 export function ConfirmDialog({
   isOpen,
   onClose,
+  onCancel,
   onConfirm,
   title,
   message,
   confirmText = 'Confirm',
   cancelText = 'Cancel',
   variant = 'primary',
+  confirmVariant,
+  loading = false,
 }) {
   if (!isOpen) return null;
+  const handleDismiss = onClose || onCancel || (() => {});
+  const resolvedVariant = confirmVariant || variant;
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title}>
+    <Modal isOpen={isOpen} onClose={handleDismiss} title={title}>
       <p style={{ margin: '0 0 20px', color: 'var(--tf-portal-text-muted)' }}>{message}</p>
       <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
-        <Button variant="line" onClick={onClose}>
+        <Button type="button" variant="line" onClick={handleDismiss} disabled={loading}>
           {cancelText}
         </Button>
-        <Button variant={variant} onClick={onConfirm}>
+        <Button type="button" variant={resolvedVariant} onClick={onConfirm} disabled={loading} loading={loading}>
           {confirmText}
         </Button>
       </div>

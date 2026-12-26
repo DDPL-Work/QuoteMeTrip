@@ -11,6 +11,10 @@ import { initModels } from '../../db/models/index.js';
 import { QUOTE_REQUEST_STATUSES } from '../../db/models/QuoteRequest.js';
 import { AuthError, NotFoundError, ConflictError, ValidationError } from '../../utils/errors.js';
 import { validateQuoteRequestPayload } from './quote-request.validation.js';
+import {
+  matchAgenciesForRequest,
+  emitRequestMatchedEvents,
+} from '../agency-matching/matching.service.js';
 
 export class QuoteRequestService {
   constructor({ modelsProvider = initModels } = {}) {
@@ -149,6 +153,60 @@ export class QuoteRequestService {
         { transaction },
       );
 
+      // Persist all destination stops & service cities so multi-city matching finds every eligible agency
+      if (models.RouteStop && typeof models.RouteStop.bulkCreate === 'function') {
+        const stopMap = new Map();
+        for (const d of payload.destinations || []) {
+          const name = (d.city || d.cityName || '').trim();
+          if (name && !stopMap.has(name.toLowerCase())) {
+            stopMap.set(name.toLowerCase(), {
+              locationName: name,
+              latitude: Number.isFinite(Number(d.latitude)) ? Number(d.latitude) : 0,
+              longitude: Number.isFinite(Number(d.longitude)) ? Number(d.longitude) : 0,
+              placeId: d.placeId || null,
+            });
+          }
+        }
+        for (const s of payload.services || []) {
+          const city = (s.destinationCity || '').trim();
+          if (city && !stopMap.has(city.toLowerCase())) {
+            stopMap.set(city.toLowerCase(), {
+              locationName: city,
+              latitude: 0,
+              longitude: 0,
+              placeId: null,
+            });
+          }
+        }
+        const uniqueStops = Array.from(stopMap.values());
+        if (uniqueStops.length > 0) {
+          try {
+            await models.RouteStop.bulkCreate(
+              uniqueStops.map((stop, idx) => ({
+                routeId: defaultRoute.id,
+                sequence: idx,
+                stopType:
+                  idx === 0
+                    ? 'start'
+                    : idx === uniqueStops.length - 1
+                      ? 'final'
+                      : 'intermediate',
+                locationName: stop.locationName,
+                latitude: stop.latitude,
+                longitude: stop.longitude,
+                placeId: stop.placeId,
+              })),
+              { transaction },
+            );
+          } catch (stopErr) {
+            console.warn(
+              `[QuoteRequestService] RouteStop bridging skipped (non-fatal) referenceNo=${referenceNo}, travelRequestId=${canonicalTravelRequest.id}, routeId=${defaultRoute.id}:`,
+              stopErr.message,
+            );
+          }
+        }
+      }
+
       return canonicalTravelRequest.id;
     } catch (err) {
       // Graceful fallback: quote_requests continues even if classic travel_requests bridging has schema constraints
@@ -183,6 +241,26 @@ export class QuoteRequestService {
     }
     if (travelerRecords.length > 0) {
       await models.QuoteTraveler.bulkCreate(travelerRecords, { transaction });
+    }
+  }
+
+  async _triggerAgencyMatchingAndNotify(travelRequestId, quoteRequestId) {
+    if (!travelRequestId) return [];
+    const models = this._getModels();
+    if (!models?.TravelRequestAgency) return [];
+    try {
+      const matches = await matchAgenciesForRequest(travelRequestId);
+      if (Array.isArray(matches) && matches.length > 0) {
+        emitRequestMatchedEvents(travelRequestId, matches);
+      }
+      return matches || [];
+    } catch (err) {
+      // Never lose or fail the traveller's saved quote request if matching/notification fails
+      console.error(
+        `[QuoteRequestService] Agency matching/notification failed for quoteRequestId=${quoteRequestId}, travelRequestId=${travelRequestId}:`,
+        err?.message || err,
+      );
+      return [];
     }
   }
 
@@ -327,6 +405,8 @@ export class QuoteRequestService {
 
       return quoteRequest;
     });
+
+    await this._triggerAgencyMatchingAndNotify(result.travelRequestId, result.id);
 
     return {
       isDuplicate: false,
@@ -731,8 +811,12 @@ export class QuoteRequestService {
         { transaction: t },
       );
 
-      return { isDuplicate: false, id: quoteRequest.id };
+      return { isDuplicate: false, id: quoteRequest.id, travelRequestId: quoteRequest.travelRequestId };
     });
+
+    if (!outcome.isDuplicate) {
+      await this._triggerAgencyMatchingAndNotify(outcome.travelRequestId, outcome.id);
+    }
 
     return {
       isDuplicate: outcome.isDuplicate,
@@ -1098,6 +1182,76 @@ export class QuoteRequestService {
     });
 
     return this.getQuoteRequest(quoteRequest.id);
+  }
+
+  /**
+   * Allows the owning traveller to permanently hard-delete a quote request
+   * (draft, submitted, or cancelled) as long as it has not been booked/completed.
+   */
+  async deleteOrCancelTravellerQuoteRequest(referenceOrId, userId) {
+    const models = this._getModels();
+    const isNumeric = /^\d+$/.test(String(referenceOrId));
+    const where = isNumeric
+      ? { id: Number(referenceOrId) }
+      : { referenceNo: String(referenceOrId).trim() };
+
+    const quoteRequest = await models.QuoteRequest.findOne({ where });
+    if (!quoteRequest) {
+      throw new NotFoundError('Quote request not found.');
+    }
+
+    if (!quoteRequest.travellerId || Number(quoteRequest.travellerId) !== Number(userId)) {
+      throw new AuthError('You are not authorized to modify this quote request.', {
+        statusCode: 403,
+        code: 'AUTH_FORBIDDEN',
+      });
+    }
+
+    if (['booking_handoff', 'accepted', 'completed'].includes(quoteRequest.status)) {
+      throw new ConflictError(
+        'Cannot delete a quote request that has already moved to booking handoff or completion.',
+      );
+    }
+
+    // Protect any quote request linked to an active booking record
+    if (models.Booking?.count) {
+      const bookingCount = await models.Booking.count({
+        where: { quoteRequestId: quoteRequest.id },
+      }).catch(() => 0);
+      if (bookingCount > 0) {
+        throw new ConflictError(
+          'Cannot delete a quote request that has an associated booking record.',
+        );
+      }
+    }
+
+    const runDelete = async (transaction) => {
+      const opts = transaction ? { transaction } : {};
+      if (models.QuoteAssignment?.destroy) {
+        await models.QuoteAssignment.destroy({ where: { quoteRequestId: quoteRequest.id }, ...opts });
+      }
+      if (models.QuoteRequestService?.destroy) {
+        await models.QuoteRequestService.destroy({ where: { quoteRequestId: quoteRequest.id }, ...opts });
+      }
+      if (models.QuoteStatusHistory?.destroy) {
+        await models.QuoteStatusHistory.destroy({ where: { quoteRequestId: quoteRequest.id }, ...opts });
+      }
+      await quoteRequest.destroy(opts);
+    };
+
+    const sequelize = models.QuoteRequest?.sequelize;
+    if (sequelize && typeof sequelize.transaction === 'function') {
+      await sequelize.transaction(async (t) => runDelete(t));
+    } else {
+      await runDelete(null);
+    }
+
+    return {
+      deleted: true,
+      cancelled: false,
+      hardDeleted: true,
+      referenceNo: quoteRequest.referenceNo,
+    };
   }
 }
 

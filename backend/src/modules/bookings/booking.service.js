@@ -738,6 +738,206 @@ export async function recordBookingPayment(bookingId, actorUserId, paymentData, 
   return result;
 }
 
+function formatBookingDestinationLabel(plain) {
+  const formatWithCountry = (cityList, country) => {
+    const cleanCities = Array.from(
+      new Set(
+        cityList
+          .map((c) => String(c || '').trim())
+          .filter(Boolean),
+      ),
+    );
+    const cleanCountry = String(country || '').trim();
+    if (cleanCities.length === 0) {
+      return cleanCountry || 'Türkiye';
+    }
+    const joined = cleanCities.join(' → ');
+    if (!cleanCountry) return joined;
+    if (joined.toLowerCase().includes(cleanCountry.toLowerCase())) return joined;
+    return `${joined}, ${cleanCountry}`;
+  };
+
+  const qDests = Array.isArray(plain?.quoteRequest?.destinations)
+    ? [...plain.quoteRequest.destinations].sort(
+        (a, b) => Number(a?.orderIndex ?? 0) - Number(b?.orderIndex ?? 0),
+      )
+    : [];
+  if (qDests.length > 0) {
+    const cities = qDests.map((d) => d?.city || d?.cityName).filter(Boolean);
+    const country = qDests.find((d) => d?.country)?.country || 'Türkiye';
+    if (cities.length > 0) return formatWithCountry(cities, country);
+  }
+
+  const summary = Array.isArray(plain?.destinationsSummary)
+    ? plain.destinationsSummary.map((d) => String(d || '').trim()).filter(Boolean)
+    : [];
+  if (summary.length > 0) {
+    const first = summary.join(' → ');
+    if (first.includes(',')) return first;
+    return formatWithCountry(summary, 'Türkiye');
+  }
+
+  const routeDest = plain?.travelRequest?.route?.finalDestination;
+  if (routeDest && String(routeDest).trim()) {
+    const destText = String(routeDest).trim();
+    return destText.includes(',') ? destText : `${destText}, Türkiye`;
+  }
+
+  if (plain?.quoteRequest?.title && String(plain.quoteRequest.title).trim()) {
+    return String(plain.quoteRequest.title).trim();
+  }
+
+  return 'Türkiye';
+}
+
+function buildBookingRouteSummary(plain) {
+  const dedupe = (list) => {
+    const out = [];
+    for (const item of list) {
+      const clean = String(item || '').trim();
+      if (!clean) continue;
+      if (out.length === 0 || out[out.length - 1].toLowerCase() !== clean.toLowerCase()) {
+        out.push(clean);
+      }
+    }
+    return out;
+  };
+
+  const route = plain?.travelRequest?.route;
+  const rawStops = Array.isArray(route?.stops)
+    ? [...route.stops].sort((a, b) => Number(a?.sequence ?? 0) - Number(b?.sequence ?? 0))
+    : [];
+
+  if (rawStops.length > 0) {
+    const startStop =
+      rawStops.find((s) => s?.stopType === 'start')?.locationName ||
+      route?.startLocation ||
+      rawStops[0]?.locationName ||
+      null;
+    const finalStop =
+      [...rawStops].reverse().find((s) => s?.stopType === 'final')?.locationName ||
+      route?.finalDestination ||
+      rawStops[rawStops.length - 1]?.locationName ||
+      null;
+    const midStops = dedupe(
+      rawStops
+        .filter((s) => s?.stopType === 'intermediate')
+        .map((s) => s?.locationName),
+    );
+    const fullStops = dedupe([startStop, ...midStops, finalStop]);
+    return {
+      startLocation: startStop || null,
+      stops: midStops,
+      finalDestination: finalStop || null,
+      fullStops,
+    };
+  }
+
+  if (route?.startLocation || route?.finalDestination) {
+    const startLocation = route?.startLocation ? String(route.startLocation).trim() : null;
+    const finalDestination = route?.finalDestination ? String(route.finalDestination).trim() : null;
+    return {
+      startLocation,
+      stops: [],
+      finalDestination,
+      fullStops: dedupe([startLocation, finalDestination]),
+    };
+  }
+
+  const qDests = Array.isArray(plain?.quoteRequest?.destinations)
+    ? [...plain.quoteRequest.destinations].sort(
+        (a, b) => Number(a?.orderIndex ?? 0) - Number(b?.orderIndex ?? 0),
+      )
+    : [];
+  if (qDests.length > 0) {
+    const labels = dedupe(
+      qDests.map((d) => {
+        const city = String(d?.city || d?.cityName || '').trim();
+        const country = String(d?.country || '').trim();
+        if (!city) return country;
+        if (!country || city.toLowerCase().includes(country.toLowerCase())) return city;
+        return `${city}, ${country}`;
+      }),
+    );
+    if (labels.length === 1) {
+      return { startLocation: null, stops: [], finalDestination: labels[0], fullStops: labels };
+    }
+    return {
+      startLocation: labels[0],
+      stops: labels.slice(1, -1),
+      finalDestination: labels[labels.length - 1],
+      fullStops: labels,
+    };
+  }
+
+  const summary = Array.isArray(plain?.destinationsSummary)
+    ? dedupe(plain.destinationsSummary)
+    : [];
+  if (summary.length === 1) {
+    return { startLocation: null, stops: [], finalDestination: summary[0], fullStops: summary };
+  }
+  if (summary.length > 1) {
+    return {
+      startLocation: summary[0],
+      stops: summary.slice(1, -1),
+      finalDestination: summary[summary.length - 1],
+      fullStops: summary,
+    };
+  }
+
+  return { startLocation: null, stops: [], finalDestination: null, fullStops: [] };
+}
+
+function buildBookingLocationIncludes(models) {
+  return [
+    ...(models.QuoteRequest
+      ? [
+          {
+            model: models.QuoteRequest,
+            as: 'quoteRequest',
+            attributes: ['id', 'referenceNo', 'title'],
+            include: models.QuoteDestination
+              ? [
+                  {
+                    model: models.QuoteDestination,
+                    as: 'destinations',
+                    attributes: ['id', 'city', 'country', 'orderIndex'],
+                  },
+                ]
+              : [],
+          },
+        ]
+      : []),
+    ...(models.TravelRequest
+      ? [
+          {
+            model: models.TravelRequest,
+            as: 'travelRequest',
+            attributes: ['id', 'packageType'],
+            include: models.Route
+              ? [
+                  {
+                    model: models.Route,
+                    as: 'route',
+                    attributes: ['id', 'startLocation', 'finalDestination'],
+                    include: models.RouteStop
+                      ? [
+                          {
+                            model: models.RouteStop,
+                            as: 'stops',
+                            attributes: ['id', 'sequence', 'stopType', 'locationName'],
+                          },
+                        ]
+                      : [],
+                  },
+                ]
+              : [],
+          },
+        ]
+      : []),
+  ];
+}
+
 export async function getBookingById(bookingId, { userId, role }) {
   const models = initModels();
 
@@ -748,6 +948,7 @@ export async function getBookingById(bookingId, { userId, role }) {
         as: 'quotation',
         include: [{ model: models.QuotationItem, as: 'items' }],
       },
+      ...buildBookingLocationIncludes(models),
       {
         model: models.AgencyProfile,
         as: 'partner',
@@ -832,6 +1033,8 @@ export async function getBookingById(bookingId, { userId, role }) {
   if (role === 'traveller') {
     delete plain.commission;
   }
+  plain.destinationLabel = formatBookingDestinationLabel(plain);
+  plain.routeSummary = buildBookingRouteSummary(plain);
 
   return plain;
 }
@@ -876,6 +1079,7 @@ export async function listBookings({
   const { count, rows } = await models.Booking.findAndCountAll({
     where,
     include: [
+      ...buildBookingLocationIncludes(models),
       {
         model: models.AgencyProfile,
         as: 'partner',
@@ -903,6 +1107,8 @@ export async function listBookings({
       if (role === 'traveller') {
         delete plain.commission;
       }
+      plain.destinationLabel = formatBookingDestinationLabel(plain);
+      plain.routeSummary = buildBookingRouteSummary(plain);
       return plain;
     }),
     pagination: {

@@ -112,137 +112,109 @@ export function RoutePlanner({
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '24px',
+        gap: '16px',
         width: '100%',
       }}
     >
-      {/* Workspace Header Banner */}
+      {/* Compact Section Header */}
       <div
         style={{
-          background: '#FFFBF3',
-          padding: '24px 28px',
-          borderRadius: '16px',
-          border: '1px solid #E2DCD1',
           display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '10px',
+          padding: '0 2px',
         }}
       >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            color: '#147D33',
-            fontWeight: '800',
-            fontSize: '12.5px',
-            textTransform: 'uppercase',
-            letterSpacing: '0.12em',
-          }}
-        >
-          <FiCompass size={17} /> {t('route.step1Header', 'Step 1: Design & Calculate Road Route')}
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'baseline',
-            justifyContent: 'space-between',
-            gap: '12px',
-          }}
-        >
+        <div>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              color: '#147D43',
+              fontWeight: 800,
+              fontSize: '11.5px',
+              textTransform: 'uppercase',
+              letterSpacing: '0.1em',
+            }}
+          >
+            <FiCompass size={14} /> {t('route.step1Header', 'Step 1: Design & Calculate Route')}
+          </div>
           <h2
             style={{
-              fontFamily: 'var(--serif, serif)',
-              fontSize: '30px',
-              color: '#13291C',
-              margin: 0,
-              fontWeight: '700',
+              fontSize: 'clamp(1.2rem, 2.2vw, 1.5rem)',
+              color: '#173526',
+              margin: '2px 0 0',
+              fontWeight: 800,
             }}
           >
             {t('route.heading', 'Where would you like to travel?')}
           </h2>
-          {stops.length > 0 && onClearRoute && (
-            <button
-              type="button"
-              onClick={onClearRoute}
-              style={{
-                background: 'transparent',
-                border: '1px solid #D5CDBF',
-                borderRadius: '8px',
-                padding: '6px 12px',
-                fontSize: '12.5px',
-                color: '#66716B',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontWeight: '600',
-              }}
-            >
-              <FiRotateCcw size={13} /> {t('route.clearRoute', 'Clear Route')}
-            </button>
-          )}
         </div>
-        <p style={{ color: '#4E5754', margin: 0, fontSize: '14.5px', maxWidth: '800px', lineHeight: 1.5 }}>
-          {t('route.subtitle', 'Add your starting city, intermediate scenic stops, and final destination. Our Google Maps routing engine calculates real driving distance, estimated highway travel duration, and recommended sightseeing days.')}
-        </p>
+
+        {stops.length > 0 && onClearRoute && (
+          <button
+            type="button"
+            onClick={onClearRoute}
+            style={{
+              background: '#FFFFFF',
+              border: '1px solid #E8E2D6',
+              borderRadius: '10px',
+              padding: '8px 14px',
+              fontSize: '12.5px',
+              color: '#56625B',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontWeight: 700,
+              minHeight: '38px',
+            }}
+          >
+            <FiRotateCcw size={13} /> {t('route.clearRoute', 'Clear Route')}
+          </button>
+        )}
       </div>
 
-      {/* Main Split Layout: 42% Controls | 58% Map & Journey Overview */}
+      {/* Main Split Layout: Controls | Map & Journey Overview */}
       <div className="qmt-route-split-container">
-        {/* LEFT COLUMN: Destination Controls & Stop List (42%) */}
-        <div
-          style={{
-            background: '#FFFFFF',
-            padding: '24px',
-            borderRadius: '16px',
-            border: '1px solid #E2DCD1',
-            boxShadow: '0 4px 16px rgba(19, 41, 28, 0.05)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '22px',
-          }}
-        >
+        {/* LEFT COLUMN: Destination Controls & Stop List */}
+        <div className="qmt-route-panel">
           {/* Travel Mode Selector */}
           <div
             style={{
               display: 'flex',
               flexDirection: 'column',
-              gap: '8px',
+              gap: '10px',
               paddingBottom: '16px',
               borderBottom: '1px solid #EAE5DC',
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <label
                 style={{
-                  fontSize: '13px',
-                  fontWeight: '700',
-                  color: '#13291C',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  color: '#173526',
                   textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
+                  letterSpacing: '0.08em',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
                 }}
               >
-                <FiLayers style={{ color: '#147D33' }} /> {t('route.travelMode', 'Travel Mode')}
+                <FiLayers style={{ color: '#147D43' }} /> {t('route.travelMode', 'Travel Mode')}
               </label>
               <span
                 style={{
                   fontSize: '11px',
-                  fontWeight: '700',
-                  color: '#66716B',
-                  background: '#F0ECE1',
-                  padding: '2px 8px',
-                  borderRadius: '6px',
+                  fontWeight: 700,
+                  color: '#0C4E28',
+                  background: '#E5F2EA',
+                  padding: '3px 9px',
+                  borderRadius: '999px',
                 }}
               >
                 {TRAVEL_MODES.find((m) => m.id === travelMode)?.name || travelMode}
@@ -253,7 +225,7 @@ export function RoutePlanner({
               className="qmt-travel-mode-grid"
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                 gap: '8px',
               }}
             >
@@ -268,33 +240,20 @@ export function RoutePlanner({
                     title={mode.hint}
                     aria-label={`${mode.name}: ${mode.hint}`}
                     aria-pressed={isSelected}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '6px',
-                      padding: '12px 6px',
-                      borderRadius: '10px',
-                      border: isSelected ? '2px solid #0C4E28' : '1px solid #D5CDBF',
-                      background: isSelected ? '#E5F2EA' : '#FFFFFF',
-                      color: isSelected ? '#0C4E28' : '#2D3732',
-                      fontWeight: isSelected ? '800' : '600',
-                      fontSize: '12.5px',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease',
-                      boxShadow: isSelected ? '0 2px 8px rgba(12, 78, 40, 0.15)' : 'none',
-                    }}
+                    className={`qmt-mode-tile ${isSelected ? 'is-selected' : ''}`}
                   >
-                    <IconComp size={18} style={{ color: isSelected ? '#0C4E28' : '#5A6560' }} aria-hidden="true" />
-                    <span style={{ whiteSpace: 'nowrap' }}>{mode.name}</span>
+                    <span className="qmt-mode-icon">
+                      <IconComp size={16} aria-hidden="true" />
+                    </span>
+                    <span style={{ fontSize: '13px', fontWeight: 800, color: isSelected ? '#0C4E28' : '#173526' }}>
+                      {mode.name}
+                    </span>
+                    <span style={{ fontSize: '11px', color: '#56625B', lineHeight: 1.25 }}>
+                      {mode.hint}
+                    </span>
                   </button>
                 );
               })}
-            </div>
-
-            <div style={{ fontSize: '11.5px', color: '#66716B', marginTop: '2px' }}>
-              {TRAVEL_MODES.find((m) => m.id === travelMode)?.hint}
             </div>
           </div>
 
@@ -304,60 +263,55 @@ export function RoutePlanner({
             style={{
               display: 'flex',
               flexDirection: 'column',
-              gap: '12px',
+              gap: '10px',
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
               <h3
                 style={{
-                  fontSize: '16px',
-                  fontWeight: '700',
+                  fontSize: '15px',
+                  fontWeight: 800,
                   margin: 0,
-                  color: '#13291C',
+                  color: '#173526',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '8px',
+                  gap: '6px',
                 }}
               >
                 <FiPlus style={{ color: '#FC7C00' }} /> {t('route.addDestination', 'Add Destination')}
               </h3>
-              <span style={{ fontSize: '12px', color: '#66716B' }}>
+              <span style={{ fontSize: '11.5px', color: '#6B7670', fontWeight: 600 }}>
                 {t('route.placesAutocomplete', 'Google Places Autocomplete')}
               </span>
             </div>
 
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <div style={{ flex: '1 1 200px' }}>
-                <DestinationAutocomplete
-                  value={selectedPlace?.name || ''}
-                  onChange={(val) => {
-                    if (!val) setSelectedPlace(null);
-                  }}
-                  onSelect={handlePlaceSelect}
-                  placeholder={t('route.searchPlaceholder', 'Search city (e.g. Istanbul, Bodrum)...')}
-                />
-              </div>
+            <div style={{ width: '100%' }}>
+              <DestinationAutocomplete
+                value={selectedPlace?.name || ''}
+                onChange={(val) => {
+                  if (!val) setSelectedPlace(null);
+                }}
+                onSelect={handlePlaceSelect}
+                placeholder={t('route.searchPlaceholder', 'Search city (e.g. Istanbul, Cappadocia, Bodrum)...')}
+              />
+            </div>
 
+            <div className="qmt-add-stop-controls">
               <select
                 value={stopTypeInput}
                 onChange={(e) => setStopTypeInput(e.target.value)}
                 style={{
                   padding: '0 12px',
-                  height: '46px',
+                  height: '44px',
                   borderRadius: '10px',
-                  border: '1px solid #D5CDBF',
+                  border: '1px solid #E8E2D6',
                   fontSize: '13px',
-                  background: '#F9F8F5',
-                  color: '#13291C',
-                  fontWeight: '700',
+                  background: '#FFFBF3',
+                  color: '#173526',
+                  fontWeight: 700,
                   cursor: 'pointer',
                   outline: 'none',
+                  width: '100%',
                 }}
               >
                 {stops.length === 0 ? (
@@ -375,19 +329,19 @@ export function RoutePlanner({
                 type="submit"
                 disabled={!selectedPlace}
                 style={{
-                  padding: '0 20px',
-                  height: '46px',
-                  background: selectedPlace ? '#147D33' : '#E0DDD5',
-                  color: selectedPlace ? '#FFFFFF' : '#8A948F',
+                  padding: '0 22px',
+                  height: '44px',
+                  background: selectedPlace ? 'linear-gradient(135deg, #147D43 0%, #0C4E28 100%)' : '#E6E1D7',
+                  color: selectedPlace ? '#FFFFFF' : '#7E8782',
                   border: 0,
                   borderRadius: '10px',
-                  fontWeight: '700',
-                  fontSize: '14px',
+                  fontWeight: 800,
+                  fontSize: '13.5px',
                   cursor: selectedPlace ? 'pointer' : 'not-allowed',
                   whiteSpace: 'nowrap',
-                  transition: 'background 0.2s ease',
-                  display: 'flex',
+                  display: 'inline-flex',
                   alignItems: 'center',
+                  justifyContent: 'center',
                   gap: '6px',
                 }}
               >

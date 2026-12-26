@@ -4,6 +4,7 @@ import { AirportTransferPanel } from '../../features/booking/components/AirportT
 import { CommonDetailsSection } from '../../features/booking/components/CommonDetailsSection.jsx';
 import { ContactSection } from '../../features/booking/components/ContactSection.jsx';
 import { BookingReviewSection } from '../../features/booking/components/BookingReviewSection.jsx';
+import { BookingWizard } from '../../features/booking/components/BookingWizard.jsx';
 import { useBookingRequest } from '../../features/booking/BookingRequestContext.jsx';
 
 export function AirportTransferBookingPage() {
@@ -13,6 +14,33 @@ export function AirportTransferBookingPage() {
     setServices(['airport_transfer']);
   }, [setServices]);
 
+  const steps = [
+    {
+      id: 'overview',
+      title: 'Trip Overview',
+      shortTitle: 'Trip',
+      content: <CommonDetailsSection showDestinations={false} />,
+    },
+    {
+      id: 'preferences',
+      title: 'Airport Transfer Details',
+      shortTitle: 'Transfer',
+      content: <AirportTransferPanel />,
+    },
+    {
+      id: 'contact',
+      title: 'Contact Details',
+      shortTitle: 'Contact',
+      content: <ContactSection />,
+    },
+    {
+      id: 'review',
+      title: 'Review & Submit',
+      shortTitle: 'Review',
+      content: <BookingReviewSection singleServiceCode="airport_transfer" />,
+    },
+  ];
+
   return (
     <BookingPageLayout
       title="Private Airport Transfer Quote Request"
@@ -21,10 +49,7 @@ export function AirportTransferBookingPage() {
       badgeColor="#0D9488"
     >
       <form onSubmit={(e) => e.preventDefault()}>
-        <AirportTransferPanel />
-        <CommonDetailsSection showDestinations={false} />
-        <ContactSection />
-        <BookingReviewSection singleServiceCode="airport_transfer" />
+        <BookingWizard steps={steps} accentColor="#0D9488" />
       </form>
     </BookingPageLayout>
   );

@@ -1,37 +1,45 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  FiArrowRight,
+  FiBookmark,
+  FiBriefcase,
+  FiCalendar,
+  FiCompass,
+  FiFileText,
+  FiGlobe,
+  FiInbox,
+  FiLayers,
+  FiMapPin,
+  FiMessageSquare,
+  FiRefreshCw,
+} from 'react-icons/fi';
 import { useAuth } from '../features/auth/auth-context.js';
 import { useI18n } from '@troublefree/i18n';
-import { Icons } from '../components/icons.jsx';
 import { useTravellerDashboard } from '../features/dashboard/useTravellerDashboard.js';
 import { travellerApi, getMediaUrl } from '../lib/api.js';
 import {
-  Button,
   StatusBadge,
   Skeleton,
   EmptyState,
   ErrorState,
-  Card,
-  IconButton,
-  Spinner,
+  getTravelRequestDisplayName,
+  formatRequestIdentifier,
 } from '@troublefree/ui';
-
-import { HeroIllustration } from '../components/illustrations/HeroIllustration.jsx';
-import { ItineraryIllustration } from '../components/illustrations/ItineraryIllustration.jsx';
-import { QuotationIllustration } from '../components/illustrations/QuotationIllustration.jsx';
-import { PaymentIllustration } from '../components/illustrations/PaymentIllustration.jsx';
-import { RouteIllustration } from '../components/illustrations/RouteIllustration.jsx';
-
 import { MotionPage } from '../components/motion/MotionPage.jsx';
-import { MotionReveal } from '../components/motion/MotionReveal.jsx';
-import { StaggerContainer } from '../components/motion/StaggerContainer.jsx';
+import { BookingProgressTimeline } from '../components/portal/BookingProgressTimeline.jsx';
+import {
+  resolveDestinationImage,
+  INSPIRATION_DESTINATIONS,
+} from '../components/portal/destinationMedia.js';
 
-// Simple time-of-day logic
+const WISHLIST_KEY = 'qmt_hero_saved_destinations';
+
 function getTimeOfDay(t) {
   const hour = new Date().getHours();
-  if (hour < 12) return t('dashboard.welcome.time.morning');
-  if (hour < 18) return t('dashboard.welcome.time.afternoon');
-  return t('dashboard.welcome.time.evening');
+  if (hour < 12) return t('dashboard.welcome.time.morning', 'morning');
+  if (hour < 18) return t('dashboard.welcome.time.afternoon', 'afternoon');
+  return t('dashboard.welcome.time.evening', 'evening');
 }
 
 export function DashboardPage() {
@@ -40,6 +48,14 @@ export function DashboardPage() {
   const { data, loading, error, actions } = useTravellerDashboard();
 
   const [profile, setProfile] = useState(user?.profile || null);
+  const [savedIds, setSavedIds] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(WISHLIST_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
     let active = true;
@@ -67,38 +83,72 @@ export function DashboardPage() {
       const prof = res?.profile || res?.data?.profile || res?.data || res;
       if (prof) setProfile(prof);
     } catch {
-      // Ignore
+      // Ignore refresh error
     }
   };
 
-  const { requests, jobs, conversations, quotations, unreadNotifications, draftRequest } = data;
+  const toggleWishlist = (e, id) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setSavedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+      try {
+        window.localStorage.setItem(WISHLIST_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
-  // Combine loading state
+  const { requests, jobs, conversations, quotations, totalQuotationsCount, draftRequest } = data;
+  const effectiveQuotationsCount =
+    typeof totalQuotationsCount === 'number' ? totalQuotationsCount : quotations.length;
+  const unreadMsgCount = (conversations || []).reduce(
+    (sum, c) => sum + Number(c?.unreadCount || 0),
+    0,
+  );
+
   const isInitialLoading =
     loading.requests && loading.jobs && loading.conversations && loading.notifications;
-  const hasErrors = error.requests || error.jobs || error.conversations;
 
-  // Next action logic
-  let actionTitle = t('dashboard.action.empty.title');
-  let actionDesc = t('dashboard.action.empty.desc');
-  let actionBtn = t('dashboard.action.empty.btn');
+  // Next action logic driven by real backend state
+  let actionBadge = 'NEXT STEP';
+  let actionTitle = t('dashboard.action.empty.title', 'Ready to plan your next trip?');
+  let actionDesc = t(
+    'dashboard.action.empty.desc',
+    'Tell us your dates and destinations — verified local agencies will send you custom offers to compare.',
+  );
+  let actionBtn = t('dashboard.action.empty.btn', 'Plan Your Trip');
   let actionLink = '/plan-trip';
 
   if (draftRequest) {
-    actionTitle = t('dashboard.action.draft.title');
-    actionDesc = t('dashboard.action.draft.desc');
-    actionBtn = t('dashboard.action.draft.btn');
+    actionBadge = 'DRAFT SAVED';
+    actionTitle = t('dashboard.action.draft.title', 'Finish your saved trip draft');
+    actionDesc = t(
+      'dashboard.action.draft.desc',
+      'Your itinerary is ready to submit to verified agencies whenever you are.',
+    );
+    actionBtn = t('dashboard.action.draft.btn', 'Continue Draft');
     actionLink = `/travel-requests/${draftRequest.id}`;
   } else if (jobs.length > 0) {
-    actionTitle = t('dashboard.action.job.title');
-    actionDesc = t('dashboard.action.job.desc');
-    actionBtn = t('dashboard.action.job.btn');
+    actionBadge = 'ACTIVE TRIP';
+    actionTitle = t('dashboard.action.job.title', 'View your active trip details');
+    actionDesc = t(
+      'dashboard.action.job.desc',
+      'Stay in touch with your agency and track every step of your upcoming journey.',
+    );
+    actionBtn = t('dashboard.action.job.btn', 'Open Trip');
     actionLink = `/jobs/${jobs[0].id}`;
-  } else if (quotations.length > 0) {
-    actionTitle = t('dashboard.action.quote.title');
-    actionDesc = t('dashboard.action.quote.desc');
-    actionBtn = t('dashboard.action.quote.btn');
-    actionLink = `/travel-requests`; // or specific quote
+  } else if (effectiveQuotationsCount > 0) {
+    actionBadge = `${effectiveQuotationsCount} OFFER${effectiveQuotationsCount === 1 ? '' : 'S'} READY`;
+    actionTitle = t('dashboard.action.quote.title', 'Compare your received quotations');
+    actionDesc = t(
+      'dashboard.action.quote.desc',
+      'Verified agencies sent you custom proposals. Review inclusions, prices and pick the best fit.',
+    );
+    actionBtn = t('dashboard.action.quote.btn', 'Compare Offers');
+    actionLink = '/travel-requests?status=quoted';
   }
 
   const rawAvatar =
@@ -117,7 +167,7 @@ export function DashboardPage() {
     user?.coverImage;
 
   const avatarUrl = getMediaUrl(rawAvatar);
-  const coverImageUrl = getMediaUrl(rawCover);
+  const coverImageUrl = getMediaUrl(rawCover) || '/images/route1.avif';
 
   const welcomeTime = getTimeOfDay(t);
   const firstName =
@@ -126,31 +176,26 @@ export function DashboardPage() {
     user?.name?.split(' ')[0] ||
     user?.email?.split('@')[0] ||
     'Traveller';
-  const welcomeText = t('dashboard.welcome', { timeOfDay: welcomeTime, name: firstName })
-    .replace('{timeOfDay}', welcomeTime)
-    .replace('{name}', firstName);
+  const welcomeRaw = t('dashboard.welcome', { timeOfDay: welcomeTime, name: firstName });
+  const welcomeText =
+    welcomeRaw && welcomeRaw !== 'dashboard.welcome'
+      ? welcomeRaw.replace('{timeOfDay}', welcomeTime).replace('{name}', firstName)
+      : `Good ${welcomeTime}, ${firstName}`;
   const initials = (firstName[0] || 'T').toUpperCase();
 
   if (isInitialLoading) {
     return (
-      <div className="tf-portal-dashboard-wrap" style={{ maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
-        <header className="tf-portal-page-header">
-          <Skeleton height="36px" width="300px" />
-          <Skeleton height="20px" width="200px" style={{ marginTop: '8px' }} />
-        </header>
-        <div
-          className="dashboard-grid"
-          style={{
-            display: 'grid',
-            gap: '20px',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            margin: '20px 0',
-          }}
-        >
-          <Skeleton height="100px" />
-          <Skeleton height="100px" />
-          <Skeleton height="100px" />
-          <Skeleton height="100px" />
+      <div className="qmt-portal-wrap">
+        <Skeleton height="250px" borderRadius="22px" />
+        <div className="qmt-stat-grid">
+          <Skeleton height="92px" borderRadius="16px" />
+          <Skeleton height="92px" borderRadius="16px" />
+          <Skeleton height="92px" borderRadius="16px" />
+          <Skeleton height="92px" borderRadius="16px" />
+        </div>
+        <div className="qmt-trip-rail">
+          <Skeleton height="260px" borderRadius="18px" />
+          <Skeleton height="260px" borderRadius="18px" />
         </div>
       </div>
     );
@@ -158,494 +203,466 @@ export function DashboardPage() {
 
   return (
     <MotionPage>
-      <div
-        className="tf-portal-dashboard-wrap"
-        style={{ maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}
-      >
-        {/* Top Breadcrumb Navigation */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '16px',
-            fontSize: '13.5px',
-            color: '#56625B',
-            flexWrap: 'wrap',
-            gap: '8px',
-          }}
-        >
+      <div className="qmt-portal-wrap">
+        {/* Top Breadcrumb */}
+        <div className="qmt-portal-breadcrumb">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Link to="/" style={{ color: '#147D33', fontWeight: '700', textDecoration: 'none' }}>
-              🌐 Public Portal
+            <Link to="/" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+              <FiGlobe size={14} /> Public Portal
             </Link>
             <span>/</span>
-            <span style={{ fontWeight: '600', color: '#13291C' }}>Dashboard</span>
+            <span style={{ fontWeight: 700, color: 'var(--qmt-text)' }}>Dashboard</span>
           </div>
-          <Link
-            to="/"
-            style={{
-              color: '#0C4E28',
-              fontWeight: '700',
-              fontSize: '13px',
-              background: '#E5F2EA',
-              padding: '6px 14px',
-              borderRadius: '8px',
-              textDecoration: 'none',
-            }}
-          >
-            Explore Portal Home →
+          <Link to="/" className="qmt-portal-home-chip">
+            Explore Portal Home <FiArrowRight size={13} />
           </Link>
         </div>
 
-        <div
-          style={{
-            position: 'relative',
-            marginBottom: '24px',
-            borderRadius: '16px',
-            overflow: 'hidden',
-            backgroundColor: '#F3DCC2',
-            minHeight: '160px',
-            boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
-            border: '1px solid #E2DCD1',
-          }}
-        >
-          {coverImageUrl ? (
-            <img
-              src={coverImageUrl}
-              alt="Cover"
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                display: 'block',
-              }}
-            />
-          ) : (
-            <HeroIllustration style={{ width: '100%', height: '100%', minHeight: '160px', objectFit: 'cover', position: 'absolute', top: 0, left: 0 }} />
-          )}
-          <div
-            style={{
-              position: 'relative',
-              background: coverImageUrl
-                ? 'linear-gradient(135deg, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.88) 60%, rgba(255,255,255,0.65) 100%)'
-                : 'linear-gradient(135deg, rgba(243,220,194,0.96) 0%, rgba(243,220,194,0.85) 60%, rgba(243,220,194,0.6) 100%)',
-              backdropFilter: coverImageUrl ? 'blur(3px)' : 'none',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: 'clamp(14px, 3.5vw, 24px) clamp(14px, 3.5vw, 28px)',
-              minHeight: '160px',
-              gap: '16px',
-              flexWrap: 'wrap',
+        {/* Stippl-inspired Cinematic Traveller Hero */}
+        <section className="qmt-traveller-hero" aria-label="Traveller welcome hero">
+          <img
+            src={coverImageUrl}
+            alt=""
+            aria-hidden="true"
+            className="qmt-traveller-hero-bg"
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = '/images/route1.avif';
             }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 'clamp(12px, 3vw, 20px)', flexWrap: 'wrap', minWidth: 0, flex: '1 1 240px' }}>
+          />
+          <div className="qmt-traveller-hero-scrim" aria-hidden="true" />
+          <div className="qmt-traveller-hero-body">
+            <div className="qmt-traveller-hero-left">
               <Link
                 to="/profile"
-                title="View / Edit Profile"
-                style={{
-                  textDecoration: 'none',
-                  display: 'block',
-                  position: 'relative',
-                  flexShrink: 0,
-                }}
+                className="qmt-traveller-avatar"
+                title="View or edit profile"
+                aria-label="Open traveller profile"
               >
-                <div
-                  style={{
-                    width: 'clamp(48px, 11vw, 68px)',
-                    height: 'clamp(48px, 11vw, 68px)',
-                    borderRadius: '50%',
-                    border: '3px solid #FFFFFF',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.14)',
-                    overflow: 'hidden',
-                    backgroundColor: '#E5F2EA',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = 'scale(1.05)';
-                    e.currentTarget.style.boxShadow = '0 6px 16px rgba(0,0,0,0.2)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = 'scale(1)';
-                    e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.14)';
-                  }}
-                >
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl}
-                      alt={firstName}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                  ) : (
-                    <span style={{ fontSize: 'clamp(18px, 4vw, 26px)', fontWeight: '800', color: '#0C4E28' }}>
-                      {initials}
-                    </span>
-                  )}
-                </div>
+                {avatarUrl ? <img src={avatarUrl} alt={firstName} /> : <span>{initials}</span>}
               </Link>
-              <div style={{ minWidth: 0, flex: '1 1 180px' }}>
-                <h1
-                  className="tf-portal-page-title"
-                  style={{
-                    color: '#13291C',
-                    margin: 0,
-                    fontSize: 'clamp(1.25rem, 4.5vw, 2rem)',
-                    fontWeight: 800,
-                    lineHeight: 1.2,
-                    overflowWrap: 'anywhere',
-                    wordBreak: 'break-word',
-                  }}
-                >
-                  {welcomeText}
-                </h1>
-                <p
-                  className="tf-portal-page-subtitle"
-                  style={{
-                    color: '#2C3A33',
-                    margin: '6px 0 0',
-                    opacity: 0.9,
-                    fontWeight: 500,
-                    fontSize: 'clamp(13px, 3vw, 15px)',
-                    lineHeight: 1.4,
-                  }}
-                >
-                  {t('dashboard.planNextTrip')}
+              <div style={{ minWidth: 0 }}>
+                <span className="qmt-hero-eyebrow">
+                  <FiCompass size={12} /> Personal Travel Concierge
+                </span>
+                <h1 className="qmt-hero-title">{welcomeText}</h1>
+                <p className="qmt-hero-subtitle">
+                  {t(
+                    'dashboard.planNextTrip',
+                    'Track your trips, compare verified agency quotations, and plan your next adventure.',
+                  )}
                 </p>
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <Button
-                variant="line"
-                onClick={handleRefresh}
-                aria-label={t('dashboard.refresh')}
-                style={{
-                  backgroundColor: 'rgba(255,255,255,0.85)',
-                  border: '1px solid rgba(0,0,0,0.08)',
-                  borderRadius: '8px',
-                  fontWeight: 600,
-                  color: '#13291C',
-                }}
-              >
-                <Icons.Refresh aria-hidden="true" style={{ marginRight: '8px' }} />
-                {t('dashboard.refresh')}
-              </Button>
-            </div>
-          </div>
-        </div>
 
-        {/* Primary Action Card */}
-        <section
-          className="tf-card tf-card-default"
-          style={{
-            margin: '24px 0',
-            borderLeft: '4px solid var(--tf-portal-orange)',
-            background: 'var(--tf-portal-surface-soft)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '16px',
-            padding: 'clamp(16px, 3vw, 24px)',
-          }}
-        >
-          <div style={{ flex: '1 1 240px', minWidth: 0 }}>
-            <h2 style={{ fontSize: 'clamp(1.15rem, 3vw, 1.4rem)', margin: '0 0 8px' }}>{actionTitle}</h2>
-            <p style={{ color: 'var(--tf-portal-text-muted)', marginBottom: '16px', fontSize: '14px' }}>
-              {actionDesc}
-            </p>
-            <Link to={actionLink} className="tf-btn tf-btn-primary tf-btn-md">
-              {actionBtn}
-            </Link>
-          </div>
-          <div
-            style={{
-              width: 'clamp(110px, 20vw, 150px)',
-              flexShrink: 0,
-              display: 'flex',
-              justifyContent: 'flex-end',
-              opacity: 0.9,
-            }}
-          >
-            <RouteIllustration kind="balloons" style={{ width: '100%', height: 'auto' }} />
+            <div className="qmt-hero-actions">
+              <Link to="/plan-trip" className="qmt-btn-orange">
+                <FiCompass size={16} /> Plan Your Next Trip
+              </Link>
+              <Link to="/destinations" className="qmt-btn-glass">
+                Explore Destinations
+              </Link>
+              <button
+                type="button"
+                onClick={handleRefresh}
+                className="qmt-btn-glass"
+                aria-label={t('dashboard.refresh', 'Refresh dashboard')}
+                title="Refresh"
+                style={{ padding: '0.68rem 0.85rem' }}
+              >
+                <FiRefreshCw size={15} />
+              </button>
+            </div>
           </div>
         </section>
 
-        {/* Summary Metrics */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))',
-            gap: '16px',
-            marginBottom: '32px',
-          }}
-        >
-          <SummaryCard
-            count={requests.length}
-            label={t('dashboard.summary.requests')}
-            loading={loading.requests}
-            link="/travel-requests"
-          />
-          <SummaryCard
-            count={quotations.length}
-            label={t('dashboard.summary.quotations')}
-            loading={loading.requests}
-            link="/travel-requests"
-          />
-          <SummaryCard
-            count={jobs.length}
-            label={t('dashboard.summary.jobs')}
-            loading={loading.jobs}
-            link="/jobs"
-          />
-          <SummaryCard
-            count={conversations.length}
-            label={t('dashboard.summary.messages')}
-            loading={loading.conversations}
-            link="/messages"
-          />
-        </div>
+        {/* Contextual Next Action Banner */}
+        <section className="qmt-action-banner" aria-label="Recommended next action">
+          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+            <span className="qmt-sec-badge is-orange">{actionBadge}</span>
+            <h2
+              style={{
+                margin: '4px 0 4px',
+                fontSize: 'clamp(1.05rem, 2vw, 1.3rem)',
+                fontWeight: 800,
+                color: 'var(--qmt-text)',
+              }}
+            >
+              {actionTitle}
+            </h2>
+            <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--qmt-muted)' }}>
+              {actionDesc}
+            </p>
+          </div>
+          <Link to={actionLink} className="qmt-btn-emerald">
+            {actionBtn} <FiArrowRight size={15} />
+          </Link>
+        </section>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
-            gap: '24px',
-          }}
-        >
-          {/* Recent Requests */}
-          <DashboardSection
-            title={t('dashboard.section.requests')}
-            link="/travel-requests"
-            linkText={t('dashboard.viewAll')}
-            loading={loading.requests}
-            error={error.requests}
-            onRetry={actions.fetchRequests}
-          >
-            {requests.length === 0 ? (
+        {/* 4-Column Travel Overview KPI Strip */}
+        <section aria-label="Travel overview statistics">
+          <div className="qmt-stat-grid">
+            <Link to="/travel-requests" className="qmt-stat-card">
+              <div className="qmt-stat-icon">
+                <FiInbox size={20} />
+              </div>
+              <div>
+                <div className="qmt-stat-value">{loading.requests ? '—' : requests.length}</div>
+                <div className="qmt-stat-label">
+                  {t('dashboard.summary.requests', 'Travel Requests')}
+                </div>
+              </div>
+            </Link>
+
+            <Link to="/travel-requests?status=quoted" className="qmt-stat-card">
+              <div className="qmt-stat-icon is-orange">
+                <FiLayers size={20} />
+              </div>
+              <div>
+                <div className="qmt-stat-value">{loading.requests ? '—' : effectiveQuotationsCount}</div>
+                <div className="qmt-stat-label">
+                  {t('dashboard.summary.quotations', 'Quotations')}
+                </div>
+              </div>
+            </Link>
+
+            <Link to="/bookings" className="qmt-stat-card">
+              <div className="qmt-stat-icon">
+                <FiBriefcase size={20} />
+              </div>
+              <div>
+                <div className="qmt-stat-value">{loading.jobs ? '—' : jobs.length}</div>
+                <div className="qmt-stat-label">
+                  {t('dashboard.summary.jobs', 'Active Trips')}
+                </div>
+              </div>
+            </Link>
+
+            <Link to="/messages" className="qmt-stat-card">
+              <div className="qmt-stat-icon is-orange">
+                <FiMessageSquare size={20} />
+              </div>
+              <div>
+                <div className="qmt-stat-value">
+                  {loading.conversations ? '—' : unreadMsgCount > 0 ? unreadMsgCount : conversations.length}
+                </div>
+                <div className="qmt-stat-label">
+                  {unreadMsgCount > 0
+                    ? 'Unread Messages'
+                    : t('dashboard.summary.messages', 'Conversations')}
+                </div>
+              </div>
+            </Link>
+          </div>
+        </section>
+
+        {/* Current & Upcoming Trips (Stippl-inspired image-led cards) */}
+        <section aria-label="Current and upcoming trips">
+          <div className="qmt-sec-head">
+            <div>
+              <span className="qmt-sec-badge">
+                {jobs.length > 0 ? 'NOW & UPCOMING' : 'YOUR JOURNEYS'}
+              </span>
+              <h2 className="qmt-sec-title">{t('dashboard.section.jobs', 'Active & Upcoming Trips')}</h2>
+              <p className="qmt-sec-sub">Confirmed trips with verified local agencies.</p>
+            </div>
+            <Link to="/bookings" className="qmt-sec-link">
+              View all bookings <FiArrowRight size={14} />
+            </Link>
+          </div>
+
+          {error.jobs ? (
+            <ErrorState message={error.jobs.message} onRetry={actions.fetchJobs} />
+          ) : jobs.length === 0 ? (
+            <div className="qmt-explorer-card">
               <EmptyState
-                title={t('dashboard.empty.requests')}
-                icon={<ItineraryIllustration style={{ width: '150px' }} />}
+                title={t('dashboard.empty.jobs', 'No active trips yet')}
+                message="Accept an agency quotation to unlock your confirmed trip itinerary and timeline."
+                action={
+                  <Link to="/travel-requests" className="qmt-btn-outline-emerald">
+                    Review Travel Requests
+                  </Link>
+                }
               />
-            ) : (
-              <ul className="tf-list" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                {requests.slice(0, 3).map((req) => (
-                  <li
-                    key={req.id}
-                    className="tf-card"
-                    style={{ marginBottom: '12px', padding: '16px' }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <strong>Route: {req.route?.title || 'Custom Trip'}</strong>
-                      <StatusBadge status={req.status} label={t(`status.${req.status}`)} />
+            </div>
+          ) : (
+            <div className="qmt-trip-rail">
+              {jobs.slice(0, 3).map((job, idx) => {
+                const title =
+                  job.travelRequest?.route?.title ||
+                  job.route?.title ||
+                  job.destination ||
+                  `Trip #${job.id}`;
+                const agencyName = job.agency?.agencyName || 'Verified Agency';
+                const img = resolveDestinationImage(title, idx);
+                return (
+                  <article key={job.id} className="qmt-trip-card">
+                    <div className="qmt-trip-media">
+                      <img src={img} alt={title} loading="lazy" />
+                      <div className="qmt-media-pills">
+                        <span className="qmt-pill is-emerald">#{job.id}</span>
+                        <StatusBadge status={job.status} label={t(`status.${job.status}`, job.status)} />
+                      </div>
                     </div>
-                    <p
+                    <div className="qmt-trip-body">
+                      <h3 className="qmt-trip-title">{title}</h3>
+                      <div className="qmt-trip-meta">
+                        <span>
+                          <FiBriefcase size={13} /> {agencyName}
+                        </span>
+                        {job.startDate && (
+                          <span>
+                            <FiCalendar size={13} /> {job.startDate}
+                          </span>
+                        )}
+                      </div>
+                      <div className="qmt-trip-footer">
+                        <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--qmt-emerald)' }}>
+                          Local agency assigned
+                        </span>
+                        <Link to={`/jobs/${job.id}`} className="qmt-btn-outline-emerald" style={{ minHeight: '34px', padding: '4px 12px' }}>
+                          View Trip
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Recent Travel Requests */}
+        <section aria-label="Recent travel requests">
+          <div className="qmt-sec-head">
+            <div>
+              <span className="qmt-sec-badge is-orange">QUOTATION MARKETPLACE</span>
+              <h2 className="qmt-sec-title">{t('dashboard.section.requests', 'Recent Travel Requests')}</h2>
+              <p className="qmt-sec-sub">Track progress and compare offers from local partners.</p>
+            </div>
+            <Link to="/travel-requests" className="qmt-sec-link">
+              {t('dashboard.viewAll', 'View all')} <FiArrowRight size={14} />
+            </Link>
+          </div>
+
+          {error.requests ? (
+            <ErrorState message={error.requests.message} onRetry={actions.fetchRequests} />
+          ) : requests.length === 0 ? (
+            <div className="qmt-explorer-card">
+              <EmptyState
+                title={t('dashboard.empty.requests', 'No travel requests yet')}
+                message="Start by describing your route, dates, and travel style to receive custom quotes."
+                action={
+                  <Link to="/plan-trip" className="qmt-btn-orange">
+                    <FiCompass size={15} /> Create First Request
+                  </Link>
+                }
+              />
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {requests.slice(0, 3).map((req, idx) => {
+                const displayName = req.route?.title || getTravelRequestDisplayName(req);
+                const refId = formatRequestIdentifier(req.id);
+                const qCount = req.Quotations?.length ?? req.quotesCount ?? req.quotationsCount ?? 0;
+                const img = resolveDestinationImage(displayName, idx + 1);
+                return (
+                  <article key={req.id} className="qmt-req-card">
+                    <div className="qmt-req-thumb">
+                      <img src={img} alt={displayName} loading="lazy" />
+                      <div className="qmt-media-pills">
+                        <span className="qmt-pill">{refId}</span>
+                      </div>
+                    </div>
+                    <div className="qmt-req-body">
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                        <div>
+                          <h3 className="qmt-trip-title" style={{ fontSize: '1.12rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <FiMapPin size={16} color="#147D33" /> {displayName}
+                          </h3>
+                          <div className="qmt-trip-meta" style={{ marginTop: '4px' }}>
+                            <span>Request #{req.id}</span>
+                            <span>
+                              <FiFileText size={13} /> {qCount} quotation{qCount === 1 ? '' : 's'}
+                            </span>
+                            {(req.startDate || req.travelStartDate) && (
+                              <span>
+                                <FiCalendar size={13} /> {req.startDate || req.travelStartDate}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <StatusBadge status={req.status} label={t(`status.${req.status}`, req.status)} />
+                      </div>
+
+                      <BookingProgressTimeline
+                        mode="request"
+                        status={req.status}
+                        quotesCount={qCount}
+                        compact
+                      />
+
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                        {qCount > 0 && (
+                          <Link
+                            to={`/travel-requests/${req.id}/compare`}
+                            className="qmt-btn-orange"
+                            style={{ minHeight: '38px', padding: '6px 14px', fontSize: '0.84rem' }}
+                          >
+                            Compare Offers ({qCount})
+                          </Link>
+                        )}
+                        <Link
+                          to={`/travel-requests/${req.id}`}
+                          className="qmt-btn-outline-emerald"
+                          style={{ minHeight: '38px', padding: '6px 14px' }}
+                        >
+                          Open Workspace <FiArrowRight size={14} />
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Travel Inspiration Carousel (Ref 1 + Ref 3) */}
+        <section aria-label="Travel inspiration">
+          <div className="qmt-sec-head">
+            <div>
+              <span className="qmt-sec-badge">DISCOVER TURKEY</span>
+              <h2 className="qmt-sec-title">Travel Inspiration</h2>
+              <p className="qmt-sec-sub">Save your favourite regions and plan your next escape.</p>
+            </div>
+            <Link to="/destinations" className="qmt-sec-link">
+              View all destinations <FiArrowRight size={14} />
+            </Link>
+          </div>
+
+          <div className="qmt-inspo-rail">
+            {INSPIRATION_DESTINATIONS.map((dest) => {
+              const isSaved = savedIds.includes(dest.id);
+              return (
+                <Link
+                  key={dest.id}
+                  to={`/destinations/turkey/${dest.slug}`}
+                  className="qmt-inspo-card"
+                >
+                  <img src={dest.image} alt={dest.name} loading="lazy" />
+                  <button
+                    type="button"
+                    className={`qmt-inspo-save ${isSaved ? 'is-saved' : ''}`}
+                    onClick={(e) => toggleWishlist(e, dest.id)}
+                    aria-label={isSaved ? `Remove ${dest.name} from saved` : `Save ${dest.name}`}
+                  >
+                    <FiBookmark size={14} />
+                  </button>
+                  <div className="qmt-inspo-info">
+                    <div
                       style={{
-                        margin: '8px 0',
-                        color: 'var(--tf-portal-text-muted)',
-                        fontSize: '0.9em',
+                        fontSize: '0.66rem',
+                        fontWeight: 700,
+                        letterSpacing: '0.09em',
+                        textTransform: 'uppercase',
+                        color: '#FFDFB8',
                       }}
                     >
-                      Request #{req.id} • {req.Quotations?.length || 0} quotations
-                    </p>
-                    <Link
-                      to={`/travel-requests/${req.id}`}
-                      className="tf-btn tf-btn-line tf-btn-sm"
-                      style={{ marginTop: '8px' }}
-                    >
-                      View Request
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </DashboardSection>
-
-          {/* Active Jobs */}
-          <DashboardSection
-            title={t('dashboard.section.jobs')}
-            link="/jobs"
-            linkText={t('dashboard.viewAll')}
-            loading={loading.jobs}
-            error={error.jobs}
-            onRetry={actions.fetchJobs}
-          >
-            {jobs.length === 0 ? (
-              <EmptyState
-                title={t('dashboard.empty.jobs')}
-                icon={<PaymentIllustration style={{ width: '150px' }} />}
-              />
-            ) : (
-              <ul className="tf-list" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                {jobs.slice(0, 3).map((job) => (
-                  <li
-                    key={job.id}
-                    className="tf-card"
-                    style={{ marginBottom: '12px', padding: '16px' }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <strong>Trip #{job.id}</strong>
-                      <StatusBadge status={job.status} label={t(`status.${job.status}`)} />
+                      {dest.region}
                     </div>
-                    <p
-                      style={{
-                        margin: '8px 0',
-                        color: 'var(--tf-portal-text-muted)',
-                        fontSize: '0.9em',
-                      }}
-                    >
-                      Agency: {job.agency?.agencyName || 'Verified Agency'}
-                    </p>
-                    <Link
-                      to={`/jobs/${job.id}`}
-                      className="tf-btn tf-btn-line tf-btn-sm"
-                      style={{ marginTop: '8px' }}
-                    >
-                      View Trip
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </DashboardSection>
+                    <div style={{ fontSize: '1.15rem', fontWeight: 800, marginTop: '2px' }}>
+                      {dest.name}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: 'rgba(236,253,245,0.88)', marginTop: '2px' }}>
+                      {dest.tagline}
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
 
-          {/* Recent Messages */}
-          <DashboardSection
-            title={t('dashboard.section.messages')}
-            link="/messages"
-            linkText={t('dashboard.viewAll')}
-            loading={loading.conversations}
-            error={error.conversations}
-            onRetry={actions.fetchConversations}
-          >
-            {conversations.length === 0 ? (
+        {/* Recent Messages */}
+        <section aria-label="Recent messages">
+          <div className="qmt-sec-head">
+            <div>
+              <h2 className="qmt-sec-title">{t('dashboard.section.messages', 'Recent Messages')}</h2>
+              <p className="qmt-sec-sub">Direct protected conversations with verified agencies.</p>
+            </div>
+            <Link to="/messages" className="qmt-sec-link">
+              Open Inbox <FiArrowRight size={14} />
+            </Link>
+          </div>
+
+          {error.conversations ? (
+            <ErrorState message={error.conversations.message} onRetry={actions.fetchConversations} />
+          ) : conversations.length === 0 ? (
+            <div className="qmt-explorer-card">
               <EmptyState
-                title={t('dashboard.empty.messages')}
-                icon={<QuotationIllustration style={{ width: '150px' }} />}
+                title={t('dashboard.empty.messages', 'No conversations yet')}
+                message="Once agencies respond to your travel request, you can chat directly here."
               />
-            ) : (
-              <ul className="tf-list" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                {conversations.slice(0, 3).map((conv) => (
-                  <li
-                    key={conv.id}
-                    className="tf-card"
-                    style={{
-                      marginBottom: '12px',
-                      padding: '12px 16px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <div>
-                      <h4 style={{ margin: '0 0 4px' }}>
-                        {conv.agency?.agencyName || `Conversation #${conv.id}`}
-                      </h4>
-                      <p
+            </div>
+          ) : (
+            <div className="qmt-trip-rail">
+              {conversations.slice(0, 3).map((conv) => {
+                const name = conv.agency?.agencyName || `Conversation #${conv.id}`;
+                const initial = (name[0] || 'A').toUpperCase();
+                const unread = Number(conv.unreadCount || 0);
+                return (
+                  <article key={conv.id} className="qmt-explorer-card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div
                         style={{
-                          margin: 0,
-                          fontSize: '0.85em',
-                          color: 'var(--tf-portal-text-muted)',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          maxWidth: '200px',
+                          width: '42px',
+                          height: '42px',
+                          borderRadius: '50%',
+                          background: 'var(--qmt-emerald)',
+                          color: '#fff',
+                          fontWeight: 800,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
                         }}
                       >
-                        {conv.lastMessage?.body || 'No messages yet'}
-                      </p>
+                        {initial}
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontWeight: 800, color: 'var(--qmt-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {name}
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--qmt-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {conv.lastMessage?.body || 'No messages yet'}
+                        </div>
+                      </div>
+                      {unread > 0 && (
+                        <span className="qmt-pill is-orange">{unread} new</span>
+                      )}
                     </div>
-                    <Link to={`/messages/${conv.id}`} className="tf-btn tf-btn-line tf-btn-sm">
-                      Open
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </DashboardSection>
-        </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' }}>
+                      <span style={{ fontSize: '0.74rem', color: 'var(--qmt-muted)' }}>
+                        {conv.lastMessage?.createdAt
+                          ? new Date(conv.lastMessage.createdAt).toLocaleDateString()
+                          : ''}
+                      </span>
+                      <Link
+                        to={`/messages/${conv.id}`}
+                        className="qmt-btn-outline-emerald"
+                        style={{ minHeight: '34px', padding: '4px 12px' }}
+                      >
+                        Open Chat
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
     </MotionPage>
-  );
-}
-
-// Subcomponents
-function SummaryCard({ count, label, loading, link }) {
-  return (
-    <div className="tf-card" style={{ padding: '20px', textAlign: 'center' }}>
-      {loading ? (
-        <Spinner size="sm" />
-      ) : (
-        <div
-          style={{
-            fontSize: '2rem',
-            fontWeight: 'bold',
-            color: 'var(--tf-portal-green)',
-            lineHeight: 1,
-          }}
-        >
-          {count}
-        </div>
-      )}
-      <div style={{ marginTop: '8px', color: 'var(--tf-portal-text-muted)' }}>{label}</div>
-      {link && !loading && (
-        <Link
-          to={link}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            marginTop: '12px',
-            fontSize: '0.9em',
-            textDecoration: 'none',
-            color: 'var(--tf-portal-orange)',
-          }}
-        >
-          View <Icons.ArrowRight aria-hidden="true" style={{ marginLeft: '4px' }} />
-        </Link>
-      )}
-    </div>
-  );
-}
-
-function DashboardSection({ title, children, link, linkText, loading, error, onRetry }) {
-  return (
-    <section style={{ display: 'flex', flexDirection: 'column' }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-end',
-          marginBottom: '16px',
-        }}
-      >
-        <h3 style={{ margin: 0 }}>{title}</h3>
-        {link && (
-          <Link
-            to={link}
-            style={{ fontSize: '0.9em', textDecoration: 'none', color: 'var(--tf-portal-green)' }}
-          >
-            {linkText}
-          </Link>
-        )}
-      </div>
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-        {loading ? (
-          <div>
-            <Skeleton height="80px" style={{ marginBottom: '12px' }} />
-            <Skeleton height="80px" style={{ marginBottom: '12px' }} />
-          </div>
-        ) : error ? (
-          <ErrorState message={error.message} onRetry={onRetry} />
-        ) : (
-          children
-        )}
-      </div>
-    </section>
   );
 }

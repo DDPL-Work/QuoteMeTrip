@@ -39,6 +39,32 @@ async function resolveAgency(registry, userId, { transaction = null } = {}) {
 }
 
 /**
+ * Normalize geographic location names for reliable cross-locale matching
+ * (Turkish dotted/dotless I, diacritics, and Türkiye/Turkey aliases).
+ */
+export function normalizeLocationText(value) {
+  if (!value) return '';
+  const ascii = String(value)
+    .replace(/İ/g, 'I')
+    .replace(/ı/g, 'i')
+    .replace(/Ğ/g, 'G')
+    .replace(/ğ/g, 'g')
+    .replace(/Ü/g, 'U')
+    .replace(/ü/g, 'u')
+    .replace(/Ş/g, 'S')
+    .replace(/ş/g, 's')
+    .replace(/Ö/g, 'O')
+    .replace(/ö/g, 'o')
+    .replace(/Ç/g, 'C')
+    .replace(/ç/g, 'c')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+  return ascii === 'turkiye' ? 'turkey' : ascii;
+}
+
+/**
  * Authoritative backend eligibility evaluation:
  * 1. User status is active + role is agency
  * 2. Agency profile status is approved
@@ -94,15 +120,17 @@ export function explainAgencyEligibility(agency, request) {
     ...(request?.days || []).map((d) => d.location),
   ]
     .filter(Boolean)
-    .map((l) => String(l).toLowerCase().trim());
+    .map((l) => normalizeLocationText(l))
+    .filter(Boolean);
 
   const rawCoverages = (agency.coverages || [])
-    .map((c) => (c.locationName ? String(c.locationName).toLowerCase().trim() : ''))
+    .map((c) => normalizeLocationText(c.locationName))
     .filter(Boolean);
 
   const fallbackCoverages = [agency.city, agency.country]
     .filter(Boolean)
-    .map((l) => String(l).toLowerCase().trim());
+    .map((l) => normalizeLocationText(l))
+    .filter(Boolean);
 
   const agencyCoverages = rawCoverages.length > 0 ? rawCoverages : fallbackCoverages;
 
@@ -110,7 +138,9 @@ export function explainAgencyEligibility(agency, request) {
     reasons.push('EMPTY_COVERAGE');
   } else if (requestLocations.length > 0) {
     const hasLocationMatch = requestLocations.some((reqLoc) =>
-      agencyCoverages.some((covLoc) => reqLoc.includes(covLoc) || covLoc.includes(reqLoc)),
+      agencyCoverages.some(
+        (covLoc) => reqLoc.includes(covLoc) || covLoc.includes(reqLoc),
+      ),
     );
     if (!hasLocationMatch) {
       reasons.push('COVERAGE_MISMATCH');

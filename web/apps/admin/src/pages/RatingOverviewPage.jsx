@@ -353,6 +353,7 @@ export function RatingOverviewPage() {
                 <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', color: '#475569' }}>
                   <th style={{ padding: '0.875rem 1rem' }}>ID</th>
                   <th style={{ padding: '0.875rem 1rem' }}>{t('admin.ratings.score', 'Rating Score')}</th>
+                  <th style={{ padding: '0.875rem 1rem' }}>{t('admin.ratings.review', 'Written Review')}</th>
                   <th style={{ padding: '0.875rem 1rem' }}>{t('admin.ratings.agency', 'Agency')}</th>
                   <th style={{ padding: '0.875rem 1rem' }}>{t('admin.ratings.traveller', 'Traveller')}</th>
                   <th style={{ padding: '0.875rem 1rem' }}>{t('admin.ratings.jobId', 'Linked Job')}</th>
@@ -365,6 +366,24 @@ export function RatingOverviewPage() {
                     <td style={{ padding: '0.875rem 1rem', fontWeight: 600, color: '#64748B' }}>#{item.id}</td>
                     <td style={{ padding: '0.875rem 1rem' }}>
                       {renderStars(item.rating)}
+                    </td>
+                    <td style={{ padding: '0.875rem 1rem', maxWidth: '300px' }}>
+                      {item.title || item.comment ? (
+                        <div>
+                          {item.title && (
+                            <div style={{ fontWeight: 700, color: '#0C4E28', fontSize: '0.86rem', marginBottom: '2px' }}>
+                              {item.title}
+                            </div>
+                          )}
+                          {item.comment && (
+                            <div style={{ color: '#334155', fontSize: '0.82rem', lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>
+                              {item.comment}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <span style={{ color: '#94A3B8', fontSize: '0.8rem' }}>Rating only</span>
+                      )}
                     </td>
                     <td style={{ padding: '0.875rem 1rem' }}>
                       <div style={{ fontWeight: 600, color: '#1E293B' }}>

@@ -303,48 +303,69 @@ export function JobDetailView({ job, onStatusChange }) {
       </div>
 
       {/* Operational Status Timeline */}
-      <div className="agency-timeline" style={{ marginBottom: '2rem' }}>
-        <div className={`agency-timeline-step ${status === 'accepted' ? 'active' : 'completed'}`}>
-          <div className="agency-timeline-icon">
-            <FiCheckCircle />
-          </div>
-          <span className="agency-timeline-label">Accepted</span>
-        </div>
-
+      {status === 'cancelled' ? (
         <div
+          role="status"
           style={{
-            flex: 1,
-            height: '2px',
-            background: status !== 'accepted' ? 'var(--agency-secondary)' : 'var(--agency-border)',
-            margin: '0 0.5rem',
+            background: '#FEF2F2',
+            border: '1px solid #FECACA',
+            color: '#991B1B',
+            borderRadius: 'var(--agency-radius-lg)',
+            padding: '0.9rem 1.15rem',
+            marginBottom: '1.5rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.6rem',
+            fontSize: '0.9rem',
+            fontWeight: 600,
           }}
-        />
-
-        <div
-          className={`agency-timeline-step ${status === 'in_progress' ? 'active' : status === 'completed' ? 'completed' : ''}`}
         >
-          <div className="agency-timeline-icon">
-            <FiPlay />
-          </div>
-          <span className="agency-timeline-label">In Progress</span>
+          <FiXCircle /> This job has been cancelled. No further operational actions can be performed.
         </div>
-
-        <div
-          style={{
-            flex: 1,
-            height: '2px',
-            background: status === 'completed' ? 'var(--agency-secondary)' : 'var(--agency-border)',
-            margin: '0 0.5rem',
-          }}
-        />
-
-        <div className={`agency-timeline-step ${status === 'completed' ? 'completed' : ''}`}>
-          <div className="agency-timeline-icon">
-            <FiCheck />
+      ) : (
+        <div className="agency-timeline" style={{ marginBottom: '2rem' }}>
+          <div className={`agency-timeline-step ${status === 'accepted' ? 'active' : 'completed'}`}>
+            <div className="agency-timeline-icon">
+              <FiCheckCircle />
+            </div>
+            <span className="agency-timeline-label">Accepted</span>
           </div>
-          <span className="agency-timeline-label">Completed</span>
+
+          <div
+            style={{
+              flex: 1,
+              height: '2px',
+              background: status !== 'accepted' ? 'var(--agency-secondary)' : 'var(--agency-border)',
+              margin: '0 0.5rem',
+            }}
+          />
+
+          <div
+            className={`agency-timeline-step ${status === 'in_progress' ? 'active' : status === 'completed' ? 'completed' : ''}`}
+          >
+            <div className="agency-timeline-icon">
+              <FiPlay />
+            </div>
+            <span className="agency-timeline-label">In Progress</span>
+          </div>
+
+          <div
+            style={{
+              flex: 1,
+              height: '2px',
+              background: status === 'completed' ? 'var(--agency-secondary)' : 'var(--agency-border)',
+              margin: '0 0.5rem',
+            }}
+          />
+
+          <div className={`agency-timeline-step ${status === 'completed' ? 'completed' : ''}`}>
+            <div className="agency-timeline-icon">
+              <FiCheck />
+            </div>
+            <span className="agency-timeline-label">Completed</span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Revealed Traveller Info */}
       <div

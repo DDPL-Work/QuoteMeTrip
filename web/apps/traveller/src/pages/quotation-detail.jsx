@@ -253,15 +253,16 @@ export function QuotationDetailPage() {
         </div>
       )}
 
-      {/* Main Quotation Header */}
+      {/* Premium Cinematic Quotation Hero */}
       <div
         style={{
-          background: '#ffffff',
-          border: '1px solid #e2e8f0',
-          borderRadius: '16px',
-          padding: '24px',
+          background: 'linear-gradient(120deg, #07331A 0%, #0C4E28 58%, #147D43 100%)',
+          borderRadius: '22px',
+          padding: 'clamp(1.35rem, 3vw, 2rem)',
           marginBottom: '24px',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.03)',
+          color: '#FFFFFF',
+          boxShadow: '0 20px 44px -20px rgba(7, 51, 26, 0.5)',
+          borderBottom: '3px solid rgba(252, 124, 0, 0.7)',
         }}
       >
         <div
@@ -274,53 +275,72 @@ export function QuotationDetailPage() {
           }}
         >
           <div>
-            <div
-              style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '6px' }}
-            >
-              <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700, color: '#0f172a' }}>
-                Quotation Offer
-              </h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '8px' }}>
+              <span
+                style={{
+                  fontSize: '0.7rem',
+                  fontWeight: 800,
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                  padding: '4px 10px',
+                  borderRadius: '999px',
+                  background: 'rgba(252, 124, 0, 0.24)',
+                  border: '1px solid rgba(255, 214, 165, 0.5)',
+                  color: '#FFDFB8',
+                }}
+              >
+                Quote #{quotation.id}
+              </span>
               <StatusBadge status={quotation.status} />
             </div>
+
+            <h1 style={{ margin: '0 0 6px', fontSize: 'clamp(1.45rem, 3vw, 2rem)', fontWeight: 800, color: '#FFFFFF' }}>
+              Quotation Offer
+            </h1>
 
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '12px',
-                fontSize: '0.9rem',
-                color: '#64748b',
+                gap: '14px',
+                flexWrap: 'wrap',
+                fontSize: '0.88rem',
+                color: 'rgba(236, 253, 245, 0.88)',
               }}
             >
               {ratingSummary?.averageRating ? (
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    color: '#d97706',
-                    fontWeight: 600,
-                  }}
-                >
-                  <FiStar style={{ fill: '#d97706' }} />
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#FDE68A', fontWeight: 700 }}>
+                  <FiStar style={{ fill: '#FDE68A' }} />
                   {Number(ratingSummary.averageRating).toFixed(1)}
-                  {ratingSummary.totalReviews > 0 && (
-                    <span style={{ color: '#94a3b8' }}>({ratingSummary.totalReviews} reviews)</span>
-                  )}
+                  {ratingSummary.totalReviews > 0 && ` (${ratingSummary.totalReviews} reviews)`}
                 </span>
               ) : (
-                <span>No ratings yet</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <FiShield size={14} color="#86EFAC" /> Verified Partner Agency
+                </span>
               )}
-              <span>•</span>
-              <span>Quote #{quotation.id}</span>
+              {quotation.validUntil && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <FiCalendar size={14} /> Valid until {new Date(quotation.validUntil).toLocaleDateString()}
+                </span>
+              )}
             </div>
           </div>
 
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '0.875rem', color: '#64748b', marginBottom: '2px' }}>
-              Total Amount
+          <div
+            style={{
+              background: 'rgba(255, 255, 255, 0.12)',
+              border: '1px solid rgba(255, 255, 255, 0.24)',
+              backdropFilter: 'blur(8px)',
+              borderRadius: '16px',
+              padding: '12px 18px',
+              textAlign: 'right',
+            }}
+          >
+            <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#FFDFB8' }}>
+              Total Package Price
             </div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0c4e28' }}>
+            <div style={{ fontSize: 'clamp(1.5rem, 3vw, 2rem)', fontWeight: 900, color: '#FFFFFF', lineHeight: 1.15 }}>
               {formattedTotal}
             </div>
           </div>
@@ -331,56 +351,50 @@ export function QuotationDetailPage() {
           style={{
             display: 'flex',
             alignItems: 'center',
-            justify: 'space-between',
-            marginTop: '24px',
-            paddingTop: '20px',
-            borderTop: '1px solid #f1f5f9',
+            justifyContent: 'flex-end',
+            marginTop: '20px',
+            paddingTop: '16px',
+            borderTop: '1px solid rgba(255, 255, 255, 0.16)',
             flexWrap: 'wrap',
-            gap: '12px',
+            gap: '10px',
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '16px',
-              color: '#64748b',
-              fontSize: '0.875rem',
-            }}
+          <button
+            type="button"
+            className="qmt-btn-glass"
+            onClick={handleMessageAgency}
+            disabled={messaging}
           >
-            {quotation.validUntil && (
-              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <FiCalendar /> Valid until: {new Date(quotation.validUntil).toLocaleDateString()}
-              </span>
-            )}
-          </div>
+            <FiMessageSquare size={15} />
+            {messaging ? 'Opening...' : 'Message Agency'}
+          </button>
 
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <Button variant="outline" onClick={handleMessageAgency} disabled={messaging}>
-              <FiMessageSquare style={{ marginRight: '8px' }} />
-              {messaging ? 'Opening...' : 'Message Agency'}
-            </Button>
+          {isSubmitted && (
+            <button
+              type="button"
+              className="qmt-btn-orange"
+              onClick={() => setShowAcceptModal(true)}
+              disabled={accepting}
+            >
+              <FiCheckCircle size={15} />
+              {accepting ? 'Accepting...' : 'Accept Quotation'}
+            </button>
+          )}
 
-            {isSubmitted && (
-              <Button variant="primary" onClick={() => setShowAcceptModal(true)} disabled={accepting}>
-                <FiCheckCircle style={{ marginRight: '8px' }} />
-                {accepting ? 'Accepting...' : 'Accept Quotation'}
-              </Button>
-            )}
-
-            {isAccepted && (
-              <Button variant="primary" onClick={() => navigate('/bookings')}>
-                <FiBriefcase style={{ marginRight: '8px' }} />
-                View Booking
-              </Button>
-            )}
-          </div>
+          {isAccepted && (
+            <button
+              type="button"
+              className="qmt-btn-orange"
+              onClick={() => navigate('/bookings')}
+            >
+              <FiBriefcase size={15} />
+              View Booking
+            </button>
+          )}
         </div>
 
         {messagingError && (
-          <div
-            style={{ color: '#dc2626', fontSize: '0.875rem', marginTop: '8px', textAlign: 'right' }}
-          >
+          <div style={{ color: '#FECACA', fontSize: '0.85rem', marginTop: '8px', textAlign: 'right' }}>
             {messagingError}
           </div>
         )}
@@ -460,8 +474,11 @@ export function QuotationDetailPage() {
         message={`You are selecting ${agency.name || agency.agencyName || 'this agency'} for your trip at a total of ${formattedTotal}. Once accepted, other submitted quotes for this request will no longer be active.`}
         confirmText={accepting ? 'Accepting...' : 'Confirm Acceptance'}
         cancelText="Cancel"
+        loading={accepting}
         onConfirm={handleAccept}
-        onCancel={() => setShowAcceptModal(false)}
+        onClose={() => {
+          if (!accepting) setShowAcceptModal(false);
+        }}
       />
     </div>
   );

@@ -26,6 +26,41 @@ ratingRoutes.post(
   },
 );
 
+ratingRoutes.post(
+  '/bookings/:bookingId/rating',
+  authenticate,
+  authorize('traveller'),
+  requireVerifiedEmail,
+  async (req, res) => {
+    try {
+      const { rating, title, comment } = req.body || {};
+      const newRating = await ratingService.submitBookingRating(
+        req.params.bookingId,
+        req.user.id,
+        parseInt(rating, 10),
+        { title, comment },
+      );
+      res.status(201).json({ status: 'success', data: newRating });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ status: 'error', message: err.message });
+    }
+  },
+);
+
+ratingRoutes.get(
+  '/ratings/my',
+  authenticate,
+  authorize('traveller'),
+  async (req, res, next) => {
+    try {
+      const ratings = await ratingService.getTravellerRatings(req.user.id);
+      res.json({ status: 'success', data: ratings });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 ratingRoutes.get('/jobs/:jobId/rating', authenticate, async (req, res, next) => {
   try {
     const rating = await ratingService.getRatingForJob(req.params.jobId);
@@ -36,6 +71,19 @@ ratingRoutes.get('/jobs/:jobId/rating', authenticate, async (req, res, next) => 
 });
 
 export const agencyRatingRoutes = Router();
+agencyRatingRoutes.get(
+  '/me/ratings',
+  authenticate,
+  authorize('agency'),
+  async (req, res, next) => {
+    try {
+      const data = await ratingService.getRatingsForAgencyUser(req.user.id);
+      res.json({ status: 'success', data });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 agencyRatingRoutes.get('/:id/rating-summary', async (req, res, next) => {
   try {
     const summary = await ratingService.getAgencyRatingSummary(req.params.id);

@@ -1746,3 +1746,70 @@ body {
     display: none;
   }
 }
+
+/* Agency MMT-inspired Responsive Polish (Dashboard, Requests, Quotation Builder) */
+@media (max-width: 767px) {
+  .agency-kpi-grid,
+  .agency-stats-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .agency-filter-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .agency-search-input-wrap,
+  .agency-filter-bar select,
+  .agency-filter-bar input {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .agency-request-card {
+    padding: 1rem !important;
+    border-radius: 14px !important;
+  }
+
+  .agency-section-card {
+    padding: 1rem !important;
+    border-radius: 14px !important;
+  }
+
+  /* Horizontal smooth scroll step tabs for Quotation Builder on mobile */
+  .qb-steps,
+  .agency-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px !important;
+    padding-bottom: 4px !important;
+  }
+
+  .qb-steps::-webkit-scrollbar,
+  .agency-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .qb-steps > *,
+  .agency-tabs > * {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .agency-page-header {
+    gap: 0.75rem !important;
+  }
+
+  .agency-page-title {
+    font-size: 1.35rem !important;
+    line-height: 1.25 !important;
+  }
+}

@@ -87,9 +87,14 @@ export function TravellerAppLayout({ children }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [verifyModalOpen, setVerifyModalOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
   const isMessaging = location.pathname.includes('/messages');
   const messagingApi = apiModule?.messagingApi;
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     let active = true;
@@ -145,6 +150,7 @@ export function TravellerAppLayout({ children }) {
           <AppHeader
             notificationCount={unreadCount}
             onNotificationCountChange={setUnreadCount}
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
           />
 
           {user && !user.isEmailVerified && (
@@ -190,7 +196,11 @@ export function TravellerAppLayout({ children }) {
           )}
 
           <div className="tf-portal-shell">
-            <AppSidebar badges={{ messages: unreadMessages > 0 ? unreadMessages : null }} />
+            <AppSidebar
+              badges={{ messages: unreadMessages > 0 ? unreadMessages : null }}
+              mobileOpen={mobileMenuOpen}
+              onCloseMobile={() => setMobileMenuOpen(false)}
+            />
             <main
               className={`tf-portal-main ${isMessaging ? 'is-messaging-page' : ''}`}
               id="main-content"

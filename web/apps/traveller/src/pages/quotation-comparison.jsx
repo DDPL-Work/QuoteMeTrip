@@ -1,24 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   FiArrowLeft,
   FiStar,
   FiCheck,
-  FiX,
   FiInfo,
   FiCalendar,
-  FiDollarSign,
   FiAward,
   FiEye,
-  FiCheckCircle,
+  FiShield,
+  FiPlus,
+  FiX,
 } from 'react-icons/fi';
-import { StatusBadge } from '@troublefree/ui';
-import { QUOTATION_TYPE_LABELS, QUOTATION_ITEM_TYPE_LABELS } from '@troublefree/types';
+import { StatusBadge, getTravelRequestDisplayName, formatRequestIdentifier } from '@troublefree/ui';
+import { QUOTATION_TYPE_LABELS } from '@troublefree/types';
 import { travelRequestApi, agencyRatingApi, travellerQuotationApi } from '../lib/api.js';
+import { BookingProgressTimeline } from '../components/portal/BookingProgressTimeline.jsx';
 
 export function QuotationComparisonPage() {
   const { requestId } = useParams();
   const navigate = useNavigate();
+  const matrixRef = useRef(null);
+
   const [quotations, setQuotations] = useState([]);
   const [request, setRequest] = useState(null);
   const [ratings, setRatings] = useState({});
@@ -26,7 +29,7 @@ export function QuotationComparisonPage() {
   const [error, setError] = useState(null);
   const [highlightDiff, setHighlightDiff] = useState(false);
   const [acceptingId, setAcceptingId] = useState(null);
-  const [notice, setNotice] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,8 +45,8 @@ export function QuotationComparisonPage() {
         setRequest(reqRes.request ?? reqRes);
         const list = quotesRes.quotations ?? quotesRes ?? [];
         setQuotations(list);
+        setSelectedIds(list.slice(0, 3).map((q) => q.id));
 
-        // Fetch agency rating summaries for each unique agency
         const agencyIds = [...new Set(list.map((q) => q.agencyId ?? q.agency?.id).filter(Boolean))];
         const ratingMap = {};
         await Promise.all(
@@ -88,7 +91,14 @@ export function QuotationComparisonPage() {
     }
   }
 
-  // Factual indicators
+  const toggleCompare = (id) => {
+    setSelectedIds((prev) => {
+      if (prev.includes(id)) return prev.filter((item) => item !== id);
+      if (prev.length >= 4) return prev;
+      return [...prev, id];
+    });
+  };
+
   const lowestTotalQuoteId = quotations.length
     ? quotations.reduce(
         (min, q) =>
@@ -107,79 +117,100 @@ export function QuotationComparisonPage() {
       )
     : null;
 
+  const matrixQuotes = selectedIds.length
+    ? quotations.filter((q) => selectedIds.includes(q.id))
+    : quotations;
+
+  const reqDisplayName = request ? getTravelRequestDisplayName(request) : `Request #${requestId}`;
+  const reqRef = request ? formatRequestIdentifier(request.id) : `#${requestId}`;
+  const uniqueAgenciesCount = new Set(quotations.map((q) => q.agencyId ?? q.agency?.id).filter(Boolean)).size;
+
+  const hasDiff = (getter) => {
+    if (!highlightDiff || matrixQuotes.length < 2) return false;
+    const vals = matrixQuotes.map((q) => String(getter(q) ?? ''));
+    return new Set(vals).size > 1;
+  };
+
   return (
-    <main
-      className="tf-page"
-      style={{ maxWidth: '1280px', margin: '0 auto', padding: '1.5rem 1rem' }}
-    >
+    <main className="tf-page qmt-portal-wrap" style={{ padding: '0.5rem 0 2rem' }}>
       <Link
         to={`/travel-requests/${requestId}`}
         style={{
           display: 'inline-flex',
           alignItems: 'center',
           gap: '0.4rem',
-          color: '#0c4e28',
-          fontWeight: 600,
+          color: 'var(--qmt-emerald)',
+          fontWeight: 700,
           fontSize: '0.9rem',
-          marginBottom: '1.25rem',
           textDecoration: 'none',
         }}
       >
-        <FiArrowLeft /> Back to Request #{requestId}
+        <FiArrowLeft /> Back to Request {reqRef}
       </Link>
 
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-          marginBottom: '1.5rem',
-        }}
-      >
-        <div>
-          <h1
-            style={{
-              fontSize: '1.8rem',
-              fontWeight: 800,
-              margin: '0 0 0.35rem',
-              color: '#0c4e28',
-              letterSpacing: '-0.02em',
-            }}
-          >
-            Compare Quotations
-          </h1>
-          <p style={{ margin: 0, color: '#64748b', fontSize: '0.95rem' }}>
-            Side-by-side proposal comparison for Travel Request #{requestId} ({quotations.length}{' '}
-            responses)
-          </p>
+      {/* Reference 2 Top Request Header & Progress Stepper */}
+      <section className="qmt-explorer-card" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            flexWrap: 'wrap',
+            gap: '1rem',
+          }}
+        >
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <h1
+                style={{
+                  fontSize: 'clamp(1.35rem, 2.8vw, 1.8rem)',
+                  fontWeight: 800,
+                  margin: 0,
+                  color: 'var(--qmt-emerald)',
+                }}
+              >
+                {reqDisplayName}
+              </h1>
+              <span className="qmt-pill is-emerald">{reqRef}</span>
+              {request?.status && <StatusBadge status={request.status} />}
+            </div>
+            <p style={{ margin: '4px 0 0', color: 'var(--qmt-muted)', fontSize: '0.9rem' }}>
+              Compare proposals side by side from verified local agencies.
+            </p>
+          </div>
+
+          {quotations.length > 1 && (
+            <label
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                background: 'var(--qmt-cream)',
+                padding: '0.5rem 1rem',
+                borderRadius: '999px',
+                border: '1px solid var(--qmt-border-strong)',
+                fontSize: '0.84rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                color: 'var(--qmt-text)',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={highlightDiff}
+                onChange={(e) => setHighlightDiff(e.target.checked)}
+              />
+              Highlight Differences
+            </label>
+          )}
         </div>
 
-        {quotations.length > 1 && (
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              background: '#ffffff',
-              padding: '0.5rem 1rem',
-              borderRadius: '999px',
-              border: '1px solid #cbd5e1',
-              fontSize: '0.875rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={highlightDiff}
-              onChange={(e) => setHighlightDiff(e.target.checked)}
-            />
-            Highlight Differences
-          </label>
-        )}
-      </div>
+        <BookingProgressTimeline
+          mode="request"
+          status={request?.status || (quotations.length > 0 ? 'quoted' : 'submitted')}
+          quotesCount={quotations.length}
+        />
+      </section>
 
       {error && (
         <div
@@ -187,9 +218,8 @@ export function QuotationComparisonPage() {
             background: '#fef2f2',
             border: '1px solid #fca5a5',
             color: '#991b1b',
-            borderRadius: '0.75rem',
+            borderRadius: '12px',
             padding: '1rem',
-            marginBottom: '1.5rem',
           }}
           role="alert"
         >
@@ -199,231 +229,278 @@ export function QuotationComparisonPage() {
 
       {loading ? (
         <div
-          className="tf-card"
-          style={{
-            height: '300px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: '1rem',
-          }}
+          className="qmt-explorer-card"
+          style={{ minHeight: '260px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
         >
           <p>Loading quotation comparison...</p>
         </div>
       ) : quotations.length === 0 ? (
-        <div
-          className="tf-card"
-          style={{
-            textStyle: 'center',
-            padding: '3rem 1.5rem',
-            textAlign: 'center',
-            borderRadius: '1rem',
-          }}
-        >
+        <div className="qmt-explorer-card" style={{ padding: '3rem 1.5rem', textAlign: 'center' }}>
           <FiInfo style={{ fontSize: '2.5rem', color: '#94a3b8', marginBottom: '0.75rem' }} />
-          <h3
-            style={{ fontSize: '1.2rem', fontWeight: 700, margin: '0 0 0.5rem', color: '#1e293b' }}
-          >
+          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: '0 0 0.5rem', color: 'var(--qmt-text)' }}>
             No Submitted Quotations Available
           </h3>
-          <p
-            style={{
-              color: '#64748b',
-              maxWidth: '480px',
-              margin: '0 auto 1.5rem',
-              fontSize: '0.95rem',
-            }}
-          >
+          <p style={{ color: 'var(--qmt-muted)', maxWidth: '480px', margin: '0 auto 1.5rem', fontSize: '0.95rem' }}>
             Agencies are currently reviewing your travel request. Check back soon for custom offers.
           </p>
-          <Link to={`/travel-requests/${requestId}`} className="tf-btn tf-btn-primary">
+          <Link to={`/travel-requests/${requestId}`} className="qmt-btn-emerald">
             Return to Request Details
           </Link>
         </div>
       ) : (
         <>
-          {/* Factual Highlights Banner */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.75rem' }}>
-            {lowestTotalQuoteId && (
-              <div
-                style={{
-                  background: '#f0fdf4',
-                  border: '1px solid #bbf7d0',
-                  padding: '0.65rem 1rem',
-                  borderRadius: '0.65rem',
-                  fontSize: '0.85rem',
-                  fontWeight: 700,
-                  color: '#166534',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                }}
-              >
-                <FiAward /> Factual Indicator: Quote #{lowestTotalQuoteId} offers the lowest total
-                price.
-              </div>
-            )}
-            {highestRatingAgencyId && ratings[highestRatingAgencyId]?.averageRating && (
-              <div
-                style={{
-                  background: '#fffbeb',
-                  border: '1px solid #fde68a',
-                  padding: '0.65rem 1rem',
-                  borderRadius: '0.65rem',
-                  fontSize: '0.85rem',
-                  fontWeight: 700,
-                  color: '#b45309',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                }}
-              >
-                <FiStar style={{ fill: '#f59e0b', stroke: '#d97706' }} /> Factual Indicator: Highest
-                agency rating is ★ {Number(ratings[highestRatingAgencyId].averageRating).toFixed(1)}
-                .
-              </div>
-            )}
+          {/* Section Summary Heading */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+            <h2 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--qmt-text)' }}>
+              You have received {quotations.length} Quote{quotations.length === 1 ? '' : 's'}
+              {uniqueAgenciesCount > 0 ? ` from ${uniqueAgenciesCount} Agenc${uniqueAgenciesCount === 1 ? 'y' : 'ies'}` : ''}
+            </h2>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {lowestTotalQuoteId && (
+                <span className="qmt-pill is-emerald">
+                  <FiAward size={12} /> Lowest Total: Quote #{lowestTotalQuoteId}
+                </span>
+              )}
+              {highestRatingAgencyId && ratings[highestRatingAgencyId]?.averageRating && (
+                <span className="qmt-pill is-orange">
+                  <FiStar size={12} /> Top Rating: {Number(ratings[highestRatingAgencyId].averageRating).toFixed(1)}
+                </span>
+              )}
+            </div>
           </div>
 
-          {/* Side by Side Desktop Matrix */}
-          <div
+          {/* Reference 2 Horizontal Agency Quotation Cards */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {quotations.map((q) => {
+              const agency = q.agency ?? {};
+              const agencyId = agency.id ?? q.agencyId;
+              const agencyName = agency.agencyName ?? 'Verified Agency';
+              const ratingObj = ratings[agencyId];
+              const avgRating = ratingObj?.averageRating
+                ? Number(ratingObj.averageRating).toFixed(1)
+                : null;
+              const isSelected = selectedIds.includes(q.id);
+              const isLowest = q.id === lowestTotalQuoteId;
+              const items = q.items ?? [];
+              const hasHotel = items.some((item) => item.itemType === 'hotel');
+              const hasVehicle = items.some((item) => ['vehicle', 'driver'].includes(item.itemType));
+              const hasGuide = items.some((item) => item.itemType === 'guide');
+
+              return (
+                <article
+                  key={q.id}
+                  className={`qmt-quote-card ${isSelected ? 'is-selected' : ''}`}
+                >
+                  <div className="qmt-quote-top">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <strong style={{ color: 'var(--qmt-emerald)' }}>Quote #{q.id}</strong>
+                      <StatusBadge status={q.status} />
+                      {isLowest && <span className="qmt-pill is-emerald">Lowest Price</span>}
+                      {q.validUntil && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <FiCalendar size={12} /> Valid until {q.validUntil}
+                        </span>
+                      )}
+                    </div>
+
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        fontWeight: 700,
+                        color: isSelected ? 'var(--qmt-orange-dark)' : 'var(--qmt-text)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => toggleCompare(q.id)}
+                      />
+                      Add to compare
+                    </label>
+                  </div>
+
+                  <div className="qmt-quote-grid">
+                    {/* Agency Identity */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                      <div
+                        style={{
+                          width: '50px',
+                          height: '50px',
+                          borderRadius: '50%',
+                          background: 'var(--qmt-emerald)',
+                          color: '#fff',
+                          fontWeight: 800,
+                          fontSize: '1.15rem',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {(agencyName[0] || 'A').toUpperCase()}
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--qmt-emerald)' }}>
+                          {agencyName}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '3px', fontSize: '0.78rem', color: 'var(--qmt-muted)' }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: 'var(--qmt-emerald-mid)', fontWeight: 700 }}>
+                            <FiShield size={12} /> Verified
+                          </span>
+                          {avgRating ? (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#B45309', fontWeight: 700 }}>
+                              <FiStar size={12} style={{ fill: '#F59E0B', stroke: '#D97706' }} /> {avgRating}
+                              {ratingObj?.totalRatings ? ` (${ratingObj.totalRatings})` : ''}
+                            </span>
+                          ) : (
+                            <span>New partner</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Package Summary */}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 800, color: 'var(--qmt-text)', fontSize: '0.96rem' }}>
+                        {QUOTATION_TYPE_LABELS[q.quotationType] ?? q.quotationType ?? 'Custom Package'}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
+                        {hasHotel && <span className="qmt-pill" style={{ background: '#E5F2EA', color: '#0C4E28' }}>Hotel Included</span>}
+                        {hasVehicle && <span className="qmt-pill" style={{ background: '#E5F2EA', color: '#0C4E28' }}>Transport</span>}
+                        {hasGuide && <span className="qmt-pill" style={{ background: '#E5F2EA', color: '#0C4E28' }}>Guide</span>}
+                        {!hasHotel && !hasVehicle && !hasGuide && (
+                          <span style={{ fontSize: '0.8rem', color: 'var(--qmt-muted)' }}>
+                            {items.length} line item{items.length === 1 ? '' : 's'} included
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Price */}
+                    <div style={{ textAlign: 'right' }}>
+                      <div className="qmt-quote-price">
+                        {q.currency} {Number(q.totalAmount ?? q.total ?? 0).toLocaleString()}
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--qmt-muted)', marginTop: '2px' }}>
+                        Total package price
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="qmt-quote-footer">
+                    <span style={{ fontSize: '0.8rem', color: 'var(--qmt-muted)' }}>
+                      Direct payment to agency off-platform
+                    </span>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <Link
+                        to={`/quotations/${q.id}`}
+                        className="qmt-btn-outline-emerald"
+                        style={{ minHeight: '38px', padding: '6px 14px' }}
+                      >
+                        <FiEye size={14} /> View Quote
+                      </Link>
+                      {q.status === 'submitted' && (
+                        <button
+                          type="button"
+                          onClick={() => handleAccept(q.id)}
+                          disabled={acceptingId === q.id}
+                          className="qmt-btn-orange"
+                          style={{ minHeight: '38px', padding: '6px 16px', fontSize: '0.85rem' }}
+                        >
+                          {acceptingId === q.id ? 'Accepting…' : 'Accept Quote'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Sticky Dark-Emerald Comparison Bar (Ref 2) */}
+          {selectedIds.length > 0 && (
+            <div className="qmt-compare-bar" role="region" aria-label="Selected quotes comparison bar">
+              <div className="qmt-compare-slots">
+                <span style={{ fontWeight: 800, fontSize: '0.88rem' }}>
+                  Compare ({selectedIds.length})
+                </span>
+                {selectedIds.map((id) => {
+                  const q = quotations.find((item) => item.id === id);
+                  if (!q) return null;
+                  return (
+                    <span key={id} className="qmt-compare-chip">
+                      <strong>{q.agency?.agencyName ?? `Quote #${q.id}`}</strong>
+                      <span style={{ color: '#FFDFB8' }}>
+                        {q.currency} {Number(q.totalAmount ?? q.total ?? 0).toLocaleString()}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleCompare(id)}
+                        aria-label={`Remove Quote #${q.id} from comparison`}
+                        style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
+                      >
+                        <FiX size={13} />
+                      </button>
+                    </span>
+                  );
+                })}
+                {selectedIds.length < Math.min(4, quotations.length) && (
+                  <span style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.75)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <FiPlus size={13} /> Select another
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="qmt-btn-orange"
+                style={{ minHeight: '40px', padding: '8px 18px', fontSize: '0.86rem' }}
+                onClick={() => matrixRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              >
+                Compare Quotes
+              </button>
+            </div>
+          )}
+
+          {/* Detailed Side-by-Side Matrix */}
+          <section
+            ref={matrixRef}
             style={{
               overflowX: 'auto',
               background: '#ffffff',
-              borderRadius: '1rem',
-              border: '1px solid #e2e8f0',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-              marginBottom: '2rem',
+              borderRadius: '18px',
+              border: '1px solid var(--qmt-border)',
+              boxShadow: 'var(--qmt-shadow-sm)',
             }}
           >
-            <table
-              style={{
-                width: '100%',
-                borderCollapse: 'collapse',
-                minWidth: '800px',
-                fontSize: '0.9rem',
-              }}
-            >
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '720px', fontSize: '0.88rem' }}>
               <thead>
-                <tr style={{ borderBottom: '2px solid #e2e8f0', background: '#f8fafc' }}>
-                  <th
-                    style={{
-                      padding: '1.25rem',
-                      textAlign: 'left',
-                      width: '220px',
-                      color: '#475569',
-                      textTransform: 'uppercase',
-                      fontSize: '0.75rem',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
+                <tr style={{ borderBottom: '2px solid var(--qmt-border)', background: 'var(--qmt-cream)' }}>
+                  <th style={{ padding: '1rem 1.25rem', textAlign: 'left', width: '200px', color: 'var(--qmt-muted)', textTransform: 'uppercase', fontSize: '0.72rem', letterSpacing: '0.06em' }}>
                     Comparison Feature
                   </th>
-                  {quotations.map((q) => {
-                    const agency = q.agency ?? {};
-                    const agencyId = agency.id ?? q.agencyId;
-                    const ratingObj = ratings[agencyId];
-                    const avgRating = ratingObj?.averageRating
-                      ? Number(ratingObj.averageRating).toFixed(1)
-                      : null;
+                  {matrixQuotes.map((q) => {
                     const isLowest = q.id === lowestTotalQuoteId;
-
                     return (
                       <th
                         key={q.id}
                         style={{
-                          padding: '1.25rem',
+                          padding: '1rem',
                           textAlign: 'center',
-                          background: isLowest ? '#f0fdf4' : '#ffffff',
-                          borderLeft: '1px solid #e2e8f0',
-                          minWidth: '240px',
+                          background: isLowest ? '#E5F2EA' : '#ffffff',
+                          borderLeft: '1px solid var(--qmt-border)',
+                          minWidth: '210px',
                         }}
                       >
-                        <div
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                          }}
-                        >
-                          <span
-                            style={{
-                              fontSize: '0.75rem',
-                              fontWeight: 800,
-                              textTransform: 'uppercase',
-                              color: '#0c4e28',
-                              background: '#e2e8f0',
-                              padding: '0.15rem 0.5rem',
-                              borderRadius: '999px',
-                            }}
-                          >
-                            Quote #{q.id}
-                          </span>
-                          <strong style={{ fontSize: '1.1rem', color: '#1e293b' }}>
-                            {agency.agencyName ?? 'Agency'}
-                          </strong>
-                          {avgRating ? (
-                            <span
-                              style={{
-                                fontSize: '0.8rem',
-                                color: '#b45309',
-                                fontWeight: 700,
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.2rem',
-                              }}
-                            >
-                              <FiStar style={{ fill: '#f59e0b', stroke: '#d97706' }} /> ★{' '}
-                              {avgRating}
-                            </span>
-                          ) : (
-                            <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                              No ratings yet
-                            </span>
-                          )}
-
-                          <div style={{ marginTop: '0.5rem' }}>
-                            <span
-                              style={{
-                                fontSize: '1.4rem',
-                                fontWeight: 900,
-                                color: '#0c4e28',
-                                display: 'block',
-                              }}
-                            >
-                              {q.currency} {q.totalAmount ?? q.total}
-                            </span>
-                          </div>
-
-                          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem' }}>
-                            <Link
-                              to={`/quotations/${q.id}`}
-                              className="tf-btn tf-btn-ghost"
-                              style={{ padding: '0.4rem 0.75rem', fontSize: '0.8rem' }}
-                            >
-                              <FiEye /> View
-                            </Link>
-                            {q.status === 'submitted' && (
-                              <button
-                                type="button"
-                                onClick={() => handleAccept(q.id)}
-                                disabled={acceptingId === q.id}
-                                style={{
-                                  background: 'linear-gradient(135deg, #147d33 0%, #0c4e28 100%)',
-                                  color: '#ffffff',
-                                  border: 'none',
-                                  padding: '0.4rem 0.85rem',
-                                  borderRadius: '0.5rem',
-                                  fontWeight: 700,
-                                  fontSize: '0.8rem',
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                {acceptingId === q.id ? 'Accepting…' : 'Accept'}
-                              </button>
-                            )}
-                          </div>
+                        <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--qmt-emerald)' }}>
+                          Quote #{q.id}
+                        </div>
+                        <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--qmt-text)' }}>
+                          {q.agency?.agencyName ?? 'Agency'}
                         </div>
                       </th>
                     );
@@ -431,211 +508,68 @@ export function QuotationComparisonPage() {
                 </tr>
               </thead>
               <tbody>
-                {/* Package Type */}
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '1rem 1.25rem', fontWeight: 700, color: '#334155' }}>
-                    Package Type
-                  </td>
-                  {quotations.map((q) => (
-                    <td
-                      key={q.id}
-                      style={{
-                        padding: '1rem',
-                        textAlign: 'center',
-                        borderLeft: '1px solid #f1f5f9',
-                      }}
-                    >
-                      <span style={{ fontWeight: 600, color: '#0c4e28' }}>
-                        {QUOTATION_TYPE_LABELS[q.quotationType] ?? q.quotationType}
-                      </span>
+                <tr style={{ borderBottom: '1px solid #f1f5f2', background: hasDiff((q) => q.quotationType) ? '#FFF4E6' : 'transparent' }}>
+                  <td style={{ padding: '0.9rem 1.25rem', fontWeight: 700 }}>Package Type</td>
+                  {matrixQuotes.map((q) => (
+                    <td key={q.id} style={{ padding: '0.9rem', textAlign: 'center', borderLeft: '1px solid #f1f5f2' }}>
+                      {QUOTATION_TYPE_LABELS[q.quotationType] ?? q.quotationType}
                     </td>
                   ))}
                 </tr>
-
-                {/* Total Price */}
-                <tr style={{ borderBottom: '1px solid #f1f5f9', background: '#f8fafc' }}>
-                  <td style={{ padding: '1rem 1.25rem', fontWeight: 700, color: '#334155' }}>
-                    Total Price
-                  </td>
-                  {quotations.map((q) => (
-                    <td
-                      key={q.id}
-                      style={{
-                        padding: '1rem',
-                        textAlign: 'center',
-                        borderLeft: '1px solid #f1f5f9',
-                      }}
-                    >
-                      <strong style={{ fontSize: '1.1rem', color: '#0c4e28' }}>
-                        {q.currency} {q.totalAmount ?? q.total}
-                      </strong>
+                <tr style={{ borderBottom: '1px solid #f1f5f2', background: hasDiff((q) => q.totalAmount ?? q.total) ? '#FFF4E6' : '#fafcfb' }}>
+                  <td style={{ padding: '0.9rem 1.25rem', fontWeight: 700 }}>Total Price</td>
+                  {matrixQuotes.map((q) => (
+                    <td key={q.id} style={{ padding: '0.9rem', textAlign: 'center', borderLeft: '1px solid #f1f5f2', fontWeight: 800, color: 'var(--qmt-emerald)' }}>
+                      {q.currency} {Number(q.totalAmount ?? q.total ?? 0).toLocaleString()}
                     </td>
                   ))}
                 </tr>
-
-                {/* Validity */}
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '1rem 1.25rem', fontWeight: 700, color: '#334155' }}>
-                    Valid Until
-                  </td>
-                  {quotations.map((q) => (
-                    <td
-                      key={q.id}
-                      style={{
-                        padding: '1rem',
-                        textAlign: 'center',
-                        borderLeft: '1px solid #f1f5f9',
-                        color: '#475569',
-                      }}
-                    >
-                      {q.validUntil ? (
-                        <span
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
-                        >
-                          <FiCalendar /> {q.validUntil}
-                        </span>
-                      ) : (
-                        '—'
-                      )}
+                <tr style={{ borderBottom: '1px solid #f1f5f2', background: hasDiff((q) => q.validUntil) ? '#FFF4E6' : 'transparent' }}>
+                  <td style={{ padding: '0.9rem 1.25rem', fontWeight: 700 }}>Valid Until</td>
+                  {matrixQuotes.map((q) => (
+                    <td key={q.id} style={{ padding: '0.9rem', textAlign: 'center', borderLeft: '1px solid #f1f5f2', color: 'var(--qmt-muted)' }}>
+                      {q.validUntil || '—'}
                     </td>
                   ))}
                 </tr>
-
-                {/* Services Check: Hotel */}
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '1rem 1.25rem', fontWeight: 700, color: '#334155' }}>
-                    Hotel Included
-                  </td>
-                  {quotations.map((q) => {
-                    const hasHotel = (q.items ?? []).some((item) => item.itemType === 'hotel');
-                    return (
-                      <td
-                        key={q.id}
-                        style={{
-                          padding: '1rem',
-                          textAlign: 'center',
-                          borderLeft: '1px solid #f1f5f9',
-                        }}
-                      >
-                        {hasHotel ? (
-                          <span
-                            style={{
-                              color: '#166534',
-                              fontWeight: 700,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.3rem',
-                            }}
-                          >
-                            <FiCheck /> Yes
-                          </span>
-                        ) : (
-                          <span style={{ color: '#94a3b8' }}>—</span>
-                        )}
-                      </td>
+                {['hotel', 'vehicle', 'guide'].map((svc) => {
+                  const checker = (q) =>
+                    (q.items ?? []).some((item) =>
+                      svc === 'vehicle'
+                        ? ['vehicle', 'driver'].includes(item.itemType)
+                        : item.itemType === svc,
                     );
-                  })}
-                </tr>
-
-                {/* Services Check: Vehicle */}
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '1rem 1.25rem', fontWeight: 700, color: '#334155' }}>
-                    Vehicle / Driver
-                  </td>
-                  {quotations.map((q) => {
-                    const hasVehicle = (q.items ?? []).some((item) =>
-                      ['vehicle', 'driver'].includes(item.itemType),
-                    );
-                    return (
-                      <td
-                        key={q.id}
-                        style={{
-                          padding: '1rem',
-                          textAlign: 'center',
-                          borderLeft: '1px solid #f1f5f9',
-                        }}
-                      >
-                        {hasVehicle ? (
-                          <span
-                            style={{
-                              color: '#166534',
-                              fontWeight: 700,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.3rem',
-                            }}
-                          >
-                            <FiCheck /> Yes
-                          </span>
-                        ) : (
-                          <span style={{ color: '#94a3b8' }}>—</span>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-
-                {/* Services Check: Guide */}
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '1rem 1.25rem', fontWeight: 700, color: '#334155' }}>
-                    Guide Included
-                  </td>
-                  {quotations.map((q) => {
-                    const hasGuide = (q.items ?? []).some((item) => item.itemType === 'guide');
-                    return (
-                      <td
-                        key={q.id}
-                        style={{
-                          padding: '1rem',
-                          textAlign: 'center',
-                          borderLeft: '1px solid #f1f5f9',
-                        }}
-                      >
-                        {hasGuide ? (
-                          <span
-                            style={{
-                              color: '#166534',
-                              fontWeight: 700,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.3rem',
-                            }}
-                          >
-                            <FiCheck /> Yes
-                          </span>
-                        ) : (
-                          <span style={{ color: '#94a3b8' }}>—</span>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-
-                {/* Included Items Summary */}
-                <tr style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '1rem 1.25rem', fontWeight: 700, color: '#334155' }}>
-                    Included Line Items
-                  </td>
-                  {quotations.map((q) => (
-                    <td
-                      key={q.id}
+                  const label = svc === 'hotel' ? 'Hotel Included' : svc === 'vehicle' ? 'Vehicle / Driver' : 'Guide Included';
+                  return (
+                    <tr
+                      key={svc}
                       style={{
-                        padding: '1rem',
-                        textAlign: 'left',
-                        borderLeft: '1px solid #f1f5f9',
-                        verticalAlign: 'top',
+                        borderBottom: '1px solid #f1f5f2',
+                        background: hasDiff(checker) ? '#FFF4E6' : 'transparent',
                       }}
                     >
-                      <ul
-                        style={{
-                          paddingLeft: '1.2rem',
-                          margin: 0,
-                          fontSize: '0.85rem',
-                          color: '#475569',
-                        }}
-                      >
+                      <td style={{ padding: '0.9rem 1.25rem', fontWeight: 700 }}>{label}</td>
+                      {matrixQuotes.map((q) => (
+                        <td key={q.id} style={{ padding: '0.9rem', textAlign: 'center', borderLeft: '1px solid #f1f5f2' }}>
+                          {checker(q) ? (
+                            <span style={{ color: 'var(--qmt-emerald-mid)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <FiCheck /> Yes
+                            </span>
+                          ) : (
+                            <span style={{ color: '#94a3b8' }}>—</span>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+                <tr>
+                  <td style={{ padding: '0.9rem 1.25rem', fontWeight: 700 }}>Included Line Items</td>
+                  {matrixQuotes.map((q) => (
+                    <td key={q.id} style={{ padding: '0.9rem 1.1rem', textAlign: 'left', borderLeft: '1px solid #f1f5f2', verticalAlign: 'top' }}>
+                      <ul style={{ paddingLeft: '1.1rem', margin: 0, fontSize: '0.82rem', color: 'var(--qmt-muted)' }}>
                         {(q.items ?? []).map((item, idx) => (
-                          <li key={idx} style={{ marginBottom: '0.25rem' }}>
+                          <li key={idx} style={{ marginBottom: '3px' }}>
                             <strong>{item.title}</strong> ({item.quantity}×)
                           </li>
                         ))}
@@ -643,30 +577,9 @@ export function QuotationComparisonPage() {
                     </td>
                   ))}
                 </tr>
-
-                {/* Payment Terms */}
-                <tr>
-                  <td style={{ padding: '1rem 1.25rem', fontWeight: 700, color: '#334155' }}>
-                    Payment Terms
-                  </td>
-                  {quotations.map((q) => (
-                    <td
-                      key={q.id}
-                      style={{
-                        padding: '1rem',
-                        textAlign: 'center',
-                        borderLeft: '1px solid #f1f5f9',
-                        fontSize: '0.8rem',
-                        color: '#64748b',
-                      }}
-                    >
-                      Direct payment to agency off-platform
-                    </td>
-                  ))}
-                </tr>
               </tbody>
             </table>
-          </div>
+          </section>
         </>
       )}
     </main>

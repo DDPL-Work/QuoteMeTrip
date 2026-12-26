@@ -180,6 +180,8 @@ describe('agency phase 6', () => {
     guard(<JobDetailPage />, '/jobs/9', '/jobs/:id');
     await waitFor(() => expect(screen.getByText(/Asha/)).toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: 'Complete trip' }));
+    expect(jobApi.updateStatus).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Confirm Complete' }));
     await waitFor(() => expect(jobApi.updateStatus).toHaveBeenCalledWith('9', 'completed'));
   });
 

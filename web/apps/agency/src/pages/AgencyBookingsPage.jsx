@@ -73,9 +73,33 @@ export function AgencyBookingsPage() {
         bookingApi.getBookingById(id).catch(() => null),
         bookingApi.listPartnerChangeRequests(id).catch(() => []),
       ]);
-      const b = assignedDetail || legacyDetail?.booking || legacyDetail?.data || legacyDetail;
-      setSelectedBooking(b);
-      setPartnerChangeRequests(Array.isArray(crs) ? crs : []);
+      const legacyObj = legacyDetail?.booking || legacyDetail?.data || legacyDetail || {};
+      const assignedObj = assignedDetail?.booking || assignedDetail?.data || assignedDetail || {};
+      const b = {
+        ...legacyObj,
+        ...assignedObj,
+        quotation: assignedObj.quotation || legacyObj.quotation,
+        quoteRequest: assignedObj.quoteRequest || legacyObj.quoteRequest,
+        travelRequest: assignedObj.travelRequest || legacyObj.travelRequest,
+        destinationLabel: assignedObj.destinationLabel || legacyObj.destinationLabel,
+        routeSummary: assignedObj.routeSummary || legacyObj.routeSummary,
+        paymentSummary: assignedObj.paymentSummary || legacyObj.paymentSummary,
+        commission: assignedObj.commission || legacyObj.commission,
+        statusHistories: assignedObj.statusHistories || legacyObj.statusHistories,
+        serviceItems:
+          Array.isArray(assignedObj.serviceItems) && assignedObj.serviceItems.length > 0
+            ? assignedObj.serviceItems
+            : legacyObj.serviceItems || [],
+      };
+      setSelectedBooking(Object.keys(b).length > 0 ? b : null);
+      const changeList = Array.isArray(crs)
+        ? crs
+        : Array.isArray(crs?.changeRequests)
+          ? crs.changeRequests
+          : Array.isArray(crs?.data)
+            ? crs.data
+            : [];
+      setPartnerChangeRequests(changeList);
     } catch (err) {
       alert(`Could not load booking details: ${err.message}`);
     } finally {
@@ -494,6 +518,27 @@ export function AgencyBookingsPage() {
                   </div>
                 )}
 
+                {(selectedBooking.status === 'modification_requested' ||
+                  selectedBooking.status === 'cancellation_requested') && (
+                  <div
+                    style={{
+                      background: '#fff7ed',
+                      border: '1px solid #fdba74',
+                      borderRadius: '12px',
+                      padding: '1rem 1.25rem',
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, color: '#9a3412', fontSize: '0.98rem' }}>
+                      {selectedBooking.status === 'cancellation_requested'
+                        ? 'Traveller Cancellation Requested'
+                        : 'Traveller Modification Requested'}
+                    </div>
+                    <div style={{ fontSize: '0.85rem', color: '#c2410c', marginTop: '3px' }}>
+                      Please review the requested changes below and approve or decline with notes.
+                    </div>
+                  </div>
+                )}
+
                 {selectedBooking.status === 'rejected' && (
                   <div
                     style={{
@@ -543,11 +588,33 @@ export function AgencyBookingsPage() {
                       Trip Destination & Dates
                     </div>
                     <div style={{ fontWeight: 600, color: '#1e293b', marginTop: '4px' }}>
-                      {selectedBooking.quoteRequest?.destination ||
+                      {selectedBooking.destinationLabel ||
+                        selectedBooking.quoteRequest?.destination ||
                         (Array.isArray(selectedBooking.destinationsSummary) && selectedBooking.destinationsSummary.length > 0
                           ? selectedBooking.destinationsSummary.join(', ')
                           : 'Türkiye')}
                     </div>
+                    {(selectedBooking.routeSummary?.startLocation ||
+                      selectedBooking.routeSummary?.stops?.length > 0 ||
+                      selectedBooking.routeSummary?.finalDestination) && (
+                      <div style={{ fontSize: '0.78rem', color: '#0c4e28', marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
+                        {selectedBooking.routeSummary.startLocation && (
+                          <span style={{ background: '#eaf5ed', padding: '1px 6px', borderRadius: '999px', fontWeight: 600 }}>
+                            Start: {selectedBooking.routeSummary.startLocation}
+                          </span>
+                        )}
+                        {Array.isArray(selectedBooking.routeSummary.stops) &&
+                          selectedBooking.routeSummary.stops.map((st, idx) => (
+                            <span key={`${st}-${idx}`}>→ {st}</span>
+                          ))}
+                        {selectedBooking.routeSummary.finalDestination && (
+                          <span>
+                            {selectedBooking.routeSummary.startLocation ? '→ ' : ''}
+                            <strong>Final: {selectedBooking.routeSummary.finalDestination}</strong>
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <div style={{ fontSize: '0.825rem', color: '#475569' }}>
                       {(selectedBooking.quoteRequest?.departureDate || selectedBooking.travelStartDate)
                         ? `${new Date(selectedBooking.quoteRequest?.departureDate || selectedBooking.travelStartDate).toLocaleDateString()} - ${new Date(selectedBooking.quoteRequest?.returnDate || selectedBooking.travelEndDate || selectedBooking.quoteRequest?.departureDate || selectedBooking.travelStartDate).toLocaleDateString()}`
@@ -566,12 +633,68 @@ export function AgencyBookingsPage() {
                       {formatCurrency(selectedBooking.totalAmount ?? selectedBooking.commercialSnapshot?.quotation?.totalAmount ?? 0, selectedBooking.currency)}
                     </div>
                     <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '2px' }}>
-                      {selectedBooking.outstandingBalance != null
-                        ? `Outstanding balance: ${formatCurrency(selectedBooking.outstandingBalance, selectedBooking.currency)}`
-                        : 'Payment balance managed via booking ledger'}
+                      {selectedBooking.paymentSummary
+                        ? `Paid: ${formatCurrency(selectedBooking.paymentSummary.totalPaid, selectedBooking.currency)} · Balance: ${formatCurrency(selectedBooking.paymentSummary.outstandingBalance, selectedBooking.currency)}`
+                        : selectedBooking.outstandingBalance != null
+                          ? `Outstanding balance: ${formatCurrency(selectedBooking.outstandingBalance, selectedBooking.currency)}`
+                          : 'Payment balance managed via booking ledger'}
                     </div>
+                    {selectedBooking.commission && (
+                      <div style={{ fontSize: '0.78rem', color: '#0c4e28', marginTop: '4px', fontWeight: 600 }}>
+                        Commission: {formatCurrency(selectedBooking.commission.commissionAmount, selectedBooking.commission.currency || selectedBooking.currency)} ({selectedBooking.commission.status})
+                      </div>
+                    )}
                   </div>
                 </div>
+
+                {/* Quotation Line Items Breakdown */}
+                {Array.isArray(selectedBooking.quotation?.items) && selectedBooking.quotation.items.length > 0 && (
+                  <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.25rem' }}>
+                    <h3 style={{ margin: '0 0 10px 0', fontSize: '1rem', fontWeight: 600, color: '#1e293b' }}>
+                      Quoted Package & Service Breakdown
+                    </h3>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {selectedBooking.quotation.items.map((item) => (
+                        <div
+                          key={item.id}
+                          style={{
+                            padding: '10px 12px',
+                            background: '#f8fafc',
+                            borderRadius: '8px',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'flex-start',
+                            gap: '12px',
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <div style={{ flex: 1, minWidth: '180px' }}>
+                            <strong style={{ color: '#0c4e28' }}>{item.title}</strong>
+                            <span style={{ marginLeft: '8px', fontSize: '0.75rem', color: '#64748b', textTransform: 'capitalize' }}>
+                              ({String(item.itemType || 'service').replace(/_/g, ' ')})
+                            </span>
+                            {item.description && (
+                              <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '2px' }}>
+                                {item.description}
+                              </div>
+                            )}
+                          </div>
+                          <div style={{ textAlign: 'right', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
+                            <div style={{ fontWeight: 700, color: '#0f172a' }}>
+                              {formatCurrency(
+                                item.lineTotal ?? Number(item.quantity || 1) * Number(item.unitPrice || 0),
+                                selectedBooking.currency,
+                              )}
+                            </div>
+                            <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                              {item.quantity || 1} × {formatCurrency(item.unitPrice || 0, selectedBooking.currency)}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Services Breakdown */}
                 {selectedBooking.quoteRequest?.services && selectedBooking.quoteRequest.services.length > 0 && (
@@ -665,44 +788,130 @@ export function AgencyBookingsPage() {
                 )}
 
                 {/* Partner Change Requests (B7.4/B7.5) */}
-                {partnerChangeRequests.length > 0 && (
-                  <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.25rem' }}>
-                    <h3 style={{ margin: '0 0 10px 0', fontSize: '1rem', fontWeight: 600, color: '#1e293b' }}>
+                {(partnerChangeRequests.length > 0 ||
+                  selectedBooking.status === 'modification_requested' ||
+                  selectedBooking.status === 'cancellation_requested') && (
+                  <div style={{ border: '1px solid #fdba74', borderRadius: '12px', padding: '1.25rem', background: '#fffaf5' }}>
+                    <h3 style={{ margin: '0 0 10px 0', fontSize: '1rem', fontWeight: 700, color: '#9a3412' }}>
                       Service Change & Cancellation Requests
                     </h3>
-                    <input
-                      type="text"
-                      placeholder="Decision notes (required to decline)..."
-                      value={crDecisionNotes}
-                      onChange={(e) => setCrDecisionNotes(e.target.value)}
-                      style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', marginBottom: '10px' }}
-                    />
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      {partnerChangeRequests.map((cr) => (
-                        <div key={cr.id} style={{ padding: '10px', background: '#f8fafc', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    {partnerChangeRequests.length === 0 ? (
+                      <div style={{ fontSize: '0.85rem', color: '#9a3412' }}>
+                        A change request is recorded on this booking, but no detailed request items were returned.
+                      </div>
+                    ) : (
+                      <>
+                        <input
+                          type="text"
+                          placeholder="Decision notes (required to decline)..."
+                          value={crDecisionNotes}
+                          onChange={(e) => setCrDecisionNotes(e.target.value)}
+                          style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', marginBottom: '10px', background: '#fff' }}
+                        />
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                          {partnerChangeRequests.map((cr) => {
+                            const rc = cr.requestedChanges && typeof cr.requestedChanges === 'object' ? cr.requestedChanges : null;
+                            return (
+                              <div
+                                key={cr.id}
+                                style={{
+                                  padding: '12px',
+                                  background: '#ffffff',
+                                  border: '1px solid #fed7aa',
+                                  borderRadius: '8px',
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'flex-start',
+                                  gap: '12px',
+                                  flexWrap: 'wrap',
+                                }}
+                              >
+                                <div style={{ flex: 1, minWidth: '220px' }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                    <strong style={{ textTransform: 'capitalize', color: '#0f172a' }}>
+                                      {String(cr.requestType || 'modification').replace(/_/g, ' ')} Request
+                                    </strong>
+                                    <StatusBadge status={cr.status} />
+                                    {cr.createdAt && (
+                                      <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                                        {new Date(cr.createdAt).toLocaleString()}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div style={{ fontSize: '0.85rem', color: '#334155', marginTop: '6px' }}>
+                                    <strong>Reason:</strong> {cr.reason || 'Not provided'}
+                                  </div>
+                                  {rc && (
+                                    <div style={{ fontSize: '0.82rem', color: '#475569', marginTop: '4px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                                      {rc.startDate && <span><strong>New Start:</strong> {rc.startDate}</span>}
+                                      {rc.endDate && <span><strong>New End:</strong> {rc.endDate}</span>}
+                                      {rc.notes && <span><strong>Notes:</strong> {rc.notes}</span>}
+                                    </div>
+                                  )}
+                                  {cr.responseNotes && (
+                                    <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '4px' }}>
+                                      <strong>Partner Response:</strong> {cr.responseNotes}
+                                    </div>
+                                  )}
+                                </div>
+                                {cr.status === 'pending' && (
+                                  <div style={{ display: 'flex', gap: '6px' }}>
+                                    <Button
+                                      variant="primary"
+                                      disabled={actionInProgress}
+                                      onClick={() => handlePartnerChangeDecision(selectedBooking.id, cr.id, 'approved')}
+                                    >
+                                      Approve
+                                    </Button>
+                                    <Button
+                                      variant="outline"
+                                      disabled={actionInProgress}
+                                      onClick={() => handlePartnerChangeDecision(selectedBooking.id, cr.id, 'declined')}
+                                    >
+                                      Decline
+                                    </Button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* Booking Status History */}
+                {Array.isArray(selectedBooking.statusHistories) && selectedBooking.statusHistories.length > 0 && (
+                  <div style={{ border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1.25rem' }}>
+                    <h3 style={{ margin: '0 0 10px 0', fontSize: '1rem', fontWeight: 600, color: '#1e293b' }}>
+                      Booking History
+                    </h3>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {selectedBooking.statusHistories.map((h) => (
+                        <div
+                          key={h.id}
+                          style={{
+                            padding: '8px 10px',
+                            background: '#f8fafc',
+                            borderRadius: '6px',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '8px',
+                            flexWrap: 'wrap',
+                            fontSize: '0.82rem',
+                          }}
+                        >
                           <div>
-                            <strong style={{ textTransform: 'capitalize' }}>{cr.requestType}</strong>{' '}
-                            <StatusBadge status={cr.status} />
-                            <div style={{ fontSize: '0.825rem', color: '#475569' }}>{cr.reason}</div>
+                            <strong style={{ textTransform: 'capitalize', color: '#0f172a' }}>
+                              {String(h.toStatus || '').replace(/_/g, ' ')}
+                            </strong>
+                            {h.reason && <span style={{ color: '#475569' }}> — {h.reason}</span>}
                           </div>
-                          {cr.status === 'pending' && (
-                            <div style={{ display: 'flex', gap: '6px' }}>
-                              <Button
-                                variant="primary"
-                                disabled={actionInProgress}
-                                onClick={() => handlePartnerChangeDecision(selectedBooking.id, cr.id, 'approved')}
-                              >
-                                Approve
-                              </Button>
-                              <Button
-                                variant="outline"
-                                disabled={actionInProgress}
-                                onClick={() => handlePartnerChangeDecision(selectedBooking.id, cr.id, 'declined')}
-                              >
-                                Decline
-                              </Button>
-                            </div>
-                          )}
+                          <span style={{ color: '#64748b', fontSize: '0.75rem' }}>
+                            {h.createdAt ? new Date(h.createdAt).toLocaleString() : ''}
+                          </span>
                         </div>
                       ))}
                     </div>

@@ -1,13 +1,21 @@
 import { QuotationBuilder } from './QuotationBuilder.jsx';
 
-export function QuotationForm({ initial, onSubmit, submitLabel = 'Save draft', travelRequest = null }) {
+export function QuotationForm({
+  initial,
+  onSubmit,
+  onSaveDraft,
+  submitLabel = 'Save draft',
+  travelRequest = null,
+  isSubmitting = false,
+}) {
   return (
     <QuotationBuilder
       initial={initial}
       travelRequest={travelRequest}
       onSubmit={onSubmit}
-      onSaveDraft={onSubmit}
+      onSaveDraft={onSaveDraft ?? onSubmit}
       submitLabel={submitLabel}
+      isSubmitting={isSubmitting}
     />
   );
 }

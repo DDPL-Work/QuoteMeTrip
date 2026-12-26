@@ -106,20 +106,21 @@ export function AgenciesPage({ locationFilter }) {
         }
       />
 
-      {/* Quick Location Filter Tabs */}
+      {/* Quick Location Filter Pill Rail — smooth horizontal scroll on mobile */}
       <div
+        className="qmt-scroll-rail"
         style={{
-          display: 'flex',
           justifyContent: 'center',
-          flexWrap: 'wrap',
           gap: '0.5rem',
-          marginBottom: '1.75rem',
+          marginBottom: '1.5rem',
+          paddingBottom: '4px',
         }}
       >
         <Link
           to="/agencies"
           onClick={() => setActiveLocation('all')}
           className={`tf-btn ${activeLocation === 'all' ? 'tf-btn-primary' : 'tf-btn-ghost'} tf-btn-sm`}
+          style={{ flex: '0 0 auto', whiteSpace: 'nowrap', borderRadius: '999px' }}
         >
           {t('agencies.filter.all', 'All Locations')}
         </Link>
@@ -127,6 +128,7 @@ export function AgenciesPage({ locationFilter }) {
           to="/agencies/turkey"
           onClick={() => setActiveLocation('turkey')}
           className={`tf-btn ${activeLocation === 'turkey' ? 'tf-btn-primary' : 'tf-btn-ghost'} tf-btn-sm`}
+          style={{ flex: '0 0 auto', whiteSpace: 'nowrap', borderRadius: '999px' }}
         >
           {t('agencies.filter.turkey', 'Turkey (All)')}
         </Link>
@@ -134,6 +136,7 @@ export function AgenciesPage({ locationFilter }) {
           to="/agencies/istanbul"
           onClick={() => setActiveLocation('istanbul')}
           className={`tf-btn ${activeLocation === 'istanbul' ? 'tf-btn-primary' : 'tf-btn-ghost'} tf-btn-sm`}
+          style={{ flex: '0 0 auto', whiteSpace: 'nowrap', borderRadius: '999px' }}
         >
           {t('agencies.filter.istanbul', 'Istanbul')}
         </Link>
@@ -141,6 +144,7 @@ export function AgenciesPage({ locationFilter }) {
           to="/agencies/cappadocia"
           onClick={() => setActiveLocation('cappadocia')}
           className={`tf-btn ${activeLocation === 'cappadocia' ? 'tf-btn-primary' : 'tf-btn-ghost'} tf-btn-sm`}
+          style={{ flex: '0 0 auto', whiteSpace: 'nowrap', borderRadius: '999px' }}
         >
           {t('agencies.filter.cappadocia', 'Cappadocia')}
         </Link>
@@ -172,9 +176,15 @@ export function AgenciesPage({ locationFilter }) {
       </div>
 
       {loading && (
-        <p style={{ textAlign: 'center', padding: '3rem 0' }}>
-          {t('common.loading', 'Loading...')}
-        </p>
+        <div className="tf-grid-3" aria-label="Loading agencies">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <div
+              key={n}
+              className="tf-portal-skeleton"
+              style={{ height: '210px', borderRadius: '16px' }}
+            />
+          ))}
+        </div>
       )}
 
       {error && (

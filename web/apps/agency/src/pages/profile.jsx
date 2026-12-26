@@ -26,6 +26,7 @@ import { agencyProfileApi } from '../lib/api.js';
 import { AGENCY_SERVICE_TYPES, AGENCY_SERVICE_LABELS } from '@troublefree/types';
 import AgencyOnboardingWizard from '../components/AgencyOnboardingWizard.jsx';
 import { ChangePasswordModal } from '../components/ChangePasswordModal.jsx';
+import { OperatingAreaAutocomplete } from '../components/OperatingAreaAutocomplete.jsx';
 
 const POPULAR_DESTINATIONS = [
   'Istanbul',
@@ -548,27 +549,27 @@ export function ProfilePage() {
               )}
             </div>
 
-            {/* Add Destination Search & Custom Input */}
+            {/* Add Destination Search (Google Places Autocomplete) & Custom Input */}
             <form
               onSubmit={handleCustomAdd}
-              style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}
+              style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '1rem' }}
             >
-              <input
-                type="text"
-                className="agency-input"
+              <OperatingAreaAutocomplete
+                value={searchTerm}
+                onChange={setSearchTerm}
+                onSelect={(locationName) => addLocation(locationName)}
+                fallbackDestinations={availableDestinations}
+                selectedLocations={selectedLocations}
                 placeholder={t(
                   'agency.coverage.searchPlaceholder',
-                  'Search destinations (e.g. Istanbul, Cappadocia, Antalya...)',
+                  'Search city, region, or country (e.g. Istanbul, Delhi, Antalya...)',
                 )}
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ flex: 1 }}
               />
               <button
                 type="submit"
                 className="agency-btn agency-btn-secondary"
                 disabled={!searchTerm.trim()}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}
               >
                 <FiPlus /> Add Area
               </button>

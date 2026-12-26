@@ -1,18 +1,28 @@
 /**
  * Destination Detail Page (/destinations/:countrySlug/:destinationSlug) — QuoteMeTrip.
- *
- * Detailed view featuring hero image, location, description, highlights,
- * relevant travel services, related travel guides, and a prominent "Plan a Trip to <Destination>" CTA.
+ * Luxury Destination Explorer layout (Reference 3) strictly using QuoteMeTrip brand colours:
+ * Emerald Green (#0C4E28), Secondary Emerald (#147D33), Warm Orange (#FC7C00), Cream (#FFFBF3).
  */
 
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import {
+  FiArrowRight,
+  FiBookmark,
+  FiCalendar,
+  FiChevronLeft,
+  FiChevronRight,
+  FiMapPin,
+  FiShare2,
+  FiSun,
+} from 'react-icons/fi';
 import { useI18n, useDynamicTranslation } from '@troublefree/i18n';
 import { GuideCard, CTASection } from '@troublefree/ui';
 import { getDestinationBySlug } from '../../services/public-api.js';
 import { useAuth } from '../../features/auth/auth-context.js';
 import { usePageMetadata } from '../../hooks/usePageMetadata.js';
 import { PublicBreadcrumbs } from '../../components/public/PublicBreadcrumbs.jsx';
+import { resolveDestinationImage } from '../../components/portal/destinationMedia.js';
 
 const HIGHLIGHTS_TR = {
   'Hagia Sophia': 'Ayasofya Camii',
@@ -52,6 +62,24 @@ const HIGHLIGHTS_TR = {
   'Zilkale Castle': 'Zilkale',
 };
 
+const WISHLIST_KEY = 'qmt_hero_saved_destinations';
+const DOW_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const BUDGET_TIERS = ['Budget', 'Standard', 'Luxury'];
+
+function buildMonthGrid(year, month) {
+  const first = new Date(year, month, 1);
+  const startOffset = (first.getDay() + 6) % 7; // Monday = 0
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < startOffset; i += 1) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d += 1) {
+    const mm = String(month + 1).padStart(2, '0');
+    const dd = String(d).padStart(2, '0');
+    cells.push({ day: d, iso: `${year}-${mm}-${dd}` });
+  }
+  return cells;
+}
+
 export function DestinationDetailPage() {
   const params = useParams();
   const slug = params.destinationSlug || params.slug;
@@ -62,11 +90,29 @@ export function DestinationDetailPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const [budgetTier, setBudgetTier] = useState('Standard');
+  const [copied, setCopied] = useState(false);
+
+  const now = new Date();
+  const [calMonth, setCalMonth] = useState({ year: now.getFullYear(), month: now.getMonth() });
+  const [startIso, setStartIso] = useState('');
+  const [endIso, setEndIso] = useState('');
+
+  const [savedIds, setSavedIds] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(WISHLIST_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
+    setActivePhotoIdx(0);
     (async () => {
       try {
         const res = await getDestinationBySlug(slug, countrySlug);
@@ -82,17 +128,12 @@ export function DestinationDetailPage() {
     };
   }, [slug, countrySlug]);
 
-  const destName = data?.destination?.name || 'Destination';
+  const destination = data?.destination;
+  const destName = destination?.name || 'Destination';
   usePageMetadata(
     `${destName} Travel Guide & Highlights`,
-    data?.destination?.tagline || data?.destination?.description,
+    destination?.tagline || destination?.description,
   );
-
-  const planTripHref = user
-    ? `/plan-trip?destination=${encodeURIComponent(destName)}`
-    : `/login?redirect=${encodeURIComponent(`/plan-trip?destination=${destName}`)}`;
-
-  const destination = data?.destination;
 
   const { text: translatedName } = useDynamicTranslation({
     contentType: 'travel_guide_destination',
@@ -118,22 +159,26 @@ export function DestinationDetailPage() {
   const localizedRegion = useMemo(() => {
     if (!destination?.region) return '';
     const keyMap = {
-      'aegean': 'destinations.region.aegean',
-      'ege': 'destinations.region.aegean',
+      aegean: 'destinations.region.aegean',
+      ege: 'destinations.region.aegean',
       'central anatolia': 'destinations.region.centralAnatolia',
       'iç anadolu': 'destinations.region.centralAnatolia',
-      'mediterranean': 'destinations.region.mediterranean',
-      'akdeniz': 'destinations.region.mediterranean',
-      'marmara': 'destinations.region.marmara',
+      mediterranean: 'destinations.region.mediterranean',
+      akdeniz: 'destinations.region.mediterranean',
+      marmara: 'destinations.region.marmara',
       'black sea': 'destinations.region.blackSea',
-      'karadeniz': 'destinations.region.blackSea',
+      karadeniz: 'destinations.region.blackSea',
     };
     const key = keyMap[destination.region.toLowerCase().trim()];
     return key ? t(key, destination.region) : destination.region;
   }, [destination?.region, t]);
 
   const localizedCountry = useMemo(() => {
-    if (locale === 'tr' && (destination?.country?.toLowerCase() === 'turkey' || destination?.country?.toLowerCase() === 'türkiye')) {
+    if (
+      locale === 'tr' &&
+      (destination?.country?.toLowerCase() === 'turkey' ||
+        destination?.country?.toLowerCase() === 'türkiye')
+    ) {
       return 'Türkiye';
     }
     return destination?.country || 'Turkey';
@@ -145,18 +190,18 @@ export function DestinationDetailPage() {
     }
     if (locale !== 'tr') return destination.bestTimeToVisit;
     const months = {
-      'January': 'Ocak',
-      'February': 'Şubat',
-      'March': 'Mart',
-      'April': 'Nisan',
-      'May': 'Mayıs',
-      'June': 'Haziran',
-      'July': 'Temmuz',
-      'August': 'Ağustos',
-      'September': 'Eylül',
-      'October': 'Ekim',
-      'November': 'Kasım',
-      'December': 'Aralık',
+      January: 'Ocak',
+      February: 'Şubat',
+      March: 'Mart',
+      April: 'Nisan',
+      May: 'Mayıs',
+      June: 'Haziran',
+      July: 'Temmuz',
+      August: 'Ağustos',
+      September: 'Eylül',
+      October: 'Ekim',
+      November: 'Kasım',
+      December: 'Aralık',
     };
     let result = destination.bestTimeToVisit;
     for (const [en, tr] of Object.entries(months)) {
@@ -164,6 +209,64 @@ export function DestinationDetailPage() {
     }
     return result;
   }, [destination?.bestTimeToVisit, locale]);
+
+  const planTripQuery = useMemo(() => {
+    const q = new URLSearchParams();
+    q.set('destination', destName);
+    if (startIso) q.set('startDate', startIso);
+    if (endIso) q.set('endDate', endIso);
+    if (budgetTier) q.set('tier', budgetTier.toLowerCase());
+    return `/plan-trip?${q.toString()}`;
+  }, [destName, startIso, endIso, budgetTier]);
+
+  const planTripHref = user
+    ? planTripQuery
+    : `/login?redirect=${encodeURIComponent(planTripQuery)}`;
+
+  const isSaved = savedIds.includes(slug);
+  const toggleSave = () => {
+    setSavedIds((prev) => {
+      const next = prev.includes(slug) ? prev.filter((item) => item !== slug) : [...prev, slug];
+      try {
+        window.localStorage.setItem(WISHLIST_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const handleShare = () => {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(window.location.href).catch(() => {});
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleDayClick = (iso) => {
+    if (!startIso || (startIso && endIso)) {
+      setStartIso(iso);
+      setEndIso('');
+    } else if (iso < startIso) {
+      setStartIso(iso);
+    } else {
+      setEndIso(iso);
+    }
+  };
+
+  const shiftMonth = (delta) => {
+    setCalMonth((prev) => {
+      const d = new Date(prev.year, prev.month + delta, 1);
+      return { year: d.getFullYear(), month: d.getMonth() };
+    });
+  };
+
+  const monthLabel = new Date(calMonth.year, calMonth.month, 1).toLocaleDateString(
+    locale === 'tr' ? 'tr-TR' : 'en-US',
+    { month: 'long', year: 'numeric' },
+  );
+  const monthCells = buildMonthGrid(calMonth.year, calMonth.month);
 
   if (loading) {
     return (
@@ -177,7 +280,9 @@ export function DestinationDetailPage() {
     return (
       <div className="tf-public-container" style={{ textAlign: 'center', padding: '5rem 1.5rem' }}>
         <h2>{t('destinations.notFound', 'Destination Not Found')}</h2>
-        <p className="tf-card-text">{error || t('destinations.notFoundDesc', 'The requested destination does not exist.')}</p>
+        <p className="tf-card-text">
+          {error || t('destinations.notFoundDesc', 'The requested destination does not exist.')}
+        </p>
         <Link to="/destinations" className="tf-btn tf-btn-primary">
           {t('destinations.backToDestinations', 'Back to Destinations')}
         </Link>
@@ -189,144 +294,299 @@ export function DestinationDetailPage() {
   const displayName = translatedName || destination.name;
   const displayTagline = translatedTagline || destination.shortDescription || destination.tagline;
 
+  const gallery = [
+    destination.image || resolveDestinationImage(slug, 0),
+    resolveDestinationImage('cappadocia', 0),
+    resolveDestinationImage('istanbul', 1),
+    resolveDestinationImage('antalya', 2),
+  ].filter((src, idx, arr) => Boolean(src) && arr.indexOf(src) === idx);
+  const activeHeroImg = gallery[activePhotoIdx] || gallery[0];
+
+  const places = Array.isArray(destination?.popularPlaces) ? destination.popularPlaces : [];
+
   return (
-    <div>
-      {/* Destination Hero */}
-      <section
-        className="tf-detail-hero"
-        style={{
-          backgroundImage: `linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.72)), url(${destination.image})`,
-        }}
-      >
-        <div className="tf-detail-hero-content">
-          <span
-            className="tf-card-badge"
-            style={{ position: 'static', marginBottom: '0.75rem', display: 'inline-block' }}
-          >
-            {localizedRegion}, {localizedCountry}
+    <div className="tf-public-container" style={{ paddingTop: '1.25rem', paddingBottom: '2.5rem' }}>
+      <PublicBreadcrumbs
+        items={[
+          { label: t('header.destinations', 'Destinations'), to: '/destinations' },
+          { label: localizedCountry, to: `/destinations/${destination.countrySlug || 'turkey'}` },
+          { label: displayName },
+        ]}
+      />
+
+      {/* Reference 3 Cinematic Destination Hero Banner */}
+      <section className="qmt-dest-hero-banner" aria-label={`${displayName} hero`}>
+        <img
+          src={activeHeroImg}
+          alt={displayName}
+          className="qmt-dest-main-img"
+          onError={(e) => {
+            e.currentTarget.onerror = null;
+            e.currentTarget.src = '/images/route1.avif';
+          }}
+        />
+        <div className="qmt-dest-hero-scrim" aria-hidden="true" />
+
+        <div className="qmt-dest-hero-top">
+          <div className="qmt-dest-thumbs" role="group" aria-label="Destination gallery thumbnails">
+            {gallery.map((src, idx) => (
+              <button
+                key={src}
+                type="button"
+                className={`qmt-dest-thumb-btn ${idx === activePhotoIdx ? 'is-active' : ''}`}
+                onClick={() => setActivePhotoIdx(idx)}
+                aria-label={`View photo ${idx + 1}`}
+              >
+                <img src={src} alt="" />
+              </button>
+            ))}
+          </div>
+
+          <span className="qmt-pill" style={{ background: 'rgba(7,51,26,0.68)', color: '#fff', backdropFilter: 'blur(6px)' }}>
+            <FiMapPin size={13} color="#FFDFB8" /> {localizedRegion}, {localizedCountry}
           </span>
-          <h1 className="tf-detail-hero-title">
-            {displayName}
-          </h1>
-          <p className="tf-detail-hero-tagline">
-            {displayTagline}
-          </p>
+        </div>
+
+        <div className="qmt-dest-hero-bottom">
+          <div style={{ maxWidth: '640px' }}>
+            <h1 style={{ margin: 0, fontSize: 'clamp(2rem, 4.5vw, 3.3rem)', fontWeight: 800, lineHeight: 1.05, color: '#fff' }}>
+              {displayName}
+            </h1>
+            <p style={{ margin: '0.5rem 0 0', fontSize: 'clamp(0.95rem, 1.5vw, 1.1rem)', color: 'rgba(236,253,245,0.92)', lineHeight: 1.45 }}>
+              {displayTagline}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <button
+              type="button"
+              className="qmt-btn-glass"
+              onClick={handleShare}
+              aria-label="Share destination link"
+              style={{ minHeight: '40px', padding: '0 14px', fontSize: '0.82rem' }}
+            >
+              <FiShare2 size={15} /> {copied ? 'Copied!' : 'Share'}
+            </button>
+            <button
+              type="button"
+              className={isSaved ? 'qmt-btn-orange' : 'qmt-btn-glass'}
+              onClick={toggleSave}
+              aria-label={isSaved ? 'Remove from wishlist' : 'Save destination'}
+              style={{ minHeight: '40px', padding: '0 14px', fontSize: '0.82rem' }}
+            >
+              <FiBookmark size={15} /> {isSaved ? 'Saved' : 'Save'}
+            </button>
+          </div>
         </div>
       </section>
 
-      <div className="tf-public-container">
-        <PublicBreadcrumbs
-          items={[
-            { label: t('header.destinations', 'Destinations'), to: '/destinations' },
-            { label: localizedCountry, to: `/destinations/${destination.countrySlug || 'turkey'}` },
-            { label: displayName },
-          ]}
-        />
-
-        <div className="tf-detail-grid">
+      {/* Reference 3 Multi-Column Explorer Bento Grid */}
+      <section className="qmt-explorer-grid" aria-label="Destination explorer details">
+        {/* Left Column: Must-See Places */}
+        <div className="qmt-explorer-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           <div>
-            <h2 style={{ fontSize: '1.8rem', marginTop: 0 }}>{t('destinations.overview', 'Overview')}</h2>
-            <p style={{ fontSize: '1.05rem', lineHeight: 1.7, color: 'var(--tf-text)' }}>
-              {translatedDescription || destination.description}
+            <h2 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800, color: 'var(--qmt-text)' }}>
+              {t('destinations.highlights', `Must-See in ${displayName}`)}
+            </h2>
+            <p style={{ margin: '3px 0 0', fontSize: '0.8rem', color: 'var(--qmt-muted)' }}>
+              Curated landmarks and highlights across the region.
             </p>
-
-            {Array.isArray(destination?.popularPlaces) && destination.popularPlaces.length > 0 && (
-              <>
-                <h3 style={{ fontSize: '1.4rem', marginTop: '2.5rem' }}>{t('destinations.highlights', 'Popular Highlights & Places')}</h3>
-                <ul className="tf-list" style={{ gap: '0.6rem' }}>
-                  {destination.popularPlaces.map((place) => (
-                    <li
-                      key={place}
-                      className="tf-card"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.75rem',
-                        padding: '0.8rem 1.25rem',
-                      }}
-                    >
-                      <span style={{ fontSize: '1.2rem' }}>📍</span>
-                      <strong>{locale === 'tr' && HIGHLIGHTS_TR[place] ? HIGHLIGHTS_TR[place] : place}</strong>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
           </div>
 
-          <div>
-            <div className="tf-card tf-sticky-sidebar">
-              <h3 style={{ marginTop: 0 }}>{t('destination.travelInfo', 'Travel Information')}</h3>
-              <div style={{ margin: '1rem 0', fontSize: '0.95rem' }}>
-                <p>
-                  <strong>{t('destination.regionLabel', 'Region:')}</strong> {localizedRegion}
-                </p>
-                <p>
-                  <strong>{t('destination.countryLabel', 'Country:')}</strong>{' '}
-                  <Link to={`/destinations/${destination.countrySlug || 'turkey'}`} style={{ color: 'var(--tf-primary)' }}>
-                    {localizedCountry}
-                  </Link>
-                </p>
-                <p>
-                  <strong>{t('destination.bestTimeLabel', 'Best Time to Visit:')}</strong> {localizedBestTime}
-                </p>
-              </div>
-              <a
-                href={planTripHref}
-                className="tf-btn tf-btn-primary"
-                style={{ width: '100%', textAlign: 'center', boxSizing: 'border-box' }}
-              >
-                {locale === 'tr' ? `${displayName} İçin Rota Planla →` : `${t('destinations.planCTA', 'Plan a Trip to')} ${displayName} →`}
-              </a>
-            </div>
-          </div>
+          {places.length > 0 ? (
+            places.slice(0, 4).map((place, idx) => {
+              const label = locale === 'tr' && HIGHLIGHTS_TR[place] ? HIGHLIGHTS_TR[place] : place;
+              return (
+                <div key={place} className="qmt-place-card">
+                  <img src={gallery[idx % gallery.length] || resolveDestinationImage(place, idx)} alt={label} loading="lazy" />
+                  <div className="qmt-place-label">{label}</div>
+                </div>
+              );
+            })
+          ) : (
+            <p style={{ fontSize: '0.86rem', color: 'var(--qmt-muted)', margin: 0 }}>
+              Local agencies can recommend top highlights tailored to your schedule.
+            </p>
+          )}
         </div>
 
-        {/* Relevant Travel Services */}
-        {relevantServices && relevantServices.length > 0 && (
-          <section style={{ marginBottom: '3.5rem' }}>
-            <h2 style={{ fontSize: '1.6rem', marginBottom: '0.5rem' }}>
-              {t('destination.availableServices', { name: displayName }, `Available Travel Services in ${displayName}`)}
+        {/* Center Column: Overview, Best Time & Services */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '1rem' }}>
+            <div className="qmt-explorer-card" style={{ background: 'linear-gradient(135deg, #FFF4E6 0%, #FFFBF3 100%)' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#E06D00', fontWeight: 800, fontSize: '0.78rem' }}>
+                <FiSun size={15} /> BEST TIME TO VISIT
+              </div>
+              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--qmt-text)', marginTop: '6px' }}>
+                {localizedBestTime}
+              </div>
+            </div>
+
+            <div className="qmt-explorer-card" style={{ background: 'linear-gradient(135deg, #E5F2EA 0%, #FFFFFF 100%)' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#0C4E28', fontWeight: 800, fontSize: '0.78rem' }}>
+                <FiMapPin size={15} /> REGION
+              </div>
+              <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--qmt-text)', marginTop: '6px' }}>
+                {localizedRegion}, {localizedCountry}
+              </div>
+            </div>
+          </div>
+
+          <div className="qmt-explorer-card">
+            <h2 style={{ margin: '0 0 0.65rem', fontSize: '1.25rem', fontWeight: 800, color: 'var(--qmt-text)' }}>
+              {t('destinations.overview', 'Overview')}
             </h2>
-            <p style={{ color: 'var(--tf-text-muted)', marginBottom: '1.5rem' }}>
-              {t('destination.availableServicesDesc', { name: displayName }, `Add verified local services to your custom itinerary for ${displayName}.`)}
+            <p style={{ margin: 0, fontSize: '0.96rem', lineHeight: 1.7, color: 'var(--qmt-muted)' }}>
+              {translatedDescription || destination.description}
             </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.25rem' }}>
-              {relevantServices.map((svc) => (
-                <div key={svc.id} className="tf-card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column' }}>
-                  <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.2rem' }}>{svc.name}</h3>
-                  <p style={{ fontSize: '0.9rem', color: 'var(--tf-text-muted)', margin: '0 0 1rem', flex: 1 }}>
-                    {svc.tagline}
-                  </p>
-                  <Link to={`/travel-services/${svc.slug}`} className="tf-btn tf-btn-ghost tf-btn-sm" style={{ alignSelf: 'flex-start' }}>
-                    {t('services.viewDetails', 'Service Details →')}
-                  </Link>
+          </div>
+
+          {relevantServices.length > 0 && (
+            <div className="qmt-explorer-card">
+              <h3 style={{ margin: '0 0 0.85rem', fontSize: '1.08rem', fontWeight: 800, color: 'var(--qmt-text)' }}>
+                {t('destination.availableServices', { name: displayName }, `Available Services in ${displayName}`)}
+              </h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.85rem' }}>
+                {relevantServices.map((svc) => (
+                  <div
+                    key={svc.id}
+                    style={{
+                      padding: '1rem',
+                      borderRadius: '14px',
+                      background: 'var(--qmt-cream)',
+                      border: '1px solid var(--qmt-border)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px',
+                    }}
+                  >
+                    <strong style={{ color: 'var(--qmt-emerald)', fontSize: '0.96rem' }}>{svc.name}</strong>
+                    <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--qmt-muted)', flex: 1 }}>
+                      {svc.tagline}
+                    </p>
+                    <Link
+                      to={`/travel-services/${svc.slug}`}
+                      style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--qmt-orange-dark)', textDecoration: 'none' }}
+                    >
+                      {t('services.viewDetails', 'Service Details →')}
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Right Column: Interactive Date Calendar & Budget Planner (Ref 3) */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div className="qmt-explorer-card">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
+              <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: 'var(--qmt-text)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <FiCalendar size={15} color="#FC7C00" /> Choose Your Dates
+              </h3>
+            </div>
+            <p style={{ margin: '0 0 0.75rem', fontSize: '0.78rem', color: 'var(--qmt-muted)' }}>
+              {startIso && endIso
+                ? `${startIso} → ${endIso}`
+                : startIso
+                  ? `Start: ${startIso} (pick return date)`
+                  : 'Select arrival and departure dates.'}
+            </p>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px' }}>
+              <button type="button" onClick={() => shiftMonth(-1)} aria-label="Previous month" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--qmt-emerald)', padding: '4px' }}>
+                <FiChevronLeft size={16} />
+              </button>
+              <strong style={{ fontSize: '0.86rem', color: 'var(--qmt-text)' }}>{monthLabel}</strong>
+              <button type="button" onClick={() => shiftMonth(1)} aria-label="Next month" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--qmt-emerald)', padding: '4px' }}>
+                <FiChevronRight size={16} />
+              </button>
+            </div>
+
+            <div className="qmt-cal-grid">
+              {DOW_LABELS.map((d, i) => (
+                <div key={i} className="qmt-cal-dow">
+                  {d}
                 </div>
               ))}
+              {monthCells.map((cell, idx) => {
+                if (!cell) return <div key={`empty-${idx}`} />;
+                const isSelected = cell.iso === startIso || cell.iso === endIso;
+                const isInRange = startIso && endIso && cell.iso > startIso && cell.iso < endIso;
+                return (
+                  <button
+                    key={cell.iso}
+                    type="button"
+                    className={`qmt-cal-day ${isSelected ? 'is-selected' : ''} ${isInRange ? 'is-in-range' : ''}`}
+                    onClick={() => handleDayClick(cell.iso)}
+                  >
+                    {cell.day}
+                  </button>
+                );
+              })}
             </div>
-          </section>
-        )}
+          </div>
 
-        {/* Related Guides */}
-        {relatedGuides && relatedGuides.length > 0 && (
-          <section style={{ marginBottom: '3rem' }}>
-            <h2 style={{ fontSize: '1.6rem', marginBottom: '1.5rem' }}>
-              {t('destinations.relatedGuides', 'Travel Guides for')} {displayName}
-            </h2>
-            <div className="tf-grid-3">
-              {relatedGuides.map((guide) => (
-                <GuideCard key={guide.id} guide={guide} />
+          <div className="qmt-explorer-card">
+            <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: 'var(--qmt-text)' }}>
+              Budget Planner
+            </h3>
+            <p style={{ margin: '4px 0 0', fontSize: '0.78rem', color: 'var(--qmt-muted)' }}>
+              Choose your preferred comfort level for agency quotations.
+            </p>
+            <div className="qmt-budget-pills">
+              {BUDGET_TIERS.map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  className={`qmt-budget-pill ${budgetTier === tier ? 'is-active' : ''}`}
+                  onClick={() => setBudgetTier(tier)}
+                >
+                  {tier}
+                </button>
               ))}
             </div>
-          </section>
-        )}
 
-        <CTASection
-          title={locale === 'tr' ? `${displayName} İçin Seyahat Planlayın` : `${t('destinations.planCTA', 'Plan a Trip to')} ${displayName}`}
-          subtitle={t('destinations.ctaSubtitle', 'Build your route including this destination and get custom agency quotations.')}
-          ctaHref={planTripHref}
-        />
-      </div>
+            <a
+              href={planTripHref}
+              className="qmt-btn-orange"
+              style={{ width: '100%', boxSizing: 'border-box', marginTop: '1.1rem' }}
+            >
+              {locale === 'tr'
+                ? `${displayName} İçin Rota Planla`
+                : `${t('destinations.planCTA', 'Plan a Trip to')} ${displayName}`}{' '}
+              <FiArrowRight size={15} />
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* Related Guides */}
+      {relatedGuides.length > 0 && (
+        <section style={{ marginBottom: '3rem' }}>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '1.25rem', color: 'var(--qmt-text)' }}>
+            {t('destinations.relatedGuides', 'Travel Guides for')} {displayName}
+          </h2>
+          <div className="tf-grid-3">
+            {relatedGuides.map((guide) => (
+              <GuideCard key={guide.id} guide={guide} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <CTASection
+        title={
+          locale === 'tr'
+            ? `${displayName} İçin Seyahat Planlayın`
+            : `${t('destinations.planCTA', 'Plan a Trip to')} ${displayName}`
+        }
+        subtitle={t(
+          'destinations.ctaSubtitle',
+          'Build your route including this destination and get custom agency quotations.',
+        )}
+        ctaHref={planTripHref}
+      />
     </div>
   );
 }

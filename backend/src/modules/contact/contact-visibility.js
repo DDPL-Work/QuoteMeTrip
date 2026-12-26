@@ -30,13 +30,24 @@ export async function isContactRevealedForRequest(
 }
 
 export function getTravellerContact(user, travellerProfile, { revealed = false } = {}) {
-  const firstName = travellerProfile?.firstName ?? null;
+  const rawUserName = typeof user?.name === 'string' ? user.name.trim() : '';
+  const userNameParts = rawUserName ? rawUserName.split(/\s+/) : [];
+  const profileFirstName =
+    typeof travellerProfile?.firstName === 'string' ? travellerProfile.firstName.trim() : '';
+  const firstName = profileFirstName || userNameParts[0] || null;
   if (!revealed) {
     return { firstName };
   }
+  const profileLastName =
+    typeof travellerProfile?.lastName === 'string' ? travellerProfile.lastName.trim() : '';
+  const lastName =
+    profileLastName || (userNameParts.length > 1 ? userNameParts.slice(1).join(' ') : null);
+  const fullName = [firstName, lastName].filter(Boolean).join(' ') || rawUserName || null;
   return {
     firstName,
-    lastName: travellerProfile?.lastName ?? null,
+    lastName,
+    fullName,
+    displayName: fullName,
     email: user?.email ?? null,
     phone: travellerProfile?.phone ?? null,
   };

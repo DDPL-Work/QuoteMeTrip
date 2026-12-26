@@ -4,7 +4,7 @@
 // Light Green (#2E9E5B) + Yellow (#F5C518) visual identity.
 
 import { useState, useEffect } from 'react';
-import { FiGlobe } from 'react-icons/fi';
+import { FiGlobe, FiBriefcase } from 'react-icons/fi';
 import { useI18n, SUPPORTED_LOCALES, useDynamicTranslation } from '@troublefree/i18n';
 
 export function LanguageSwitcher({ variant = '' }) {
@@ -82,10 +82,10 @@ export function PublicHeader({ user, onSignOut }) {
             href={becomePartnerHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="tf-btn tf-btn-ghost"
-            style={{ whiteSpace: 'nowrap' }}
+            className="tf-btn tf-btn-partner"
           >
-            {t('header.becomePartner', 'Become a Partner')}
+            <FiBriefcase size={14} className="tf-btn-partner-icon" aria-hidden="true" />
+            <span>{t('header.becomeTravelPartner', 'Become a Partner')}</span>
           </a>
           {user ? (
             <>
@@ -161,10 +161,11 @@ export function PublicHeader({ user, onSignOut }) {
               href={becomePartnerHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="tf-btn tf-btn-ghost"
+              className="tf-btn tf-btn-partner"
               onClick={() => setMobileMenuOpen(false)}
             >
-              {t('header.becomePartner', 'Become a Partner')}
+              <FiBriefcase size={14} className="tf-btn-partner-icon" aria-hidden="true" />
+              <span>{t('header.becomeTravelPartner', 'Become a Partner')}</span>
             </a>
             {user ? (
               <>

@@ -1,0 +1,526 @@
+/* ==========================================================================
+   QuoteMeTrip Agency Portal — Premium Business Command Centre Theme
+   Strictly Locked Brand Palette:
+     Deep Emerald:  #0C4E28
+     Emerald Green: #147D43
+     Warm Orange:   #FC7C00
+     Cream Bg:      #FFFBF3
+     White Surface: #FFFFFF
+     Soft Border:   #E8E2D6
+     Dark Text:     #173526
+   ========================================================================== */
+
+:root {
+  --agency-primary: #0c4e28;
+  --agency-primary-dark: #07331a;
+  --agency-primary-light: #e5f2ea;
+  --agency-secondary: #147d43;
+  --agency-accent: #fc7c00;
+  --agency-accent-dark: #e06d00;
+  --agency-accent-soft: #fff4e6;
+  --agency-bg: #fffbf3;
+  --agency-surface: #ffffff;
+  --agency-border: #e8e2d6;
+  --agency-border-subtle: rgba(12, 78, 40, 0.08);
+  --agency-text: #173526;
+  --agency-text-muted: #56625b;
+  --agency-text-light: #6b7670;
+  --agency-shadow-sm: 0 2px 10px rgba(12, 78, 40, 0.05);
+  --agency-shadow-md: 0 12px 28px -12px rgba(12, 78, 40, 0.16);
+  --agency-shadow-lg: 0 20px 44px -18px rgba(7, 51, 26, 0.34);
+}
+
+/* ---------- Shell & Background ---------- */
+.agency-shell {
+  background: var(--agency-bg) !important;
+  color: var(--agency-text);
+  min-height: 100vh;
+}
+
+.agency-header {
+  position: sticky !important;
+  top: 0;
+  z-index: 60;
+  height: 64px !important;
+  background: linear-gradient(90deg, #07331a 0%, #0c4e28 55%, #0f5f32 100%) !important;
+  border-bottom: 2px solid rgba(252, 124, 0, 0.55) !important;
+  box-shadow: 0 6px 20px -10px rgba(7, 51, 26, 0.55) !important;
+  padding: 0 clamp(0.75rem, 2vw, 1.5rem) !important;
+}
+
+.agency-brand-badge {
+  background: rgba(252, 124, 0, 0.22) !important;
+  border: 1px solid rgba(255, 214, 165, 0.52) !important;
+  color: #ffdfb8 !important;
+  letter-spacing: 0.1em !important;
+  font-weight: 800 !important;
+  border-radius: 999px !important;
+  padding: 3px 10px !important;
+  font-size: 0.65rem !important;
+}
+
+.agency-header-btn {
+  border-radius: 10px !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  transition: background 0.16s ease, border-color 0.16s ease !important;
+}
+
+.agency-header-btn:hover {
+  background: rgba(255, 255, 255, 0.2) !important;
+}
+
+.agency-badge-count {
+  background: #fc7c00 !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+.agency-profile-trigger {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: 999px !important;
+  padding: 4px 12px 4px 4px !important;
+  color: #ffffff !important;
+}
+
+.agency-avatar-circle {
+  background: #fc7c00 !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+/* ---------- Refined Cream Sidebar ---------- */
+.agency-sidebar {
+  background: linear-gradient(180deg, #fffdf8 0%, #f7f2e7 100%) !important;
+  border-right: 1px solid var(--agency-border) !important;
+  padding: 14px 12px !important;
+}
+
+.agency-sidebar-nav-heading {
+  color: #748079 !important;
+  font-size: 0.66rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.11em !important;
+  padding: 0 10px 6px !important;
+  display: block;
+}
+
+.agency-nav-item {
+  position: relative;
+  border-radius: 12px !important;
+  min-height: 44px !important;
+  padding: 0 12px !important;
+  color: #2b4234 !important;
+  font-weight: 600 !important;
+  margin-bottom: 3px !important;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+.agency-nav-item:hover {
+  background: rgba(12, 78, 40, 0.08) !important;
+  color: #0c4e28 !important;
+}
+
+.agency-nav-item.active {
+  background: linear-gradient(135deg, #0c4e28 0%, #147d43 100%) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow: 0 8px 18px -10px rgba(12, 78, 40, 0.55) !important;
+}
+
+.agency-nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 10px;
+  bottom: 10px;
+  width: 3.5px;
+  border-radius: 999px;
+  background: #fc7c00;
+}
+
+.agency-nav-item.active .agency-nav-item-icon {
+  color: #ffffff !important;
+}
+
+.agency-nav-badge {
+  background: #fc7c00 !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+.agency-company-chip {
+  background: linear-gradient(135deg, #0c4e28 0%, #07331a 100%) !important;
+  color: #ffffff !important;
+  border-radius: 14px !important;
+  padding: 13px 14px !important;
+  border: 1px solid rgba(252, 124, 0, 0.25) !important;
+  box-shadow: 0 10px 24px -14px rgba(7, 51, 26, 0.6) !important;
+}
+
+.agency-company-chip-title {
+  color: #ffffff !important;
+  font-weight: 800 !important;
+}
+
+.agency-company-chip-status {
+  color: #bbf7d0 !important;
+  font-weight: 600 !important;
+}
+
+/* Mobile Drawer */
+.agency-mobile-drawer {
+  background: linear-gradient(180deg, #0c4e28 0%, #07331a 100%) !important;
+  box-shadow: 12px 0 40px rgba(7, 51, 26, 0.4) !important;
+}
+
+.agency-mobile-drawer .agency-nav-item {
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+
+.agency-mobile-drawer .agency-nav-item.active {
+  background: #fc7c00 !important;
+  color: #ffffff !important;
+}
+
+/* ---------- Main Workspace ---------- */
+.agency-main-content {
+  background: var(--agency-bg) !important;
+  padding: clamp(1rem, 2.2vw, 1.75rem) clamp(0.85rem, 2.2vw, 2rem) 2.5rem !important;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.agency-page-title {
+  color: var(--agency-text) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
+}
+
+.agency-page-subtitle {
+  color: var(--agency-text-muted) !important;
+}
+
+/* ---------- Cinematic Agency Welcome Hero ---------- */
+.qmt-agency-hero {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  min-height: 196px;
+  background: #07331a;
+  color: #ffffff;
+  box-shadow: var(--agency-shadow-lg);
+  margin-bottom: 1.5rem;
+}
+
+.qmt-agency-hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.34;
+  display: block;
+}
+
+.qmt-agency-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    108deg,
+    rgba(7, 51, 26, 0.96) 0%,
+    rgba(12, 78, 40, 0.84) 55%,
+    rgba(7, 51, 26, 0.68) 100%
+  );
+}
+
+.qmt-agency-hero-body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  padding: clamp(1.35rem, 3vw, 2.1rem) clamp(1.25rem, 3vw, 2.25rem);
+  min-height: 196px;
+  box-sizing: border-box;
+}
+
+.qmt-agency-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(252, 124, 0, 0.22);
+  border: 1px solid rgba(255, 214, 165, 0.5);
+  color: #ffdfb8;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 0.55rem;
+}
+
+.qmt-agency-btn-orange {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, #ff8f1f 0%, #fc7c00 55%, #e06d00 100%);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -8px rgba(252, 124, 0, 0.65);
+  transition: transform 0.16s ease;
+}
+
+.qmt-agency-btn-orange:hover {
+  transform: translateY(-1px);
+}
+
+.qmt-agency-btn-glass {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  backdrop-filter: blur(6px);
+  transition: background 0.16s ease;
+}
+
+.qmt-agency-btn-glass:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* ---------- KPI Cards (Strictly Emerald + Orange Palette) ---------- */
+.agency-kpi-grid {
+  gap: 1rem !important;
+  margin-bottom: 1.5rem !important;
+}
+
+.agency-kpi-card {
+  background: #ffffff !important;
+  border: 1px solid var(--agency-border) !important;
+  border-radius: 18px !important;
+  padding: 1.2rem 1.25rem !important;
+  box-shadow: var(--agency-shadow-sm) !important;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease !important;
+}
+
+.agency-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--agency-shadow-md) !important;
+  border-color: rgba(12, 78, 40, 0.25) !important;
+}
+
+.agency-kpi-icon-orange {
+  background: #fff4e6 !important;
+  color: #e06d00 !important;
+}
+
+.agency-kpi-icon-green,
+.agency-kpi-icon-blue,
+.agency-kpi-icon-purple {
+  background: #e5f2ea !important;
+  color: #0c4e28 !important;
+}
+
+.agency-kpi-value {
+  color: var(--agency-text) !important;
+  font-weight: 900 !important;
+}
+
+/* ---------- Section Cards ---------- */
+.agency-section-card {
+  background: #ffffff !important;
+  border: 1px solid var(--agency-border) !important;
+  border-radius: 18px !important;
+  padding: 1.35rem !important;
+  box-shadow: var(--agency-shadow-sm) !important;
+  margin-bottom: 1.25rem !important;
+}
+
+.agency-section-title {
+  color: var(--agency-text) !important;
+  font-weight: 800 !important;
+}
+
+.agency-section-link {
+  color: #147d43 !important;
+  font-weight: 700 !important;
+}
+
+.agency-section-link:hover {
+  color: #e06d00 !important;
+}
+
+/* ---------- Request Cards ---------- */
+.agency-request-card {
+  background: #fffdf8 !important;
+  border: 1px solid var(--agency-border) !important;
+  border-radius: 16px !important;
+  padding: 1.15rem 1.25rem !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease !important;
+}
+
+.agency-request-card:hover {
+  background: #ffffff !important;
+  border-color: #147d43 !important;
+  box-shadow: var(--agency-shadow-md) !important;
+}
+
+.agency-request-card.is-new {
+  border-left: 4px solid #fc7c00 !important;
+}
+
+.agency-request-id-badge {
+  background: #e5f2ea !important;
+  color: #0c4e28 !important;
+  font-weight: 800 !important;
+  border-radius: 8px !important;
+}
+
+.agency-request-new-pill {
+  background: #fc7c00 !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  border-radius: 999px !important;
+}
+
+/* ---------- Quick Action Buttons ---------- */
+.agency-quick-btn {
+  border: 1px solid var(--agency-border) !important;
+  border-radius: 12px !important;
+  background: #fffdf8 !important;
+  min-height: 46px !important;
+  font-weight: 700 !important;
+  color: var(--agency-text) !important;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease !important;
+}
+
+.agency-quick-btn:hover {
+  background: #e5f2ea !important;
+  border-color: #147d43 !important;
+  color: #0c4e28 !important;
+  transform: translateX(2px);
+}
+
+.agency-quick-btn-icon {
+  color: #147d43 !important;
+}
+
+/* ---------- Filter Bar & Pills ---------- */
+.agency-filter-bar {
+  background: #ffffff !important;
+  border: 1px solid var(--agency-border) !important;
+  border-radius: 16px !important;
+  padding: 0.9rem 1.1rem !important;
+  box-shadow: var(--agency-shadow-sm) !important;
+  margin-bottom: 1.15rem !important;
+}
+
+.qmt-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 1.15rem;
+}
+
+.qmt-filter-pill {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--agency-border);
+  background: #ffffff;
+  color: var(--agency-text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 36px;
+  transition: all 0.15s ease;
+}
+
+.qmt-filter-pill:hover {
+  border-color: #147d43;
+  color: #0c4e28;
+}
+
+.qmt-filter-pill.is-active {
+  background: #0c4e28;
+  border-color: #0c4e28;
+  color: #ffffff;
+}
+
+/* ---------- Primary/Secondary Buttons ---------- */
+.agency-btn-primary {
+  background: linear-gradient(135deg, #147d43 0%, #0c4e28 100%) !important;
+  border-radius: 10px !important;
+  font-weight: 700 !important;
+  min-height: 40px;
+}
+
+.agency-btn-secondary {
+  border-radius: 10px !important;
+  border: 1px solid var(--agency-border) !important;
+  color: var(--agency-text) !important;
+  font-weight: 700 !important;
+  min-height: 40px;
+}
+
+.agency-btn-secondary:hover {
+  background: #e5f2ea !important;
+  border-color: #147d43 !important;
+}
+
+/* ---------- Responsive Polish ---------- */
+@media (max-width: 768px) {
+  .qmt-agency-hero {
+    min-height: 0;
+  }
+
+  .qmt-agency-hero-body {
+    min-height: 0;
+    padding: 1.2rem 1.05rem;
+  }
+
+  .agency-main-content {
+    padding: 0.9rem 0.75rem 2rem !important;
+  }
+
+  .agency-section-card {
+    padding: 1rem !important;
+    border-radius: 14px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .agency-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.65rem !important;
+  }
+
+  .agency-kpi-card {
+    padding: 0.9rem !important;
+  }
+
+  .agency-kpi-value {
+    font-size: 1.45rem !important;
+  }
+}

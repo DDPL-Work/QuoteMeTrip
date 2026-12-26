@@ -498,9 +498,16 @@ export function createAdminApi(client) {
     approveAgency: (id) => unwrap(http.post(`/api/v1/admin/agencies/${id}/approve`, {})),
     rejectAgency: (id, reason) =>
       unwrap(http.post(`/api/v1/admin/agencies/${id}/reject`, { reason })),
-    suspendAgency: (id, reason) =>
-      unwrap(http.post(`/api/v1/admin/agencies/${id}/suspend`, { reason })),
-    reactivateAgency: (id) => unwrap(http.post(`/api/v1/admin/agencies/${id}/reactivate`, {})),
+    suspendAgency: (id, reason, notes = null) =>
+      unwrap(http.post(`/api/v1/admin/agencies/${id}/suspend`, { reason, notes })),
+    reactivateAgency: (id, reason = null) =>
+      unwrap(http.post(`/api/v1/admin/agencies/${id}/reactivate`, { reason })),
+    getAgencyDeletionCheck: (id) =>
+      unwrap(http.get(`/api/v1/admin/agencies/${id}/deletion-check`)),
+    deleteAgency: (id, payload) =>
+      unwrap(http.delete(`/api/v1/admin/agencies/${id}`, { data: payload })),
+    resendAgencyLifecycleEmail: (id, reason = null) =>
+      unwrap(http.post(`/api/v1/admin/agencies/${id}/resend-lifecycle-email`, { reason })),
     verifyDocument: (agencyId, documentId) =>
       unwrap(http.post(`/api/v1/admin/agencies/${agencyId}/documents/${documentId}/verify`, {})),
     rejectDocument: (agencyId, documentId, note) =>
@@ -795,9 +802,13 @@ export function createQuoteRequestApi(client) {
           headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
         }),
       ),
+    getById: (idOrRef) =>
+      unwrap(http.get(`/api/v1/quote-requests/${encodeURIComponent(idOrRef)}`)),
     getByReferenceOrId: (referenceOrId) =>
-      unwrap(http.get(`/api/v1/quote-requests/${referenceOrId}`)),
+      unwrap(http.get(`/api/v1/quote-requests/${encodeURIComponent(referenceOrId)}`)),
     getMyRequests: () => unwrap(http.get('/api/v1/quote-requests/my')),
+    delete: (referenceOrId) =>
+      unwrap(http.delete(`/api/v1/quote-requests/${encodeURIComponent(referenceOrId)}`)),
   };
 }
 

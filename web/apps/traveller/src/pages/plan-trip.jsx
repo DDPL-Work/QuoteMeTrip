@@ -12,7 +12,17 @@ import { TravelRequestForm } from '../components/TravelRequestForm.jsx';
 import { DayPlanner } from '../components/DayPlanner.jsx';
 import { RequestReview } from '../components/RequestReview.jsx';
 import { WeatherCard } from '../components/WeatherCard.jsx';
-import { FiMapPin, FiCalendar, FiClock, FiUsers, FiTag, FiCheckCircle, FiArrowRight } from 'react-icons/fi';
+import {
+  FiMapPin,
+  FiCalendar,
+  FiClock,
+  FiUsers,
+  FiTag,
+  FiCheckCircle,
+  FiArrowRight,
+  FiCheck,
+  FiCompass,
+} from 'react-icons/fi';
 
 import { MotionPage } from '../components/motion/MotionPage.jsx';
 import { toast } from '../components/feedback/ToastProvider.jsx';
@@ -325,71 +335,82 @@ export function PlanTripPage() {
 
   return (
     <MotionPage>
-      <main
-        style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 16px', color: '#13291C' }}
-      >
-        {/* Page Title & Progress Stepper */}
-        <div style={{ marginBottom: '24px' }}>
-          <h1
-            style={{
-              fontFamily: 'var(--serif, serif)',
-              fontSize: '32px',
-              margin: '0 0 16px',
-              color: '#0C4E28',
-            }}
-          >
-            {t('planTrip.title', 'Plan Your Trip')}
-          </h1>
+      <main className="qmt-plan-page">
+        {/* Compact Cinematic Journey Hero */}
+        <section className="qmt-journey-hero" aria-label="Plan your journey">
+          <img
+            src="/images/route1.avif"
+            alt=""
+            aria-hidden="true"
+            className="qmt-journey-hero-bg"
+          />
+          <div className="qmt-journey-hero-scrim" aria-hidden="true" />
+          <div className="qmt-journey-hero-content">
+            <div style={{ minWidth: 0, flex: '1 1 320px' }}>
+              <span className="qmt-journey-eyebrow">
+                <FiCompass size={12} /> Plan Your Journey
+              </span>
+              <h1 className="qmt-journey-title">
+                {t('planTrip.title', 'Plan Your Next Adventure')}
+              </h1>
+              <p className="qmt-journey-desc">
+                Design your route, add scenic stops, and get tailored offers from verified local travel agencies — all in one guided workspace.
+              </p>
+            </div>
 
-          {/* Stepper Bar */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-              gap: '6px',
-              background: '#F7F4EE',
-              padding: '6px',
-              borderRadius: '12px',
-              overflowX: 'auto',
-            }}
-          >
-            {[
-              { num: 1, title: t('planTrip.step1', 'Route'), fullTitle: `1. ${t('planTrip.step1', 'Route')}` },
-              { num: 2, title: t('planTrip.step2', 'Details'), fullTitle: `2. ${t('planTrip.step2', 'Details')}` },
-              { num: 3, title: t('planTrip.step3', 'Day Plan'), fullTitle: `3. ${t('planTrip.step3', 'Day Plan')}` },
-              { num: 4, title: t('planTrip.step4', 'Review'), fullTitle: `4. ${t('planTrip.step4', 'Review')}` },
-            ].map((s) => {
-              const isActive = activeStep === s.num;
-              const isCompleted = activeStep > s.num;
-              return (
-                <button
-                  key={s.num}
-                  type="button"
-                  onClick={() => isCompleted && setActiveStep(s.num)}
-                  disabled={!isCompleted && !isActive}
+            <div className="qmt-journey-progress-pill" aria-live="polite">
+              <div style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#FFDFB8' }}>
+                Step {activeStep} of 4
+              </div>
+              <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.15 }}>
+                {activeStep * 25}%
+              </div>
+              <div style={{ height: '5px', borderRadius: '999px', background: 'rgba(255,255,255,0.22)', marginTop: '6px', overflow: 'hidden' }}>
+                <div
                   style={{
-                    padding: '8px 4px',
-                    borderRadius: '8px',
-                    border: 0,
-                    background: isActive ? '#0C4E28' : isCompleted ? '#E5F2EA' : 'transparent',
-                    color: isActive ? '#FFFFFF' : isCompleted ? '#0C4E28' : '#66716B',
-                    fontWeight: isActive || isCompleted ? '700' : '500',
-                    fontSize: 'clamp(11px, 2.8vw, 13.5px)',
-                    cursor: isCompleted ? 'pointer' : 'default',
-                    textAlign: 'center',
-                    minWidth: 0,
-                    whiteSpace: 'nowrap',
-                    textOverflow: 'ellipsis',
-                    overflow: 'hidden',
+                    height: '100%',
+                    width: `${activeStep * 25}%`,
+                    background: 'linear-gradient(90deg, #FF9A36 0%, #FC7C00 100%)',
+                    borderRadius: '999px',
+                    transition: 'width 0.3s ease',
                   }}
-                  title={s.fullTitle}
-                >
-                  <span className="tf-hide-under-400">{s.num}. </span>{s.title}
-                </button>
-              );
-            })}
+                />
+              </div>
+            </div>
           </div>
-        </div>
+        </section>
+
+        {/* Connected 4-Step Journey Progress Stepper */}
+        <nav className="qmt-journey-stepper" aria-label="Trip planning steps">
+          {[
+            { num: 1, title: t('planTrip.step1', 'Route') },
+            { num: 2, title: t('planTrip.step2', 'Details') },
+            { num: 3, title: t('planTrip.step3', 'Day Plan') },
+            { num: 4, title: t('planTrip.step4', 'Review') },
+          ].map((s, idx, arr) => {
+            const isActive = activeStep === s.num;
+            const isCompleted = activeStep > s.num;
+            const isLast = idx === arr.length - 1;
+            return (
+              <button
+                key={s.num}
+                type="button"
+                className={`qmt-js-btn ${isActive ? 'is-active' : ''} ${isCompleted ? 'is-done is-clickable' : ''}`}
+                onClick={() => isCompleted && setActiveStep(s.num)}
+                disabled={!isCompleted && !isActive}
+                aria-current={isActive ? 'step' : undefined}
+              >
+                <div className="qmt-js-track">
+                  <span className="qmt-js-circle">
+                    {isCompleted ? <FiCheck size={15} strokeWidth={3} /> : s.num}
+                  </span>
+                  {!isLast && <span className={`qmt-js-line ${isCompleted ? 'is-done' : ''}`} aria-hidden="true" />}
+                </div>
+                <span className="qmt-js-label">{s.title}</span>
+              </button>
+            );
+          })}
+        </nav>
 
         {/* Search Preferences Summary Strip */}
         {Boolean(
@@ -399,100 +420,56 @@ export function PlanTripPage() {
             bookingCommon?.overallStartDate ||
             bookingCountry,
         ) && (
-          <div
-            data-testid="search-preferences-strip"
-            style={{
-              marginBottom: '20px',
-              padding: '12px 18px',
-              borderRadius: '12px',
-              background: 'linear-gradient(135deg, #F0F7F2 0%, #FFFBF3 100%)',
-              border: '1px solid #D5E7DB',
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-            }}
-          >
-            <div
+          <div data-testid="search-preferences-strip" className="qmt-prefill-strip">
+            <span
               style={{
-                display: 'flex',
-                flexWrap: 'wrap',
+                fontWeight: 800,
+                color: '#0C4E28',
+                display: 'inline-flex',
                 alignItems: 'center',
-                gap: '8px 16px',
-                fontSize: '13.5px',
-                color: '#13291C',
+                gap: '6px',
               }}
             >
-              <span
-                style={{
-                  fontWeight: '700',
-                  color: '#0C4E28',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
-                <FiCheckCircle size={16} /> {t('planTrip.searchPrefApplied', 'Search Prefilled:')}
+              <FiCheckCircle size={15} /> {t('planTrip.searchPrefApplied', 'Search Prefilled:')}
+            </span>
+            {(requestForm.packageType || initialSearchState.scope) && (
+              <span className="qmt-prefill-chip is-primary">
+                <FiTag size={12} /> {scopeToLabel(requestForm.packageType || initialSearchState.scope)}
               </span>
-              {(requestForm.packageType || initialSearchState.scope) && (
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    background: '#0C4E28',
-                    color: '#FFF',
-                    padding: '3px 10px',
-                    borderRadius: '12px',
-                    fontWeight: '600',
-                    fontSize: '12px',
-                  }}
-                >
-                  <FiTag size={12} /> {scopeToLabel(requestForm.packageType || initialSearchState.scope)}
-                </span>
-              )}
-              {(requestForm.destinationCountry || initialSearchState.country) && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: '600' }}>
-                  <FiMapPin size={14} color="#0C4E28" /> {requestForm.destinationCountry || initialSearchState.country}
-                </span>
-              )}
-              {(requestForm.travelStartDate || initialSearchState.startDate) && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <FiCalendar size={14} color="#0C4E28" /> {requestForm.travelStartDate || initialSearchState.startDate}
-                  {(requestForm.isFlexibleDates || initialSearchState.flexible)
-                    ? ` (${t('planTrip.flexible', '±3 days flexible')})`
-                    : ''}
-                </span>
-              )}
-              {(requestForm.chosenDuration || initialSearchState.days) && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <FiClock size={14} color="#0C4E28" /> {requestForm.chosenDuration || initialSearchState.days}{' '}
-                  {t('planTrip.days', 'Days')}
-                </span>
-              )}
-              {(requestForm.numberOfTravellers || initialSearchState.travellers) && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <FiUsers size={14} color="#0C4E28" /> {requestForm.numberOfTravellers || initialSearchState.travellers}{' '}
-                  {t('planTrip.travellers', 'Travellers')}
-                </span>
-              )}
-              {initialSearchState.suggest && (
-                <span
-                  style={{
-                    background: '#FFF3E0',
-                    color: '#E65100',
-                    padding: '2px 8px',
-                    borderRadius: '10px',
-                    fontWeight: '600',
-                    fontSize: '12px',
-                    border: '1px solid #FFE0B2',
-                  }}
-                >
-                  {t('planTrip.agencySuggestRoute', 'Agencies Suggest Route')}
-                </span>
-              )}
-            </div>
+            )}
+            {(requestForm.destinationCountry || initialSearchState.country) && (
+              <span className="qmt-prefill-chip">
+                <FiMapPin size={13} color="#0C4E28" /> {requestForm.destinationCountry || initialSearchState.country}
+              </span>
+            )}
+            {(requestForm.travelStartDate || initialSearchState.startDate) && (
+              <span className="qmt-prefill-chip">
+                <FiCalendar size={13} color="#0C4E28" /> {requestForm.travelStartDate || initialSearchState.startDate}
+                {requestForm.isFlexibleDates || initialSearchState.flexible
+                  ? ` (${t('planTrip.flexible', '±3 days flexible')})`
+                  : ''}
+              </span>
+            )}
+            {(requestForm.chosenDuration || initialSearchState.days) && (
+              <span className="qmt-prefill-chip">
+                <FiClock size={13} color="#0C4E28" /> {requestForm.chosenDuration || initialSearchState.days}{' '}
+                {t('planTrip.days', 'Days')}
+              </span>
+            )}
+            {(requestForm.numberOfTravellers || initialSearchState.travellers) && (
+              <span className="qmt-prefill-chip">
+                <FiUsers size={13} color="#0C4E28" /> {requestForm.numberOfTravellers || initialSearchState.travellers}{' '}
+                {t('planTrip.travellers', 'Travellers')}
+              </span>
+            )}
+            {initialSearchState.suggest && (
+              <span
+                className="qmt-prefill-chip"
+                style={{ background: '#FFF3E0', color: '#E06D00', borderColor: '#FFD6A5' }}
+              >
+                {t('planTrip.agencySuggestRoute', 'Agencies Suggest Route')}
+              </span>
+            )}
           </div>
         )}
 

@@ -2139,4 +2139,37 @@ body {
     overflow-y: auto !important;
     padding: 1.15rem !important;
   }
+
+  .admin-kpi-grid,
+  .admin-stats-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .admin-table-container {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .admin-table th,
+  .admin-table td {
+    padding: 0.65rem 0.6rem !important;
+    font-size: 0.82rem !important;
+    white-space: nowrap;
+  }
+
+  .admin-card {
+    padding: 1rem !important;
+    border-radius: 14px !important;
+  }
+}
+
+@media (max-width: 359px) {
+  .admin-kpi-grid,
+  .admin-stats-grid {
+    grid-template-columns: 1fr !important;
+  }
 }

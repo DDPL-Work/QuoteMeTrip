@@ -39,8 +39,11 @@ export async function rejectAgency(req, res, next) {
 
 export async function suspendAgency(req, res, next) {
   try {
-    const { reason } = req.body || {};
-    const agency = await service.suspendAgency(req.params.id, reason, req.user.id, { ip: req.ip });
+    const { reason, notes } = req.body || {};
+    const agency = await service.suspendAgency(req.params.id, reason, req.user.id, {
+      ip: req.ip,
+      notes,
+    });
     res.json({ success: true, data: agency });
   } catch (err) {
     next(err);
@@ -49,8 +52,49 @@ export async function suspendAgency(req, res, next) {
 
 export async function reactivateAgency(req, res, next) {
   try {
-    const agency = await service.reactivateAgency(req.params.id, req.user.id, { ip: req.ip });
+    const { reason } = req.body || {};
+    const agency = await service.reactivateAgency(req.params.id, req.user.id, {
+      ip: req.ip,
+      reason,
+    });
     res.json({ success: true, data: agency });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getDeletionCheck(req, res, next) {
+  try {
+    const result = await service.getAgencyDeletionCheck(req.params.id);
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function deleteAgency(req, res, next) {
+  try {
+    const { reason, confirmed } = req.body || {};
+    const result = await service.deleteAgencyArchived(
+      req.params.id,
+      { reason, confirmed: Boolean(confirmed) },
+      req.user.id,
+      { ip: req.ip },
+    );
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function resendLifecycleEmail(req, res, next) {
+  try {
+    const { reason } = req.body || {};
+    const result = await service.resendLifecycleEmail(req.params.id, req.user.id, {
+      ip: req.ip,
+      reason,
+    });
+    res.json({ success: true, data: result });
   } catch (err) {
     next(err);
   }

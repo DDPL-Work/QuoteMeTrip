@@ -61,6 +61,18 @@ function formatTime(timestamp) {
   }
 }
 
+function resolveTravellerDisplayName(traveller, travellerId) {
+  const t = traveller ?? {};
+  const fullFromParts = t.firstName ? `${t.firstName} ${t.lastName || ''}`.trim() : '';
+  return (
+    t.fullName ||
+    t.displayName ||
+    fullFromParts ||
+    t.name ||
+    `Traveller #${travellerId}`
+  );
+}
+
 export function ChatWorkspace({
   currentUserId,
   currentUserRole = 'agency',
@@ -454,10 +466,7 @@ export function ChatWorkspace({
     const reqRef = activeConv.travelRequestId ? `#QRY-${activeConv.travelRequestId}` : '';
     const reqTag = reqName ? `${reqName} (${reqRef})` : (reqRef || `Request #${activeConv.travelRequestId}`);
     const traveller = activeConv.traveller ?? {};
-    const name =
-      traveller.displayName ||
-      (traveller.firstName ? `${traveller.firstName} ${traveller.lastName || ''}`.trim() : traveller.name) ||
-      `Traveller #${activeConv.travellerId}`;
+    const name = resolveTravellerDisplayName(traveller, activeConv.travellerId);
     const rawAvatar = traveller.avatarUrl || traveller.profilePicture || traveller.picture;
     const avatarUrl = resolveMediaUrl(rawAvatar);
     const subtitle = reqTag;
@@ -555,10 +564,7 @@ export function ChatWorkspace({
           ) : (
             filteredConversations.map((conv) => {
               const isSelected = activeId === conv.id;
-              const partnerName =
-                conv.traveller?.displayName ||
-                (conv.traveller?.firstName ? `${conv.traveller.firstName} ${conv.traveller.lastName || ''}`.trim() : conv.traveller?.name) ||
-                `Traveller #${conv.travellerId}`;
+              const partnerName = resolveTravellerDisplayName(conv.traveller, conv.travellerId);
               const rawAvatar = conv.traveller?.avatarUrl || conv.traveller?.profilePicture || conv.traveller?.picture;
               const avatarUrl = resolveMediaUrl(rawAvatar);
               const initial = partnerName.charAt(0).toUpperCase();
@@ -679,18 +685,8 @@ export function ChatWorkspace({
       >
         {activeId && activeConv ? (
           <>
-            <div
-              style={{
-                padding: '12px 20px',
-                background: '#FFFFFF',
-                borderBottom: '1px solid #E2DCD1',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+            <div className="qmt-chat-header">
+              <div className="qmt-chat-header-main">
                 <button
                   type="button"
                   className="qmt-chat-mobile-back"
@@ -741,13 +737,15 @@ export function ChatWorkspace({
                   </div>
                 )}
 
-                <div style={{ minWidth: 0 }}>
-                  <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#13291C', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div className="qmt-chat-header-meta">
+                  <h3 className="qmt-chat-header-name">
                     {partnerInfo.name}
                   </h3>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.8rem', color: '#4E5754' }}>
-                    <span>{partnerInfo.subtitle}</span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
+                  <div className="qmt-chat-header-subrow">
+                    <span className="qmt-chat-header-subtitle" title={partnerInfo.subtitle}>
+                      {partnerInfo.subtitle}
+                    </span>
+                    <span className="qmt-chat-header-presence">
                       <span
                         style={{
                           width: '8px',
@@ -765,25 +763,13 @@ export function ChatWorkspace({
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div className="qmt-chat-header-actions">
                 <div style={{ position: 'relative' }}>
                   <button
                     type="button"
+                    className="qmt-chat-ttl-btn"
                     onClick={() => setShowTtlMenu((prev) => !prev)}
                     title="Disappearing messages TTL"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      background: '#F5FAF7',
-                      border: '1px solid #E2DCD1',
-                      padding: '4px 10px',
-                      borderRadius: '8px',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      color: '#0C4E28',
-                      cursor: 'pointer',
-                    }}
                   >
                     ⏱️ Disappearing: {
                       activeConv.disappearingTtl === 86400
@@ -1240,7 +1226,7 @@ export function ChatWorkspace({
                 </div>
               )}
 
-              <form onSubmit={handleSendMessage} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <form onSubmit={handleSendMessage} className="qmt-chat-composer-form">
                 <button
                   type="button"
                   onClick={() => setShowEmojiPicker(!showEmojiPicker)}
@@ -1255,6 +1241,7 @@ export function ChatWorkspace({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
+                    flexShrink: 0,
                   }}
                 >
                   <FiSmile size={20} />
@@ -1263,7 +1250,8 @@ export function ChatWorkspace({
                 <input
                   ref={composerInputRef}
                   type="text"
-                  placeholder="Type a message... (Press Enter to send)"
+                  className="qmt-chat-composer-input"
+                  placeholder="Type a message..."
                   aria-label="Message"
                   value={composerText}
                   onChange={(e) => setComposerText(e.target.value)}
@@ -1273,40 +1261,23 @@ export function ChatWorkspace({
                       handleSendMessage();
                     }
                   }}
-                  style={{
-                    flex: 1,
-                    border: '1px solid #E2DCD1',
-                    borderRadius: '10px',
-                    padding: '10px 14px',
-                    fontSize: '0.92rem',
-                    outline: 'none',
-                    background: '#FBF9F5',
-                    color: '#13291C',
-                  }}
                 />
 
                 <button
                   type="submit"
+                  className="qmt-chat-send-btn"
                   disabled={!composerText.trim()}
+                  aria-label="Send message"
                   style={{
                     background: composerText.trim()
                       ? 'linear-gradient(135deg, #0C4E28 0%, #147D33 100%)'
                       : '#E2DCD1',
                     color: '#FFFFFF',
-                    border: 'none',
-                    borderRadius: '10px',
-                    padding: '10px 18px',
-                    fontWeight: 700,
-                    fontSize: '0.9rem',
                     cursor: composerText.trim() ? 'pointer' : 'not-allowed',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    transition: 'all 0.15s ease',
                   }}
                 >
-                  <span>Send</span>
-                  <FiSend size={14} />
+                  <span className="qmt-chat-send-label">Send</span>
+                  <FiSend size={15} aria-hidden="true" />
                 </button>
               </form>
             </div>

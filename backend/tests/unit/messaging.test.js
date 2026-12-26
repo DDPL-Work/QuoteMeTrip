@@ -150,6 +150,33 @@ describe('contact masking + reveal rule', () => {
     assert.strictEqual(out.email, 'ada@example.com');
     assert.strictEqual(out.phone, '+90111');
     assert.strictEqual(out.lastName, 'Lovelace');
+    assert.strictEqual(out.fullName, 'Ada Lovelace');
+    assert.strictEqual(out.displayName, 'Ada Lovelace');
+  });
+
+  test('falls back to user.name when TravellerProfile is missing while keeping contact masked', () => {
+    const hidden = getTravellerContact(
+      { name: 'Ashish Kathait', email: 'ashish@example.com' },
+      null,
+      { revealed: false },
+    );
+    assert.deepStrictEqual(hidden, { firstName: 'Ashish' });
+
+    const revealed = getTravellerContact(
+      { name: 'Ashish Kathait', email: 'ashish@example.com' },
+      null,
+      { revealed: true },
+    );
+    assert.strictEqual(revealed.firstName, 'Ashish');
+    assert.strictEqual(revealed.lastName, 'Kathait');
+    assert.strictEqual(revealed.fullName, 'Ashish Kathait');
+    assert.strictEqual(revealed.displayName, 'Ashish Kathait');
+    assert.strictEqual(revealed.email, 'ashish@example.com');
+  });
+
+  test('returns null firstName when neither profile nor user.name is available', () => {
+    const out = getTravellerContact({ email: 'anon@example.com' }, null, { revealed: false });
+    assert.deepStrictEqual(out, { firstName: null });
   });
 
   test('hidden agency snippet omits contact fields; revealed includes them', () => {

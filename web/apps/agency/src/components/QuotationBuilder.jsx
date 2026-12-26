@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   FiHome,
   FiMapPin,
@@ -416,6 +416,88 @@ export function QuotationBuilder({
     }
     return [];
   });
+
+  // Sync async-loaded travelRequest data into form state when creating a new quotation
+  const syncedRequestIdRef = useRef(initial ? '__initial__' : travelRequest?.id || null);
+  useEffect(() => {
+    if (initial || !travelRequest?.id) return;
+    if (syncedRequestIdRef.current === travelRequest.id) return;
+    syncedRequestIdRef.current = travelRequest.id;
+
+    const reqDest =
+      travelRequest?.route?.destination ||
+      (travelRequest?.cities?.length ? travelRequest.cities.join(' → ') : '') ||
+      '';
+    if (reqDest) {
+      setDestination((prev) =>
+        !prev || prev === 'Cappadocia, Turkey' ? reqDest : prev,
+      );
+      setQuotationTitle((prev) =>
+        !prev || prev === 'Cappadocia, Turkey Official Travel Proposal'
+          ? `${reqDest} Official Travel Proposal`
+          : prev,
+      );
+    }
+    if (travelRequest.packageType) {
+      setQuotationType((prev) => prev || travelRequest.packageType);
+    }
+    if (travelRequest.currency) {
+      setCurrency((prev) => (prev === 'USD' ? travelRequest.currency : prev));
+    }
+    if (travelRequest.travelStartDate) {
+      setStartDate((prev) => prev || travelRequest.travelStartDate);
+    }
+    if (travelRequest.travelEndDate) {
+      setEndDate((prev) => prev || travelRequest.travelEndDate);
+    }
+    if (travelRequest.numberOfTravellers) {
+      setAdultsCount((prev) =>
+        prev === 2 ? travelRequest.numberOfTravellers : prev,
+      );
+    }
+    if (travelRequest.traveller?.firstName) {
+      setGreetingRecipient((prev) =>
+        !prev || prev === 'Valued Guest' ? travelRequest.traveller.firstName : prev,
+      );
+    }
+    setTripId((prev) =>
+      !prev || prev === 'QRY-101' ? `QRY-${travelRequest.id}` : prev,
+    );
+
+    const sDate = travelRequest.travelStartDate;
+    const eDate = travelRequest.travelEndDate;
+    const daysCount =
+      travelRequest.chosenDuration ||
+      (sDate && eDate ? calculateNights(sDate, eDate) + 1 : 0);
+    if (daysCount > 0) {
+      const targetDest = reqDest || 'Destination';
+      const gen = [];
+      for (let i = 1; i <= daysCount; i++) {
+        const curDate = sDate ? addDays(sDate, i - 1) : '';
+        const wDay = curDate ? getWeekday(curDate) : '';
+        let defaultTitle = `Day ${i} Tour Program`;
+        let defaultDesc = 'Sightseeing and planned local activities as per guest preferences.';
+        if (i === 1) {
+          defaultTitle = `Arrival & Welcome in ${targetDest}`;
+          defaultDesc =
+            'Arrival at destination. Meet and greet by representative, followed by hotel check-in and leisure evening.';
+        } else if (i === daysCount) {
+          defaultTitle = 'Departure & Onward Journey';
+          defaultDesc =
+            'After breakfast, hotel check-out and transfer to onward travel terminal.';
+        }
+        gen.push({
+          dayNumber: i,
+          weekday: wDay,
+          date: curDate,
+          title: defaultTitle,
+          description: defaultDesc,
+          city: targetDest,
+        });
+      }
+      setItineraryDays(gen);
+    }
+  }, [initial, travelRequest]);
 
   // Real-time calculations
   const hotelTotal = useMemo(() => {
@@ -2749,7 +2831,7 @@ export function QuotationBuilder({
                 cursor: isSubmitting ? 'not-allowed' : 'pointer',
               }}
             >
-              <FiSend /> Submit Quotation to Traveller
+              <FiSend /> {isSubmitting ? 'Submitting...' : 'Submit Quotation to Traveller'}
             </button>
           )}
         </div>

@@ -79,9 +79,11 @@ export async function translateTextWithGoogle(
     parent,
     contents: [text],
     mimeType: 'text/plain',
-    sourceLanguageCode: sourceLanguage,
     targetLanguageCode: targetLanguage,
   };
+  if (sourceLanguage && sourceLanguage !== 'auto') {
+    request.sourceLanguageCode = sourceLanguage;
+  }
 
   try {
     const [response] = await client.translateText(request);

@@ -86,6 +86,40 @@ async function assertRequestQuotable(models, travelRequestId, { transaction = nu
   return request;
 }
 
+/**
+ * Derive a valid non-null `offerScope` matching the database enum
+ * (`single_service` | `multi_service` | `consolidated`).
+ */
+export function deriveDefaultOfferScope({
+  inputOfferScope = null,
+  coveredServiceIds = [],
+  items = [],
+  quotationType = null,
+} = {}) {
+  if (inputOfferScope) {
+    if (!QUOTATION_OFFER_SCOPES.includes(inputOfferScope)) {
+      throw new ValidationError(
+        `offerScope must be one of: ${QUOTATION_OFFER_SCOPES.join(', ')}.`,
+        {
+          code: QUOTATION_ERROR_CODES.VALIDATION_ERROR,
+        },
+      );
+    }
+    return inputOfferScope;
+  }
+
+  if (coveredServiceIds.length > 1) return 'multi_service';
+  if (coveredServiceIds.length === 1) return 'single_service';
+
+  if (quotationType === 'full_package') return 'consolidated';
+  const distinctTypes = new Set(
+    (items || []).map((item) => item?.itemType).filter(Boolean),
+  );
+  if (distinctTypes.size > 1) return 'multi_service';
+
+  return 'single_service';
+}
+
 const QUOTABLE_QUOTE_REQUEST_STATUSES = new Set([
   'submitted',
   'under_review',
@@ -231,9 +265,12 @@ async function resolveAndValidateQuoteRequestScope(
       code: QUOTATION_ERROR_CODES.VALIDATION_ERROR,
     });
   }
-  if (!offerScope && coveredServiceIds.length > 0) {
-    offerScope = coveredServiceIds.length === 1 ? 'single_service' : 'multi_service';
-  }
+  offerScope = deriveDefaultOfferScope({
+    inputOfferScope: offerScope,
+    coveredServiceIds,
+    items: input.items,
+    quotationType: input.quotationType,
+  });
 
   return { assignment, coveredServiceIds, offerScope };
 }
@@ -372,6 +409,12 @@ export async function createQuotation(
       } else {
         await findMatchOrThrow(models, travelRequestId, agency.id, { transaction: t });
         request = await assertRequestQuotable(models, travelRequestId, { transaction: t });
+        offerScope = deriveDefaultOfferScope({
+          inputOfferScope: offerScope,
+          coveredServiceIds,
+          items: input.items,
+          quotationType: input.quotationType,
+        });
       }
 
       // Multi-quotation support: Determine version and parent quotation
@@ -686,7 +729,12 @@ export async function patchQuotation(
           }
         }
       } else if (patch.offerScope !== undefined) {
-        updatable.offerScope = patch.offerScope;
+        updatable.offerScope = deriveDefaultOfferScope({
+          inputOfferScope: patch.offerScope || null,
+          items: patch.items !== undefined ? patch.items : quotation.items,
+          quotationType:
+            patch.quotationType !== undefined ? patch.quotationType : quotation.quotationType,
+        });
       }
 
       const currentTaxRate =
@@ -982,6 +1030,13 @@ export async function reviseQuotation(
         });
         coveredServiceIds = scope.coveredServiceIds;
         offerScope = scope.offerScope;
+      } else {
+        offerScope = deriveDefaultOfferScope({
+          inputOfferScope: offerScope || null,
+          coveredServiceIds,
+          items: input.items && input.items.length > 0 ? input.items : original.items,
+          quotationType: input.quotationType || original.quotationType,
+        });
       }
 
       // Transition original quotation to 'revised'

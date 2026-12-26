@@ -13,6 +13,7 @@ export function QuotationEditPage() {
   const [request, setRequest] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,18 +47,46 @@ export function QuotationEditPage() {
     };
   }, [id]);
 
-  async function handleSave(payload) {
+  async function handleSaveDraft(payload) {
     setError(null);
+    setIsSubmitting(true);
     try {
       const data = await agencyQuotationApi.update(id, payload);
       const quotation = data.quotation ?? data;
-      toast.success('Quotation updated successfully.');
       navigate(`/quotations/${quotation.id ?? id}`);
     } catch (e) {
       const msg = e?.message ?? 'Failed to save quotation.';
       setError(msg);
-      toast.error(msg);
       throw e;
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleSubmitQuotation(payload) {
+    setError(null);
+    setIsSubmitting(true);
+    let updatedQuotation = null;
+    try {
+      const data = await agencyQuotationApi.update(id, payload);
+      updatedQuotation = data.quotation ?? data;
+      const targetId = updatedQuotation.id ?? id;
+      const submittedData = await agencyQuotationApi.submit(targetId);
+      const submitted = submittedData?.quotation ?? submittedData ?? updatedQuotation;
+      navigate(`/quotations/${submitted.id ?? targetId}`);
+    } catch (e) {
+      const baseMsg = e?.message ?? 'Failed to submit quotation.';
+      if (updatedQuotation) {
+        const targetId = updatedQuotation.id ?? id;
+        const msg = `Draft updated (#${targetId}), but submission failed: ${baseMsg}`;
+        setError(msg);
+        navigate(`/quotations/${targetId}`);
+        throw new Error(msg);
+      }
+      setError(baseMsg);
+      throw e;
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -106,7 +135,9 @@ export function QuotationEditPage() {
           <QuotationForm
             initial={initial}
             travelRequest={request}
-            onSubmit={handleSave}
+            onSaveDraft={handleSaveDraft}
+            onSubmit={handleSubmitQuotation}
+            isSubmitting={isSubmitting}
             submitLabel="Save draft"
           />
         </div>

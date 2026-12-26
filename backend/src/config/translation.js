@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export const SUPPORTED_LANGUAGES = ['en', 'tr'];
+export const SUPPORTED_LANGUAGES = ['en', 'tr', 'hi'];
 export const DEFAULT_LANGUAGE = 'en';
 
 export function getTranslationConfig() {
@@ -38,7 +38,7 @@ export function getTranslationConfig() {
       : true;
 
   const supportedLanguages = (
-    process.env.TRANSLATION_SUPPORTED_LANGUAGES || 'en,tr'
+    process.env.TRANSLATION_SUPPORTED_LANGUAGES || 'en,tr,hi'
   )
     .split(',')
     .map((s) => s.trim().toLowerCase())

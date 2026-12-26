@@ -20,6 +20,7 @@ import {
   FiKey,
   FiLock,
   FiCalendar,
+  FiStar,
 } from 'react-icons/fi';
 import { useAuth } from '../features/auth/auth-context.js';
 import { useI18n, SUPPORTED_LOCALES } from '@troublefree/i18n';
@@ -244,6 +245,12 @@ export function AgencyAppLayout({ children, activeItem = null, unreadRequestsCou
       icon: FiBriefcase,
     },
     {
+      key: 'reviews',
+      label: t('agency.nav.reviews', 'Reviews & Ratings'),
+      path: '/reviews',
+      icon: FiStar,
+    },
+    {
       key: 'profile',
       label: t('agency.nav.profile', 'Agency Profile'),
       path: '/profile',
@@ -428,7 +435,7 @@ export function AgencyAppLayout({ children, activeItem = null, unreadRequestsCou
 
             <div className="agency-sidebar-nav-section" style={{ marginTop: '1.25rem' }}>
               {!sidebarCollapsed && <span className="agency-sidebar-nav-heading">OPERATIONS</span>}
-              {navItems.slice(1, 6).map((item) => {
+              {navItems.slice(1, 7).map((item) => {
                 const Icon = item.icon;
                 const active = isNavActive(item);
                 return (
@@ -452,14 +459,14 @@ export function AgencyAppLayout({ children, activeItem = null, unreadRequestsCou
             <div className="agency-sidebar-nav-section" style={{ marginTop: '1.25rem' }}>
               {!sidebarCollapsed && <span className="agency-sidebar-nav-heading">ACCOUNT</span>}
               <Link
-                to={navItems[6].path}
-                className={`agency-nav-item ${isNavActive(navItems[6]) ? 'active' : ''}`}
-                aria-current={isNavActive(navItems[6]) ? 'page' : undefined}
-                title={sidebarCollapsed ? navItems[6].label : undefined}
+                to={navItems[7].path}
+                className={`agency-nav-item ${isNavActive(navItems[7]) ? 'active' : ''}`}
+                aria-current={isNavActive(navItems[7]) ? 'page' : undefined}
+                title={sidebarCollapsed ? navItems[7].label : undefined}
               >
                 <div className="agency-nav-item-content">
                   <FiUser className="agency-nav-item-icon" />
-                  {!sidebarCollapsed && <span>{navItems[6].label}</span>}
+                  {!sidebarCollapsed && <span>{navItems[7].label}</span>}
                 </div>
               </Link>
             </div>

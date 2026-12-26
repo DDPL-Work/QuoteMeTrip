@@ -208,6 +208,35 @@ describe('quotation form', () => {
     expect(payload).not.toHaveProperty('totalAmount');
     await waitFor(() => expect(screen.getByText('Quotation #5 (draft)')).toBeInTheDocument());
   });
+
+  test('Submit Quotation to Traveller creates and immediately submits the quotation in one click', async () => {
+    const user = userEvent.setup({ delay: null });
+    authOk();
+    agencyQuotationApi.createForRequest.mockResolvedValue({
+      quotation: { id: 9, status: 'draft', totalAmount: 230, currency: 'USD' },
+    });
+    agencyQuotationApi.submit.mockResolvedValue({
+      quotation: { id: 9, status: 'submitted', totalAmount: 230, currency: 'USD' },
+    });
+    render(
+      <MemoryRouter initialEntries={['/requests/11/quotations/new']}>
+        <AuthProvider role="agency">
+          <Routes>
+            <Route path="/requests/:id/quotations/new" element={<CreateQuotationPage />} />
+            <Route path="/quotations/:id" element={<p>Quotation #9 (submitted)</p>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await user.selectOptions(screen.getByLabelText('Quotation type'), 'hotel_only');
+    await user.clear(screen.getByLabelText('Item 1 title'));
+    await user.type(screen.getByLabelText('Item 1 title'), 'Cappadocia Stay');
+    await user.click(screen.getByRole('button', { name: /10\. Preview & Finalize/i }));
+    await user.click(screen.getByRole('button', { name: /Submit Quotation to Traveller/i }));
+    await waitFor(() => expect(agencyQuotationApi.createForRequest).toHaveBeenCalledOnce());
+    await waitFor(() => expect(agencyQuotationApi.submit).toHaveBeenCalledWith(9));
+    await waitFor(() => expect(screen.getByText('Quotation #9 (submitted)')).toBeInTheDocument());
+  });
 });
 
 describe('quotation lifecycle', () => {

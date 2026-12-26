@@ -648,18 +648,63 @@ body {
 
 /* Chat Workspace Responsive Styling */
 @media (max-width: 767px) {
+  .tf-portal-main {
+    padding: 16px 12px calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .tf-portal-main.is-messaging-page {
+    padding: 8px 8px calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
   .qmt-chat-workspace-container {
     flex-direction: column !important;
-    height: calc(100vh - 120px) !important;
+    height: calc(100dvh - 144px - env(safe-area-inset-bottom, 0px)) !important;
+    max-height: calc(100dvh - 140px - env(safe-area-inset-bottom, 0px)) !important;
+    min-height: 0 !important;
+    margin-bottom: 0 !important;
     border-radius: 12px !important;
   }
+
   .qmt-chat-sidebar-mobile-hidden {
     display: none !important;
   }
+
   .qmt-chat-mobile-back {
     display: inline-flex !important;
   }
+
   .qmt-chat-sidebar {
     width: 100% !important;
+  }
+
+  /* Public Traveller listing pages: clean 2-column mobile grid */
+  .tf-grid-3,
+  .tf-grid-4,
+  .tf-destinations-grid,
+  .tf-services-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+
+  .tf-filter-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .tf-filter-bar select,
+  .tf-filter-bar input {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}
+
+@media (max-width: 359px) {
+  .tf-grid-3,
+  .tf-grid-4,
+  .tf-destinations-grid,
+  .tf-services-grid {
+    grid-template-columns: 1fr !important;
   }
 }

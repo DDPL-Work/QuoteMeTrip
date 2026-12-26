@@ -81,38 +81,110 @@ export function DestinationsPage() {
         )}
       />
 
-      {/* Featured Country Hub Banner */}
+      {/* Featured Country Hub Banner — MMT-inspired rich emerald showcase */}
       <div
-        className="tf-card"
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: '1rem',
-          padding: '1.25rem 1.75rem',
-          marginBottom: '2rem',
-          background: 'linear-gradient(135deg, rgba(20, 125, 51, 0.08), rgba(245, 197, 24, 0.12))',
-          border: '1px solid rgba(20, 125, 51, 0.2)',
+          padding: '1.35rem 1.5rem',
+          marginBottom: '1.5rem',
+          borderRadius: '18px',
+          background: 'linear-gradient(135deg, #093d20 0%, #0f6234 65%, #168044 100%)',
+          color: '#ffffff',
+          boxShadow: '0 14px 32px -18px rgba(12, 78, 40, 0.55)',
+          position: 'relative',
+          overflow: 'hidden',
         }}
       >
-        <div>
-          <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--tf-primary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+        <div style={{ maxWidth: '580px', minWidth: 0 }}>
+          <span
+            style={{
+              display: 'inline-block',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              color: '#ffdfb8',
+              background: 'rgba(252, 124, 0, 0.24)',
+              border: '1px solid rgba(255, 179, 102, 0.5)',
+              padding: '3px 10px',
+              borderRadius: '999px',
+              textTransform: 'uppercase',
+              letterSpacing: '0.07em',
+              marginBottom: '0.5rem',
+            }}
+          >
             {t('destinations.featuredRegion', 'Featured Region')}
           </span>
-          <h3 style={{ margin: '0.2rem 0', fontSize: '1.25rem' }}>
+          <h3 style={{ margin: '0 0 0.25rem', fontSize: 'clamp(1.15rem, 2.5vw, 1.4rem)', color: '#ffffff', fontWeight: 800 }}>
             {t('destinations.turkeyGuide', 'Turkey (Türkiye) Country Guide')}
           </h3>
-          <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--tf-text-muted)' }}>
+          <p style={{ margin: 0, fontSize: '0.9rem', color: 'rgba(236, 253, 245, 0.9)', lineHeight: 1.45 }}>
             {t(
               'destinations.turkeyGuideDesc',
               'View national travel essentials, popular holiday circuits, and regional services.',
             )}
           </p>
         </div>
-        <Link to="/destinations/turkey" className="tf-btn tf-btn-primary tf-btn-sm">
+        <Link
+          to="/destinations/turkey"
+          className="tf-btn"
+          style={{
+            background: 'linear-gradient(135deg, #ff8f1f 0%, #e06d00 100%)',
+            color: '#ffffff',
+            fontWeight: 700,
+            padding: '0.65rem 1.2rem',
+            borderRadius: '10px',
+            boxShadow: '0 8px 20px -8px rgba(252, 124, 0, 0.65)',
+            whiteSpace: 'nowrap',
+            textDecoration: 'none',
+          }}
+        >
           {t('destinations.exploreTurkey', 'Explore Turkey Hub →')}
         </Link>
+      </div>
+
+      {/* Quick Region Filter Pill Rail */}
+      <div
+        className="qmt-scroll-rail"
+        role="tablist"
+        aria-label="Filter destinations by region"
+        style={{ marginBottom: '1.1rem', paddingBottom: '4px' }}
+      >
+        {[
+          { key: 'all', label: t('destinations.allRegions', 'All Regions') },
+          { key: 'marmara', label: t('destinations.region.marmara', 'Marmara') },
+          { key: 'central anatolia', label: t('destinations.region.centralAnatolia', 'Central Anatolia') },
+          { key: 'mediterranean', label: t('destinations.region.mediterranean', 'Mediterranean') },
+          { key: 'aegean', label: t('destinations.region.aegean', 'Aegean') },
+          { key: 'black sea', label: t('destinations.region.blackSea', 'Black Sea') },
+        ].map((item) => {
+          const active = region === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setRegion(item.key)}
+              style={{
+                flex: '0 0 auto',
+                padding: '0.48rem 0.95rem',
+                borderRadius: '999px',
+                border: active ? '1.5px solid #147d33' : '1px solid #d5e0d9',
+                background: active ? '#e5f2ea' : '#ffffff',
+                color: active ? '#0c4e28' : '#334155',
+                fontWeight: active ? 700 : 600,
+                fontSize: '0.84rem',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {item.label}
+            </button>
+          );
+        })}
       </div>
 
       <div className="tf-filter-bar">
@@ -144,9 +216,15 @@ export function DestinationsPage() {
       </div>
 
       {loading && (
-        <p style={{ textAlign: 'center', padding: '3rem 0' }}>
-          {t('common.loading', 'Loading...')}
-        </p>
+        <div className="tf-grid-3" aria-label="Loading destinations">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <div
+              key={n}
+              className="tf-portal-skeleton"
+              style={{ height: '240px', borderRadius: '16px' }}
+            />
+          ))}
+        </div>
       )}
 
       {error && (

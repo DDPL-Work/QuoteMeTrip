@@ -166,16 +166,32 @@ export function DashboardPage() {
         </div>
       ) : (
         <>
-          {/* Welcome Banner */}
-          <section className="agency-dashboard-header">
-            <div className="agency-welcome-banner">
-              <h1 className="agency-welcome-title">
-                {greetingText}, {agencyName}
-              </h1>
-              <p className="agency-welcome-subtitle">
-                Manage your incoming travel requests, review client opportunities, and process
-                quotations.
-              </p>
+          {/* Cinematic Agency Command Centre Hero */}
+          <section className="qmt-agency-hero" aria-label="Agency welcome hero">
+            <div className="qmt-agency-hero-scrim" aria-hidden="true" />
+            <div className="qmt-agency-hero-body">
+              <div style={{ minWidth: 0, flex: '1 1 300px' }}>
+                <span className="qmt-agency-eyebrow">
+                  <FiCheckCircle size={12} /> Verified Partner Command Centre
+                </span>
+                <h1 className="agency-welcome-title" style={{ color: '#FFFFFF', margin: 0, fontSize: 'clamp(1.45rem, 3vw, 2.1rem)', fontWeight: 800 }}>
+                  {greetingText}, {agencyName}
+                </h1>
+                <p className="agency-welcome-subtitle" style={{ color: 'rgba(236,253,245,0.9)', margin: '0.45rem 0 0', maxWidth: '560px', fontSize: '0.94rem' }}>
+                  Manage your incoming travel requests, craft winning quotations, communicate with travellers, and track active bookings.
+                </p>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
+                <Link to="/requests" className="qmt-agency-btn-orange">
+                  <FiInbox size={15} /> View Requests ({counts.inbox})
+                </Link>
+                <Link to="/quotations" className="qmt-agency-btn-glass">
+                  <FiFileText size={15} /> My Quotations
+                </Link>
+                <Link to="/bookings" className="qmt-agency-btn-glass">
+                  <FiBriefcase size={15} /> Bookings
+                </Link>
+              </div>
             </div>
           </section>
 

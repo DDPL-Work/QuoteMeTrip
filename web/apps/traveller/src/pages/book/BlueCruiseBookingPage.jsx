@@ -4,6 +4,7 @@ import { BlueCruisePanel } from '../../features/booking/components/BlueCruisePan
 import { CommonDetailsSection } from '../../features/booking/components/CommonDetailsSection.jsx';
 import { ContactSection } from '../../features/booking/components/ContactSection.jsx';
 import { BookingReviewSection } from '../../features/booking/components/BookingReviewSection.jsx';
+import { BookingWizard } from '../../features/booking/components/BookingWizard.jsx';
 import { useBookingRequest } from '../../features/booking/BookingRequestContext.jsx';
 
 export function BlueCruiseBookingPage() {
@@ -13,6 +14,33 @@ export function BlueCruiseBookingPage() {
     setServices(['blue_cruise']);
   }, [setServices]);
 
+  const steps = [
+    {
+      id: 'overview',
+      title: 'Trip Overview',
+      shortTitle: 'Trip',
+      content: <CommonDetailsSection showDestinations={true} />,
+    },
+    {
+      id: 'preferences',
+      title: 'Cruise Preferences',
+      shortTitle: 'Cruise',
+      content: <BlueCruisePanel />,
+    },
+    {
+      id: 'contact',
+      title: 'Contact Details',
+      shortTitle: 'Contact',
+      content: <ContactSection />,
+    },
+    {
+      id: 'review',
+      title: 'Review & Submit',
+      shortTitle: 'Review',
+      content: <BookingReviewSection singleServiceCode="blue_cruise" />,
+    },
+  ];
+
   return (
     <BookingPageLayout
       title="Blue Cruise Charter Quote Request"
@@ -21,10 +49,7 @@ export function BlueCruiseBookingPage() {
       badgeColor="#0284C7"
     >
       <form onSubmit={(e) => e.preventDefault()}>
-        <BlueCruisePanel />
-        <CommonDetailsSection showDestinations={true} />
-        <ContactSection />
-        <BookingReviewSection singleServiceCode="blue_cruise" />
+        <BookingWizard steps={steps} accentColor="#0284C7" />
       </form>
     </BookingPageLayout>
   );

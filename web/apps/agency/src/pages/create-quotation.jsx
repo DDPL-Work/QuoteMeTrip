@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { FiArrowLeft, FiAlertCircle } from 'react-icons/fi';
-import { toast } from '@troublefree/ui';
 import { AgencyAppLayout } from '../layouts/AgencyAppLayout.jsx';
 import { agencyQuotationApi, agencyRequestApi } from '../lib/api.js';
 import { QuotationForm } from '../components/QuotationForm.jsx';
@@ -11,6 +10,7 @@ export function CreateQuotationPage() {
   const navigate = useNavigate();
   const [request, setRequest] = useState(null);
   const [error, setError] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -27,18 +27,44 @@ export function CreateQuotationPage() {
     };
   }, [id]);
 
-  async function handleSave(payload) {
+  async function handleSaveDraft(payload) {
     setError(null);
+    setIsSubmitting(true);
     try {
       const data = await agencyQuotationApi.createForRequest(id, payload);
       const quotation = data.quotation ?? data;
-      toast.success('Quotation draft saved successfully.');
       navigate(`/quotations/${quotation.id}`);
     } catch (e) {
       const msg = e?.message ?? 'Failed to save quotation.';
       setError(msg);
-      toast.error(msg);
       throw e;
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleSubmitQuotation(payload) {
+    setError(null);
+    setIsSubmitting(true);
+    let createdQuotation = null;
+    try {
+      const data = await agencyQuotationApi.createForRequest(id, payload);
+      createdQuotation = data.quotation ?? data;
+      const submittedData = await agencyQuotationApi.submit(createdQuotation.id);
+      const submitted = submittedData?.quotation ?? submittedData ?? createdQuotation;
+      navigate(`/quotations/${submitted.id ?? createdQuotation.id}`);
+    } catch (e) {
+      const baseMsg = e?.message ?? 'Failed to submit quotation.';
+      if (createdQuotation?.id) {
+        const msg = `Draft saved (#${createdQuotation.id}), but submission failed: ${baseMsg}`;
+        setError(msg);
+        navigate(`/quotations/${createdQuotation.id}`);
+        throw new Error(msg);
+      }
+      setError(baseMsg);
+      throw e;
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -82,7 +108,13 @@ export function CreateQuotationPage() {
       )}
 
       <div className="agency-card">
-        <QuotationForm travelRequest={request} onSubmit={handleSave} submitLabel="Save draft" />
+        <QuotationForm
+          travelRequest={request}
+          onSaveDraft={handleSaveDraft}
+          onSubmit={handleSubmitQuotation}
+          isSubmitting={isSubmitting}
+          submitLabel="Save draft"
+        />
       </div>
     </AgencyAppLayout>
   );

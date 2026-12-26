@@ -288,6 +288,32 @@ quoteRequestPublicRoutes.get('/:referenceOrId', authenticate, async (req, res, n
   }
 });
 
+/**
+ * DELETE /api/v1/quote-requests/:referenceOrId
+ * Deletes a traveller's draft quote request or cancels a submitted one (strictly owner-scoped).
+ */
+quoteRequestPublicRoutes.delete(
+  '/:referenceOrId',
+  authenticate,
+  authorize('traveller'),
+  async (req, res, next) => {
+    try {
+      const userId = req.user.id || req.user.userId;
+      const result = await quoteRequestService.deleteOrCancelTravellerQuoteRequest(
+        req.params.referenceOrId,
+        userId,
+      );
+      res.json({
+        success: true,
+        status: 'success',
+        data: result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 // ==========================================
 // ADMIN ROUTES
 // ==========================================

@@ -889,7 +889,8 @@ export async function listPartnerBookingChangeRequests(
   const partnerItems = await models.BookingServiceItem.findAll({
     where: { bookingId: parsedBookingId, partnerId: agency.id },
   });
-  if (!booking || partnerItems.length === 0) {
+  const isPrimaryPartner = Boolean(booking) && Number(booking.partnerId) === Number(agency.id);
+  if (!booking || (!isPrimaryPartner && partnerItems.length === 0)) {
     throw new NotFoundError('Booking not found.', { code: BOOKING_ERROR_CODES.NOT_FOUND });
   }
 

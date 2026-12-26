@@ -25,9 +25,10 @@ import {
   FiImage,
   FiFile,
 } from 'react-icons/fi';
-import { adminApi, apiBaseUrl } from '../services/api.js';
+import { adminApi, apiBaseUrl, apiClient } from '../lib/api.js';
 import { StatusBadge } from '@troublefree/ui';
 import { useI18n, formatDate } from '@troublefree/i18n';
+import { AgencyLifecyclePanel } from '../components/AgencyLifecyclePanel.jsx';
 
 export function AgencyDetailPage() {
   const { t, locale } = useI18n();
@@ -42,6 +43,8 @@ export function AgencyDetailPage() {
   const [confirmActionModal, setConfirmActionModal] = useState(null); // { type, reason }
   const [rejectDocModal, setRejectDocModal] = useState(null); // { doc, note }
   const [viewDocModal, setViewDocModal] = useState(null); // doc
+  const [docBlobUrls, setDocBlobUrls] = useState({}); // { [docId]: objectUrl }
+  const [docLoadErrors, setDocLoadErrors] = useState({}); // { [docId]: message }
   const [zoomLevel, setZoomLevel] = useState(1);
   const [createMemModal, setCreateMemModal] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState('');
@@ -108,6 +111,55 @@ export function AgencyDetailPage() {
   useEffect(() => {
     loadAgencyData();
   }, [loadAgencyData]);
+
+  // Fetch private agency compliance documents with Bearer auth and expose as safe Blob URLs
+  useEffect(() => {
+    const docs = agency?.documents;
+    if (!Array.isArray(docs) || docs.length === 0) return undefined;
+
+    let cancelled = false;
+    const createdUrls = [];
+
+    docs.forEach(async (doc) => {
+      if (!doc?.id || !doc?.filePath) return;
+      const rawUrl = getDocumentUrl(doc.filePath);
+      if (!rawUrl) return;
+      if (rawUrl.startsWith('data:')) {
+        setDocBlobUrls((prev) => (prev[doc.id] ? prev : { ...prev, [doc.id]: rawUrl }));
+        return;
+      }
+
+      try {
+        const res = await apiClient.http.get(rawUrl, { responseType: 'blob' });
+        if (cancelled) return;
+        const objectUrl = URL.createObjectURL(res.data);
+        createdUrls.push(objectUrl);
+        setDocBlobUrls((prev) => ({ ...prev, [doc.id]: objectUrl }));
+        setDocLoadErrors((prev) => {
+          if (!prev[doc.id]) return prev;
+          const next = { ...prev };
+          delete next[doc.id];
+          return next;
+        });
+      } catch (err) {
+        if (cancelled) return;
+        setDocLoadErrors((prev) => ({
+          ...prev,
+          [doc.id]:
+            err?.response?.status === 404
+              ? 'File not found on server storage.'
+              : err?.response?.data?.error?.message ||
+                err?.message ||
+                'Unable to load document preview.',
+        }));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      createdUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [agency?.documents]);
 
   const handleActionConfirm = async () => {
     if (!confirmActionModal) return;
@@ -431,6 +483,8 @@ export function AgencyDetailPage() {
       )}
 
       {/* Two Column Grid: Profile Overview & Document Verification */}
+      <AgencyLifecyclePanel agency={agency} onUpdated={loadAgencyData} />
+
       <div className="admin-two-col-grid">
         {/* Profile Overview Card */}
         <div className="admin-card" style={{ marginBottom: 0 }}>
@@ -606,7 +660,8 @@ export function AgencyDetailPage() {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               {agency.documents.map((doc) => {
-                const docUrl = getDocumentUrl(doc.filePath);
+                const docUrl = docBlobUrls[doc.id] || '';
+                const docError = docLoadErrors[doc.id] || null;
                 const isImg = isImageDocument(doc);
                 const isPdf = isPdfDocument(doc);
                 const formattedSize = formatFileSize(doc.fileSize);
@@ -700,6 +755,11 @@ export function AgencyDetailPage() {
                             </span>
                           )}
                         </div>
+                        {docError && (
+                          <div style={{ color: '#DC2626', fontSize: '0.75rem', marginTop: '4px' }}>
+                            ⚠ {docError}
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -1116,7 +1176,21 @@ export function AgencyDetailPage() {
                   border: '1px solid #E2E8F0',
                 }}
               >
-                {isImageDocument(viewDocModal) ? (
+                {docLoadErrors[viewDocModal.id] ? (
+                  <div style={{ textAlign: 'center', color: '#FCA5A5', padding: '2rem' }}>
+                    <FiAlertTriangle size={40} style={{ marginBottom: '0.75rem' }} />
+                    <p style={{ margin: '0 0 0.35rem', color: '#FFFFFF', fontWeight: 600 }}>
+                      Unable to preview document
+                    </p>
+                    <p style={{ margin: 0, fontSize: '0.85rem' }}>
+                      {docLoadErrors[viewDocModal.id]}
+                    </p>
+                  </div>
+                ) : !docBlobUrls[viewDocModal.id] ? (
+                  <div style={{ textAlign: 'center', color: '#CBD5E1', padding: '2rem' }}>
+                    <p style={{ margin: 0, fontSize: '0.9rem' }}>Loading secure document preview…</p>
+                  </div>
+                ) : isImageDocument(viewDocModal) ? (
                   <div
                     style={{
                       transform: `scale(${zoomLevel})`,
@@ -1130,7 +1204,7 @@ export function AgencyDetailPage() {
                     }}
                   >
                     <img
-                      src={getDocumentUrl(viewDocModal.filePath)}
+                      src={docBlobUrls[viewDocModal.id]}
                       alt={viewDocModal.originalName || viewDocModal.documentType}
                       style={{
                         maxWidth: '100%',
@@ -1143,7 +1217,7 @@ export function AgencyDetailPage() {
                   </div>
                 ) : isPdfDocument(viewDocModal) ? (
                   <iframe
-                    src={getDocumentUrl(viewDocModal.filePath)}
+                    src={docBlobUrls[viewDocModal.id]}
                     title={viewDocModal.originalName || 'PDF Viewer'}
                     style={{
                       width: '100%',
@@ -1277,23 +1351,27 @@ export function AgencyDetailPage() {
 
             <div className="admin-modal-footer admin-doc-modal-footer">
               <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <a
-                  href={getDocumentUrl(viewDocModal.filePath)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="admin-btn admin-btn-outline"
-                  style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                >
-                  <FiExternalLink size={14} /> {t('admin.agencyDetail.openInNewTab', 'Open in New Tab')}
-                </a>
-                <a
-                  href={getDocumentUrl(viewDocModal.filePath)}
-                  download={viewDocModal.originalName || 'document'}
-                  className="admin-btn admin-btn-outline"
-                  style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                >
-                  <FiDownload size={14} /> {t('admin.agencyDetail.downloadDoc', 'Download')}
-                </a>
+                {docBlobUrls[viewDocModal.id] && (
+                  <>
+                    <a
+                      href={docBlobUrls[viewDocModal.id]}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="admin-btn admin-btn-outline"
+                      style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    >
+                      <FiExternalLink size={14} /> {t('admin.agencyDetail.openInNewTab', 'Open in New Tab')}
+                    </a>
+                    <a
+                      href={docBlobUrls[viewDocModal.id]}
+                      download={viewDocModal.originalName || 'document'}
+                      className="admin-btn admin-btn-outline"
+                      style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    >
+                      <FiDownload size={14} /> {t('admin.agencyDetail.downloadDoc', 'Download')}
+                    </a>
+                  </>
+                )}
               </div>
 
               <div style={{ display: 'flex', gap: '0.5rem' }}>

@@ -27,7 +27,7 @@ import {
   getTravelRequestDisplayName,
   formatRequestIdentifier,
 } from '@troublefree/ui';
-import { travelRequestApi, travellerQuotationApi } from '../lib/api.js';
+import { travelRequestApi, travellerQuotationApi, bookingApi } from '../lib/api.js';
 import { useAuth } from '../features/auth/auth-context.js';
 import { TravelRequestForm } from '../components/TravelRequestForm.jsx';
 import { QuotationList } from '../components/QuotationList.jsx';
@@ -212,26 +212,69 @@ export function TravelRequestDetailPage() {
             flexWrap: 'wrap',
           }}
         >
-          {quotations.map((q) => (
-            <li key={q.id}>
-              <button
-                type="button"
-                onClick={() => handleViewQuotation(q.id)}
-                style={{
-                  padding: '8px 14px',
-                  background: selectedQuotation?.id === q.id ? '#147D33' : '#E5F2EA',
-                  color: selectedQuotation?.id === q.id ? '#FFFFFF' : '#0C4E28',
-                  border: '1px solid #147D33',
-                  borderRadius: '8px',
-                  fontWeight: '600',
-                  fontSize: '13px',
-                  cursor: 'pointer',
-                }}
-              >
-                View quotation #{q.id}
-              </button>
-            </li>
-          ))}
+          {quotations.map((q) => {
+            const agencyLabel = q.agency?.agencyName || q.agency?.name || null;
+            const showAgency = quotations.length > 1 && agencyLabel;
+            return (
+              <li key={q.id} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => handleViewQuotation(q.id)}
+                  style={{
+                    padding: '8px 16px',
+                    background: selectedQuotation?.id === q.id ? '#147D33' : '#E5F2EA',
+                    color: selectedQuotation?.id === q.id ? '#FFFFFF' : '#0C4E28',
+                    border: '1px solid #147D33',
+                    borderRadius: '8px',
+                    fontWeight: '700',
+                    fontSize: '13.5px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {showAgency ? `View Quotation (${agencyLabel})` : 'View Quotation'}
+                </button>
+                {q.status === 'submitted' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const who = agencyLabel || 'this agency';
+                      if (
+                        !window.confirm(
+                          `Accept this quotation from ${who} for ${q.currency || 'USD'} ${q.totalAmount ?? q.total ?? ''}? Other submitted quotes for this request will no longer be active.`,
+                        )
+                      ) {
+                        return;
+                      }
+                      try {
+                        await travellerQuotationApi.accept(q.id);
+                        try {
+                          await bookingApi.initiateBooking({ quotationId: q.id });
+                        } catch {
+                          // Handoff can be retried from Bookings
+                        }
+                        navigate(`/quotations/${q.id}`);
+                      } catch (err) {
+                        window.alert(err?.message || 'Failed to accept quotation.');
+                      }
+                    }}
+                    style={{
+                      padding: '8px 18px',
+                      background: 'linear-gradient(135deg, #FF8F1F 0%, #FC7C00 55%, #E06D00 100%)',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      borderRadius: '8px',
+                      fontWeight: '800',
+                      fontSize: '13.5px',
+                      cursor: 'pointer',
+                      boxShadow: '0 4px 12px -4px rgba(252, 124, 0, 0.55)',
+                    }}
+                  >
+                    {showAgency ? `Accept Quote (${agencyLabel})` : 'Accept Quote'}
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
 

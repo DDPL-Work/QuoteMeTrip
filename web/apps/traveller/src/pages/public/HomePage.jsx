@@ -9,6 +9,7 @@ import { PopularRoutesSection } from '../../components/home/PopularRoutesSection
 import { HowItWorksSection } from '../../components/home/HowItWorksSection.jsx';
 import { TravelGuideSection } from '../../components/home/TravelGuideSection.jsx';
 import { FaqSection } from '../../components/home/FaqSection.jsx';
+import { PartnerInviteModal } from '../../components/home/PartnerInviteModal.jsx';
 import './HomePage.css';
 
 /**
@@ -113,6 +114,9 @@ export function PublicHomePage() {
 
       {/* 6. FAQ */}
       <FaqSection />
+
+      {/* 7. PARTNER INVITATION POPUP (Homepage only, session-capped) */}
+      <PartnerInviteModal user={user} />
     </div>
   );
 }

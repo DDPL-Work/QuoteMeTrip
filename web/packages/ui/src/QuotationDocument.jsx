@@ -487,17 +487,45 @@ export function generateQuotationDocHtml(quotation = {}) {
         <![endif]-->
         <style>
           @page {
-            size: A4;
-            margin: 1.2cm 1.2cm 1.2cm 1.2cm;
+            size: A4 portrait;
+            margin: 12mm;
             mso-page-orientation: portrait;
+          }
+          * {
+            box-sizing: border-box;
           }
           body {
             font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
             font-size: 11pt;
             color: #1e293b;
             margin: 0;
-            padding: 0;
+            padding: 16px 0;
+            background-color: #f1f5f9;
+          }
+          .a4-sheet,
+          body > div {
+            width: 210mm;
+            max-width: 210mm;
+            min-height: 297mm;
+            margin: 0 auto;
+            padding: 12mm;
             background-color: #ffffff;
+            box-shadow: 0 6px 24px rgba(15, 23, 42, 0.12);
+          }
+          @media print {
+            body {
+              background-color: #ffffff !important;
+              padding: 0 !important;
+            }
+            .a4-sheet,
+            body > div {
+              width: 100% !important;
+              max-width: 100% !important;
+              min-height: auto !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              box-shadow: none !important;
+            }
           }
           table {
             width: 100% !important;
@@ -666,7 +694,24 @@ export function downloadQuotationDoc(quotation, filename = null) {
 }
 
 /**
- * Trigger print dialog with clean document styles.
+ * Trigger browser download of standalone `.html` quotation (no print dialog).
+ */
+export function downloadQuotationHtml(quotation, filename = null) {
+  const htmlContent = generateQuotationDocHtml(quotation);
+  const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  const tripRef = quotation?.packageOverview?.tripId || `QRY-${quotation?.travelRequestId || quotation?.id || '101'}`;
+  a.download = filename || `Quotation_${tripRef}_Guest.html`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Trigger print dialog with clean document styles (retained for backward compatibility).
  */
 export function printQuotationDocument() {
   window.print();
@@ -737,22 +782,22 @@ export function QuotationDocument({
           <div style={{ fontSize: '0.85rem', color: '#475569', fontWeight: 600 }}>
             Official Guest Quotation Document (A4 Portrait Layout)
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button
               type="button"
-              onClick={onPrint || printQuotationDocument}
+              onClick={() => downloadQuotationHtml(q)}
               style={{
-                background: '#0c4e28',
+                background: 'linear-gradient(135deg, #147D43 0%, #0C4E28 100%)',
                 color: '#ffffff',
                 border: 'none',
-                borderRadius: '6px',
-                padding: '6px 14px',
+                borderRadius: '8px',
+                padding: '8px 16px',
                 fontSize: '0.85rem',
-                fontWeight: 600,
+                fontWeight: 700,
                 cursor: 'pointer',
               }}
             >
-              Print / Save PDF
+              Download Quotation
             </button>
             <button
               type="button"
@@ -760,11 +805,11 @@ export function QuotationDocument({
               style={{
                 background: '#ffffff',
                 color: '#0c4e28',
-                border: '1px solid #0c4e28',
-                borderRadius: '6px',
-                padding: '6px 14px',
+                border: '1.5px solid #0c4e28',
+                borderRadius: '8px',
+                padding: '8px 16px',
                 fontSize: '0.85rem',
-                fontWeight: 600,
+                fontWeight: 700,
                 cursor: 'pointer',
               }}
             >

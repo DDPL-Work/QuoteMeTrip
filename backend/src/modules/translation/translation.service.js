@@ -90,6 +90,21 @@ export function computeCacheKey({
 }
 
 /**
+ * Lightweight script/keyword source language detection so non-English
+ * messages (Hindi, Turkish, etc.) are never wrongly bypassed as `en -> en`.
+ */
+export function detectSourceLanguage(text) {
+  const sample = String(text || '').trim();
+  if (!sample) return 'auto';
+  if (/[\u0900-\u097F]/.test(sample)) return 'hi';
+  if (/[\u011E\u011F\u0130\u0131\u015E\u015FçÇöÖüÜ]/.test(sample)) return 'tr';
+  if (/\b(merhaba|tesekkur|lutfen|tatil|otel|fiyat|rezervasyon|tur|yardim|gunaydin)\b/i.test(sample)) {
+    return 'tr';
+  }
+  return 'auto';
+}
+
+/**
  * Cache-first translation method.
  *
  * Checks MySQL translation_cache table. On miss, coalesces concurrent requests,
@@ -107,11 +122,14 @@ export async function getOrTranslate(
   },
   { customClient = null, config = getTranslationConfig() } = {},
 ) {
-  const srcLang = (sourceLanguage || 'en').trim().toLowerCase();
+  const srcLang = (sourceLanguage || 'auto').trim().toLowerCase();
   const tgtLang = (targetLanguage || 'tr').trim().toLowerCase();
 
-  // 1. Language validation
-  if (!config.supportedLanguages.includes(srcLang) || !config.supportedLanguages.includes(tgtLang)) {
+  // 1. Language validation ('auto' delegates detection to provider)
+  if (
+    (srcLang !== 'auto' && !config.supportedLanguages.includes(srcLang)) ||
+    !config.supportedLanguages.includes(tgtLang)
+  ) {
     throw new ValidationError(
       `Unsupported translation language: ${srcLang} -> ${tgtLang}. Supported: ${config.supportedLanguages.join(', ')}`,
       { code: TRANSLATION_ERROR_CODES.INVALID_LANGUAGE },
@@ -136,8 +154,8 @@ export async function getOrTranslate(
     );
   }
 
-  // 4. Same-language optimization: return unchanged without calling DB or Google
-  if (srcLang === tgtLang) {
+  // 4. Same-language optimization: skip only when source language is explicitly known and equals target
+  if (srcLang !== 'auto' && srcLang === tgtLang) {
     return {
       text: sourceText,
       cached: false,
@@ -442,6 +460,6 @@ export async function loadAuthoritativeContent({
   return {
     sourceText,
     scope,
-    sourceLanguage: 'en', // Default canonical source language in DB
+    sourceLanguage: contentType === 'message' ? detectSourceLanguage(sourceText) : 'en',
   };
 }

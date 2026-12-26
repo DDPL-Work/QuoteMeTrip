@@ -90,12 +90,20 @@ export function useTravellerDashboard() {
   const requests = data.requests || [];
   const jobs = data.jobs || [];
 
-  // Aggregate quotations from requests (this depends on backend schema)
+  // Aggregate quotations from requests (supports embedded arrays AND backend count fields)
   let quotations = [];
+  let totalQuotationsCount = 0;
   requests.forEach((r) => {
-    if (r.Quotations && Array.isArray(r.Quotations)) {
-      quotations = quotations.concat(r.Quotations);
+    const arr = Array.isArray(r.Quotations)
+      ? r.Quotations
+      : Array.isArray(r.quotations)
+        ? r.quotations
+        : [];
+    if (arr.length > 0) {
+      quotations = quotations.concat(arr);
     }
+    const explicitCount = Number(r.quotesCount ?? r.quotationsCount ?? 0);
+    totalQuotationsCount += Math.max(arr.length, Number.isFinite(explicitCount) ? explicitCount : 0);
   });
 
   const draftRequest = requests.find((r) => r.status === 'draft');
@@ -107,6 +115,7 @@ export function useTravellerDashboard() {
       jobs,
       conversations: data.conversations || [],
       quotations,
+      totalQuotationsCount,
       draftRequest,
     },
     loading,

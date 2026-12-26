@@ -1,0 +1,420 @@
+.qmt-cinema-hero {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: #062815;
+  color: #ffffff;
+  padding: 2.75rem 0 2.25rem;
+}
+
+.qmt-cinema-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.qmt-cinema-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(
+      102deg,
+      rgba(5, 33, 17, 0.9) 0%,
+      rgba(12, 78, 40, 0.66) 44%,
+      rgba(5, 33, 17, 0.42) 100%
+    ),
+    linear-gradient(180deg, rgba(5, 33, 17, 0.35) 0%, rgba(5, 33, 17, 0.1) 50%, rgba(5, 33, 17, 0.72) 100%);
+  pointer-events: none;
+}
+
+.qmt-cinema-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.qmt-cinema-grid {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1.05fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 2rem;
+  min-height: 430px;
+}
+
+/* Left Vertical Progress Rail */
+.qmt-cinema-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  position: relative;
+}
+
+.qmt-cinema-rail::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.qmt-rail-dot {
+  position: relative;
+  z-index: 1;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.45);
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.qmt-rail-dot.is-active {
+  width: 11px;
+  height: 11px;
+  background: #fc7c00;
+  box-shadow: 0 0 0 4px rgba(252, 124, 0, 0.28);
+}
+
+.qmt-rail-count {
+  margin-top: 14px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Left Editorial Content */
+.qmt-cinema-copy {
+  min-width: 0;
+}
+
+.qmt-cinema-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(252, 124, 0, 0.2);
+  border: 1px solid rgba(255, 179, 102, 0.48);
+  color: #ffdfb8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 1rem;
+  backdrop-filter: blur(4px);
+}
+
+.qmt-cinema-title {
+  margin: 0 0 0.85rem;
+  font-size: clamp(2.3rem, 5vw, 4.1rem);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.qmt-cinema-title-italic {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 400;
+  color: #ffdfb8;
+}
+
+.qmt-cinema-lead {
+  margin: 0 0 1.5rem;
+  font-size: clamp(0.95rem, 1.35vw, 1.08rem);
+  line-height: 1.55;
+  color: rgba(236, 253, 245, 0.9);
+  max-width: 470px;
+}
+
+.qmt-cinema-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.qmt-cinema-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.82rem 1.55rem;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ff8f1f 0%, #fc7c00 50%, #e06d00 100%);
+  color: #ffffff;
+  font-size: 0.96rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 10px 26px -8px rgba(252, 124, 0, 0.65);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.qmt-cinema-cta:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -8px rgba(252, 124, 0, 0.78);
+}
+
+.qmt-cinema-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.78rem 1.25rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  backdrop-filter: blur(6px);
+  transition: background 0.2s ease;
+}
+
+.qmt-cinema-ghost:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* Right Destination Showcase Carousel */
+.qmt-cinema-showcase {
+  min-width: 0;
+}
+
+.qmt-dest-track {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding: 10px 4px 12px;
+  align-items: flex-end;
+}
+
+.qmt-dest-track::-webkit-scrollbar {
+  display: none;
+}
+
+.qmt-dest-slide {
+  position: relative;
+  flex: 0 0 210px;
+  height: 295px;
+  border-radius: 20px;
+  overflow: hidden;
+  cursor: pointer;
+  scroll-snap-align: start;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  background: #0c4e28;
+  box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.55);
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease;
+}
+
+.qmt-dest-slide.is-active {
+  flex: 0 0 232px;
+  height: 340px;
+  border-color: rgba(252, 124, 0, 0.85);
+}
+
+.qmt-dest-slide img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.5s ease;
+}
+
+.qmt-dest-slide:hover img {
+  transform: scale(1.06);
+}
+
+.qmt-dest-slide::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.06) 38%,
+    rgba(5, 33, 17, 0.88) 100%
+  );
+  pointer-events: none;
+}
+
+.qmt-dest-bookmark {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(12, 78, 40, 0.55);
+  color: #ffffff;
+  backdrop-filter: blur(6px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.qmt-dest-bookmark.is-saved {
+  background: #fc7c00;
+  border-color: #ffdfb8;
+}
+
+.qmt-dest-info {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  color: #ffffff;
+  text-align: left;
+}
+
+.qmt-dest-region {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffdfb8;
+  margin-bottom: 2px;
+}
+
+.qmt-dest-name {
+  display: block;
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+
+.qmt-dest-tagline {
+  display: block;
+  font-size: 0.78rem;
+  color: rgba(236, 253, 245, 0.88);
+  margin-top: 2px;
+}
+
+/* Carousel Bottom Controls */
+.qmt-cinema-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.65rem;
+  padding: 0 4px;
+}
+
+.qmt-cinema-nav-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.qmt-cinema-arrow {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  backdrop-filter: blur(6px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.qmt-cinema-arrow:hover {
+  background: #fc7c00;
+  border-color: #ffdfb8;
+}
+
+.qmt-cinema-counter {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Docked Hero Search Panel */
+.qmt-cinema-search-wrap {
+  margin-top: 1.65rem;
+}
+
+@media (max-width: 1023px) {
+  .qmt-cinema-grid {
+    grid-template-columns: 1fr;
+    min-height: auto;
+    gap: 1.25rem;
+  }
+
+  .qmt-cinema-rail {
+    display: none;
+  }
+
+  .qmt-dest-slide {
+    flex: 0 0 185px;
+    height: 245px;
+  }
+
+  .qmt-dest-slide.is-active {
+    flex: 0 0 205px;
+    height: 265px;
+  }
+}
+
+@media (max-width: 640px) {
+  .qmt-cinema-hero {
+    padding: 1.5rem 0 1.4rem;
+  }
+
+  .qmt-cinema-inner {
+    padding: 0 0.9rem;
+  }
+
+  .qmt-cinema-title {
+    font-size: 2.15rem;
+  }
+
+  .qmt-cinema-lead {
+    font-size: 0.88rem;
+    margin-bottom: 1.1rem;
+  }
+
+  .qmt-dest-slide {
+    flex: 0 0 160px;
+    height: 215px;
+    border-radius: 16px;
+  }
+
+  .qmt-dest-slide.is-active {
+    flex: 0 0 176px;
+    height: 230px;
+  }
+
+  .qmt-cinema-search-wrap {
+    margin-top: 1rem;
+  }
+}
