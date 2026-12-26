@@ -11,6 +11,7 @@ import {
 } from 'react-icons/fi';
 import { DestinationAutocomplete } from '../../../components/DestinationAutocomplete.jsx';
 import { CountryAutocomplete } from '../../../components/CountryAutocomplete.jsx';
+import { NumericInput } from '../../../components/NumericInput.jsx';
 import { useBookingRequest } from '../BookingRequestContext.jsx';
 import {
   ROOM_TYPE_OPTIONS,
@@ -297,17 +298,13 @@ export function HotelsPanel() {
 
           <div>
             <label style={fieldLabelStyle}>Number of Rooms *</label>
-            <input
-              type="number"
-              min="1"
-              max="20"
+            <NumericInput
+              min={1}
+              max={20}
+              defaultValue={1}
               aria-label="Number of Rooms"
               value={hotel.roomCount || 1}
-              onChange={(e) =>
-                updateServiceData('hotel_only', {
-                  roomCount: Math.max(1, parseInt(e.target.value, 10) || 1),
-                })
-              }
+              onValueChange={(val) => updateServiceData('hotel_only', { roomCount: val })}
               style={inputStyle}
             />
           </div>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { FiTruck, FiCalendar, FiClock, FiMapPin, FiUsers } from 'react-icons/fi';
+import { NumericInput } from '../../../components/NumericInput.jsx';
 import { useBookingRequest } from '../BookingRequestContext.jsx';
 
 export function VehicleDriverPanel() {
@@ -159,13 +160,13 @@ export function VehicleDriverPanel() {
 
         <div>
           <label style={fieldLabelStyle}>Luggage Pieces</label>
-          <input
-            type="number"
-            min="0"
-            max="30"
+          <NumericInput
+            min={0}
+            max={30}
+            defaultValue={0}
             aria-label="Luggage Pieces"
             value={vehicle.luggageCount !== undefined ? vehicle.luggageCount : 2}
-            onChange={(e) => updateServiceData('vehicle_driver', { luggageCount: Math.max(0, parseInt(e.target.value, 10) || 0) })}
+            onValueChange={(val) => updateServiceData('vehicle_driver', { luggageCount: val })}
             style={inputStyle}
           />
         </div>

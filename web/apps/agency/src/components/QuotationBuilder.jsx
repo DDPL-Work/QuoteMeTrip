@@ -1667,7 +1667,7 @@ export function QuotationBuilder({
                         type="number"
                         min="1"
                         value={h.rooms}
-                        onChange={(e) => updateHotel(idx, 'rooms', Number(e.target.value) || 1)}
+                        onChange={(e) => updateHotel(idx, 'rooms', e.target.value === '' ? '' : Number(e.target.value))}
                         style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
                       />
                     </div>
@@ -1679,7 +1679,7 @@ export function QuotationBuilder({
                         type="number"
                         min="1"
                         value={h.quantity}
-                        onChange={(e) => updateHotel(idx, 'quantity', Number(e.target.value) || 1)}
+                        onChange={(e) => updateHotel(idx, 'quantity', e.target.value === '' ? '' : Number(e.target.value))}
                         style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
                       />
                     </div>
@@ -1692,7 +1692,7 @@ export function QuotationBuilder({
                         min="0"
                         step="0.01"
                         value={h.unitPrice}
-                        onChange={(e) => updateHotel(idx, 'unitPrice', Number(e.target.value) || 0)}
+                        onChange={(e) => updateHotel(idx, 'unitPrice', e.target.value === '' ? '' : Number(e.target.value))}
                         style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
                       />
                     </div>
@@ -1857,7 +1857,7 @@ export function QuotationBuilder({
                         type="number"
                         min="1"
                         value={t.quantity}
-                        onChange={(e) => updateTransport(idx, 'quantity', Number(e.target.value) || 1)}
+                        onChange={(e) => updateTransport(idx, 'quantity', e.target.value === '' ? '' : Number(e.target.value))}
                         style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
                       />
                     </div>
@@ -1870,7 +1870,7 @@ export function QuotationBuilder({
                         min="0"
                         step="0.01"
                         value={t.unitPrice}
-                        onChange={(e) => updateTransport(idx, 'unitPrice', Number(e.target.value) || 0)}
+                        onChange={(e) => updateTransport(idx, 'unitPrice', e.target.value === '' ? '' : Number(e.target.value))}
                         style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
                       />
                     </div>
@@ -2028,7 +2028,7 @@ export function QuotationBuilder({
                         type="number"
                         min="1"
                         value={a.quantity}
-                        onChange={(e) => updateActivity(idx, 'quantity', Number(e.target.value) || 1)}
+                        onChange={(e) => updateActivity(idx, 'quantity', e.target.value === '' ? '' : Number(e.target.value))}
                         style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
                       />
                     </div>
@@ -2041,7 +2041,7 @@ export function QuotationBuilder({
                         min="0"
                         step="0.01"
                         value={a.unitPrice}
-                        onChange={(e) => updateActivity(idx, 'unitPrice', Number(e.target.value) || 0)}
+                        onChange={(e) => updateActivity(idx, 'unitPrice', e.target.value === '' ? '' : Number(e.target.value))}
                         style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
                       />
                     </div>
@@ -2219,7 +2219,7 @@ export function QuotationBuilder({
                         max="100"
                         step="0.1"
                         value={taxRate}
-                        onChange={(e) => setTaxRate(Number(e.target.value) || 0)}
+                        onChange={(e) => setTaxRate(e.target.value === '' ? '' : Number(e.target.value))}
                         placeholder="Tax %"
                         style={{ width: '80px', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.85rem' }}
                       />

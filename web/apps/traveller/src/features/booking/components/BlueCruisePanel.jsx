@@ -1,5 +1,6 @@
 import React from 'react';
 import { FiCompass, FiCalendar, FiClock, FiAnchor } from 'react-icons/fi';
+import { NumericInput } from '../../../components/NumericInput.jsx';
 import { useBookingRequest } from '../BookingRequestContext.jsx';
 
 export function BlueCruisePanel() {
@@ -112,14 +113,13 @@ export function BlueCruisePanel() {
             <FiClock style={{ verticalAlign: 'middle', marginRight: '4px' }} />
             Cruise Days
           </label>
-          <input
-            type="number"
-            min="1"
-            max="30"
+          <NumericInput
+            min={1}
+            max={30}
+            defaultValue={4}
             aria-label="Cruise Days"
             value={cruise.days || 4}
-            onChange={(e) => {
-              const d = Math.max(1, parseInt(e.target.value, 10) || 1);
+            onValueChange={(d) => {
               updateServiceData('blue_cruise', { days: d, nights: Math.max(0, d - 1) });
             }}
             style={inputStyle}
@@ -131,13 +131,13 @@ export function BlueCruisePanel() {
             <FiClock style={{ verticalAlign: 'middle', marginRight: '4px' }} />
             Cruise Nights
           </label>
-          <input
-            type="number"
-            min="0"
-            max="30"
+          <NumericInput
+            min={0}
+            max={30}
+            defaultValue={0}
             aria-label="Cruise Nights"
             value={cruise.nights !== undefined ? cruise.nights : 3}
-            onChange={(e) => updateServiceData('blue_cruise', { nights: Math.max(0, parseInt(e.target.value, 10) || 0) })}
+            onValueChange={(val) => updateServiceData('blue_cruise', { nights: val })}
             style={inputStyle}
           />
         </div>

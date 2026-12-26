@@ -11,6 +11,7 @@ import {
 import { DestinationAutocomplete } from '../../../components/DestinationAutocomplete.jsx';
 import { CountryAutocomplete } from '../../../components/CountryAutocomplete.jsx';
 import { DateRangePicker } from '../../../components/DateRangePicker.jsx';
+import { NumericInput } from '../../../components/NumericInput.jsx';
 import { useBookingRequest } from '../BookingRequestContext.jsx';
 
 export function CommonDetailsSection({ showDestinations = true, showDates = true }) {
@@ -215,13 +216,13 @@ export function CommonDetailsSection({ showDestinations = true, showDates = true
               <FiClock style={{ verticalAlign: 'middle', marginRight: '4px' }} />
               Total Duration (Days)
             </label>
-            <input
-              type="number"
-              min="1"
-              max="60"
+            <NumericInput
+              min={1}
+              max={60}
+              defaultValue={1}
               aria-label="Total Duration"
               value={common.totalDays}
-              onChange={(e) => updateCommon({ totalDays: Math.max(1, parseInt(e.target.value, 10) || 1) })}
+              onValueChange={(val) => updateCommon({ totalDays: val })}
               style={inputStyle}
             />
           </div>
@@ -240,26 +241,26 @@ export function CommonDetailsSection({ showDestinations = true, showDates = true
       >
         <div>
           <label style={fieldLabelStyle}>Adults (Age 18+)</label>
-          <input
-            type="number"
-            min="1"
-            max="50"
+          <NumericInput
+            min={1}
+            max={50}
+            defaultValue={1}
             aria-label="Adults Count"
             value={common.adultsCount}
-            onChange={(e) => updateCommon({ adultsCount: Math.max(1, parseInt(e.target.value, 10) || 1) })}
+            onValueChange={(val) => updateCommon({ adultsCount: val })}
             style={inputStyle}
           />
         </div>
 
         <div>
           <label style={fieldLabelStyle}>Children (Age 0-17)</label>
-          <input
-            type="number"
-            min="0"
-            max="10"
+          <NumericInput
+            min={0}
+            max={10}
+            defaultValue={0}
             aria-label="Children Count"
             value={common.childrenCount}
-            onChange={(e) => handleChildrenCountChange(parseInt(e.target.value, 10) || 0)}
+            onValueChange={(val) => handleChildrenCountChange(val)}
             style={inputStyle}
           />
         </div>
@@ -310,13 +311,13 @@ export function CommonDetailsSection({ showDestinations = true, showDates = true
             {common.childrenAges.map((age, idx) => (
               <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span style={{ fontSize: '0.8rem', color: '#64748B' }}>Child {idx + 1}:</span>
-                <input
-                  type="number"
-                  min="0"
-                  max="17"
+                <NumericInput
+                  min={0}
+                  max={17}
+                  defaultValue={0}
                   aria-label={`Child ${idx + 1} Age`}
                   value={age}
-                  onChange={(e) => handleAgeChange(idx, e.target.value)}
+                  onValueChange={(val) => handleAgeChange(idx, val)}
                   style={{
                     width: '65px',
                     padding: '0.4rem 0.5rem',
