@@ -59,15 +59,17 @@ export function GoogleLoginButton({ onError }) {
 
     const renderButtonAtWidth = () => {
       if (cancelled || !buttonRef.current || !window.google?.accounts?.id) return;
+      const container = buttonRef.current.parentElement || buttonRef.current;
       const measured =
-        buttonRef.current.getBoundingClientRect?.().width ||
+        container.clientWidth ||
+        container.getBoundingClientRect?.().width ||
         buttonRef.current.offsetWidth ||
-        buttonRef.current.parentElement?.offsetWidth ||
         0;
 
-      // Google Identity Services renderButton accepts width between 200 and 400 pixels
+      // Google Identity Services renderButton accepts width between 200 and 400 pixels.
+      // Subtract a small safety buffer so the button never clips on mobile viewports.
       const targetWidth =
-        measured > 0 ? Math.min(400, Math.max(200, Math.floor(measured))) : 300;
+        measured > 0 ? Math.min(360, Math.max(200, Math.floor(measured - 8))) : 280;
       currentWidthRef.current = targetWidth;
 
       buttonRef.current.innerHTML = '';
@@ -75,6 +77,8 @@ export function GoogleLoginButton({ onError }) {
         theme: 'outline',
         size: 'large',
         width: targetWidth,
+        text: 'signin_with',
+        shape: 'rectangular',
       });
     };
 
@@ -107,37 +111,37 @@ export function GoogleLoginButton({ onError }) {
       }
     })();
 
-    let resizeObserver;
-    if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver((entries) => {
-        for (const entry of entries) {
-          const w = Math.floor(entry.contentRect.width);
-          if (w >= 200 && Math.abs(w - currentWidthRef.current) > 10) {
-            renderButtonAtWidth();
-          }
+    let resizeTimer = null;
+    const scheduleRender = () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (cancelled || !buttonRef.current) return;
+        const container = buttonRef.current.parentElement || buttonRef.current;
+        const w =
+          container.clientWidth ||
+          container.getBoundingClientRect?.().width ||
+          0;
+        const nextWidth = w > 0 ? Math.min(360, Math.max(200, Math.floor(w - 8))) : 280;
+        if (Math.abs(nextWidth - currentWidthRef.current) > 8) {
+          renderButtonAtWidth();
         }
-      });
-      if (buttonRef.current) {
-        resizeObserver.observe(buttonRef.current);
-      }
+      }, 120);
+    };
+
+    let resizeObserver;
+    const observedTarget = buttonRef.current?.parentElement || buttonRef.current;
+    if (typeof ResizeObserver !== 'undefined' && observedTarget) {
+      resizeObserver = new ResizeObserver(scheduleRender);
+      resizeObserver.observe(observedTarget);
     }
 
-    const handleWindowResize = () => {
-      if (!buttonRef.current) return;
-      const w =
-        buttonRef.current.getBoundingClientRect?.().width ||
-        buttonRef.current.offsetWidth ||
-        0;
-      if (w >= 200 && Math.abs(w - currentWidthRef.current) > 10) {
-        renderButtonAtWidth();
-      }
-    };
-    window.addEventListener('resize', handleWindowResize);
+    window.addEventListener('resize', scheduleRender);
 
     return () => {
       cancelled = true;
+      if (resizeTimer) clearTimeout(resizeTimer);
       if (resizeObserver) resizeObserver.disconnect();
-      window.removeEventListener('resize', handleWindowResize);
+      window.removeEventListener('resize', scheduleRender);
     };
   }, [clientId, googleLogin, navigate, onError]);
 
@@ -156,7 +160,8 @@ export function GoogleLoginButton({ onError }) {
           width: '100%',
           display: 'flex',
           justifyContent: 'center',
-          overflow: 'hidden',
+          alignItems: 'center',
+          overflow: 'visible',
           minHeight: '44px',
         }}
       />
