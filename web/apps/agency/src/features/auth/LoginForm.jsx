@@ -78,12 +78,12 @@ export function LoginForm() {
             style={{
               background: 'none',
               border: 'none',
-              color: '#2563eb',
-              fontSize: '0.875rem',
-              fontWeight: 500,
+              color: '#0C4E28',
+              fontSize: '0.84rem',
+              fontWeight: 600,
               cursor: 'pointer',
               padding: 0,
-              textDecoration: 'underline',
+              textDecoration: 'none',
             }}
           >
             {t('auth.forgotPassword', 'Forgot password?')}

@@ -5,16 +5,66 @@
 // display. Application-specific forms and pages stay in each app.
 
 import { useState } from 'react';
+import './auth-premium.css';
 
 export function AuthLayout({ title, subtitle, children, brand }) {
   return (
     <main className="auth-shell">
-      <section className="auth-card" aria-label={title}>
-        {brand ? brand : null}
-        {title ? <h1>{title}</h1> : null}
-        {subtitle ? <p className="auth-subtitle">{subtitle}</p> : null}
-        {children}
-      </section>
+      <div className="auth-bg-media" aria-hidden="true" />
+      <div className="auth-bg-overlay" aria-hidden="true" />
+      <div className="auth-orb auth-orb-1" aria-hidden="true" />
+      <div className="auth-orb auth-orb-2" aria-hidden="true" />
+
+      <div className="auth-stage">
+        <aside className="auth-showcase" aria-hidden="true">
+          <div className="auth-showcase-pill">
+            <span className="auth-showcase-dot" />
+            Verified Travel Marketplace
+          </div>
+          <p className="auth-showcase-heading">
+            Curated journeys, crafted by <span>local experts</span>.
+          </p>
+          <p className="auth-showcase-copy">
+            Connect directly with verified travel agencies, compare bespoke multi-service quotes, and manage every booking in one seamless workspace.
+          </p>
+          <div className="auth-showcase-features">
+            <div className="auth-showcase-feat">
+              <span className="auth-showcase-feat-icon">✦</span>
+              <div>
+                <strong>Verified Partners</strong>
+                <span>Manually reviewed &amp; licensed agencies</span>
+              </div>
+            </div>
+            <div className="auth-showcase-feat">
+              <span className="auth-showcase-feat-icon">✦</span>
+              <div>
+                <strong>Custom Proposals</strong>
+                <span>Side-by-side itineraries &amp; pricing</span>
+              </div>
+            </div>
+            <div className="auth-showcase-feat">
+              <span className="auth-showcase-feat-icon">✦</span>
+              <div>
+                <strong>End-to-End Tracking</strong>
+                <span>From request to confirmed journey</span>
+              </div>
+            </div>
+          </div>
+          <div className="auth-showcase-destinations">
+            <span>Istanbul</span>
+            <span>Cappadocia</span>
+            <span>Bodrum</span>
+            <span>Antalya</span>
+          </div>
+        </aside>
+
+        <section className="auth-card" aria-label={title}>
+          {brand ? brand : null}
+          {title ? <h1>{title}</h1> : null}
+          {subtitle ? <p className="auth-subtitle">{subtitle}</p> : null}
+          {children}
+        </section>
+      </div>
     </main>
   );
 }
