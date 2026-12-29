@@ -10,19 +10,31 @@
 // Backend authorization remains mandatory — the role checks in the
 // router are UX only.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiClient, authApi, setUnauthorizedListener } from '../../lib/api.js';
 import { AuthContext } from './auth-context.js';
 
+const AUTH_SYNC_KEY = 'qmt_traveller_auth_sync';
+const FOCUS_REVALIDATE_THROTTLE_MS = 30 * 1000;
+
 export function AuthProvider({ role, loginPath = '/login', children }) {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const lastCheckRef = useRef(0);
   const navigate = useNavigate();
 
   const clearSession = useCallback(() => {
     apiClient.clearAccessToken();
     setUser(null);
+  }, []);
+
+  const broadcastAuthEvent = useCallback((type) => {
+    try {
+      window.localStorage.setItem(AUTH_SYNC_KEY, JSON.stringify({ type, ts: Date.now() }));
+    } catch {
+      // Ignore storage errors (private browsing, etc.)
+    }
   }, []);
 
   // Initial session recovery: refresh -> me. No persisted tokens.
@@ -33,7 +45,10 @@ export function AuthProvider({ role, loginPath = '/login', children }) {
         const refreshed = await authApi.refresh();
         apiClient.setAccessToken(refreshed.accessToken);
         const identity = await authApi.me();
-        if (!cancelled) setUser(identity.user);
+        if (!cancelled) {
+          setUser(identity.user);
+          lastCheckRef.current = Date.now();
+        }
       } catch {
         if (!cancelled) clearSession();
       } finally {
@@ -43,6 +58,58 @@ export function AuthProvider({ role, loginPath = '/login', children }) {
     return () => {
       cancelled = true;
     };
+  }, [clearSession]);
+
+  // Keep header/auth state in sync when session ends externally (timeout,
+  // password reset in another tab, or logout in another tab).
+  useEffect(() => {
+    if (!user) return undefined;
+    let cancelled = false;
+
+    const revalidate = async () => {
+      const now = Date.now();
+      if (now - lastCheckRef.current < FOCUS_REVALIDATE_THROTTLE_MS) return;
+      lastCheckRef.current = now;
+      try {
+        const identity = await authApi.me();
+        if (!cancelled && identity?.user) {
+          setUser(identity.user);
+        }
+      } catch {
+        if (!cancelled) clearSession();
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        revalidate();
+      }
+    };
+
+    window.addEventListener('focus', revalidate);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', revalidate);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [user, clearSession]);
+
+  // Cross-tab logout sync via localStorage storage event.
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key !== AUTH_SYNC_KEY || !event.newValue) return;
+      try {
+        const payload = JSON.parse(event.newValue);
+        if (payload?.type === 'logout') {
+          clearSession();
+        }
+      } catch {
+        // Ignore malformed payloads
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, [clearSession]);
 
   // Session lost mid-app (refresh failed elsewhere): clear session.
@@ -94,18 +161,20 @@ export function AuthProvider({ role, loginPath = '/login', children }) {
       await authApi.logout();
     } finally {
       clearSession();
+      broadcastAuthEvent('logout');
       navigate(loginPath, { replace: true });
     }
-  }, [clearSession, navigate, loginPath]);
+  }, [clearSession, broadcastAuthEvent, navigate, loginPath]);
 
   const logoutAll = useCallback(async () => {
     try {
       await authApi.logoutAll();
     } finally {
       clearSession();
+      broadcastAuthEvent('logout');
       navigate(loginPath, { replace: true });
     }
-  }, [clearSession, navigate, loginPath]);
+  }, [clearSession, broadcastAuthEvent, navigate, loginPath]);
 
   const refreshSession = useCallback(async () => {
     setIsLoading(true);

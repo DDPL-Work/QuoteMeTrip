@@ -110,7 +110,7 @@ export const updateProfile = asyncHandler(async (req, res) => {
 
 export const forgotPassword = asyncHandler(async (req, res) => {
   const { email } = validateForgotPasswordInput(req.body);
-  const result = await service.requestPasswordResetOtp(email, contextFrom(req));
+  const result = await service.requestPasswordResetOtp({ email }, contextFrom(req));
   return successResponse(res, { message: result.message });
 });
 

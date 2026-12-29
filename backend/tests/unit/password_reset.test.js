@@ -260,3 +260,82 @@ describe('OTP Verification & Security Invariants', () => {
     assert.strictEqual(typeof limiter, 'function');
   });
 });
+
+describe('Forgot Password Controller & Provider Safety Regressions', () => {
+  test('sendPasswordResetOtpEmail throws when email provider fails (never falsely returns success)', async () => {
+    setCustomTransporter({
+      sendMail: async () => {
+        throw new Error('Resend API 403: domain not verified');
+      },
+    });
+
+    await assert.rejects(
+      () =>
+        sendPasswordResetOtpEmail({
+          to: 'traveller@example.com',
+          name: 'Test Traveller',
+          otp: '123456',
+          expiresInMinutes: 10,
+        }),
+      /Could not deliver verification code/i,
+    );
+  });
+
+  test('auth.controller.forgotPassword passes { email } object (not bare string) to service', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync(
+      new URL('../../src/modules/auth/auth.controller.js', import.meta.url),
+      'utf8',
+    );
+    assert.match(
+      source,
+      /service\.requestPasswordResetOtp\(\s*\{\s*email\s*\}\s*,/,
+      'forgotPassword controller must pass { email } object to requestPasswordResetOtp',
+    );
+  });
+
+  test('getProvider throws in production when RESEND_API_KEY is missing or EMAIL_PROVIDER=mock', async () => {
+    const { getProvider, resetProvider } = await import(
+      '../../src/integrations/email/email.provider.js'
+    );
+    const savedNodeEnv = process.env.NODE_ENV;
+    const savedProvider = process.env.EMAIL_PROVIDER;
+    const savedResendKey = process.env.RESEND_API_KEY;
+
+    try {
+      process.env.NODE_ENV = 'production';
+      process.env.EMAIL_PROVIDER = 'resend';
+      delete process.env.RESEND_API_KEY;
+      resetProvider();
+      assert.throws(() => getProvider(), /RESEND_API_KEY is missing/i);
+
+      process.env.EMAIL_PROVIDER = 'mock';
+      resetProvider();
+      assert.throws(() => getProvider(), /forbidden in production/i);
+    } finally {
+      if (savedNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = savedNodeEnv;
+      if (savedProvider === undefined) delete process.env.EMAIL_PROVIDER;
+      else process.env.EMAIL_PROVIDER = savedProvider;
+      if (savedResendKey === undefined) delete process.env.RESEND_API_KEY;
+      else process.env.RESEND_API_KEY = savedResendKey;
+      resetProvider();
+    }
+  });
+
+  test('createMockProvider returns simulated success with mock messageId', async () => {
+    const { createMockProvider } = await import(
+      '../../src/integrations/email/email.provider.js'
+    );
+    const mock = createMockProvider();
+    const res = await mock.sendMail({
+      to: 'recipient@example.com',
+      subject: 'Password Reset Verification Code',
+      text: 'Your code',
+    });
+    assert.strictEqual(res.success, true);
+    assert.strictEqual(res.provider, 'mock');
+    assert.match(res.messageId, /^mock-/);
+    assert.strictEqual(mock.history.length, 1);
+  });
+});

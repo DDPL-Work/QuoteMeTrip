@@ -89,6 +89,7 @@ export function PasswordInput({
   autoComplete = 'current-password',
   required = true,
   disabled = false,
+  ...props
 }) {
   const [visible, setVisible] = useState(false);
   return (
@@ -101,6 +102,7 @@ export function PasswordInput({
         required={required}
         disabled={disabled}
         minLength={8}
+        {...props}
       />
       <button
         type="button"
