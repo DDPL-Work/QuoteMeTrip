@@ -162,16 +162,29 @@ export function BookingRequestProvider({ children }) {
     removedServiceIds: [],
   });
 
-  // Autofill user contact details if logged in and not already filled
+  // Autofill user contact details if logged in and not already filled.
+  // Returns `prev` unchanged when no field updates to prevent infinite render
+  // loops if a caller or test mock returns a new `user` object reference.
   useEffect(() => {
-    if (user) {
-      setCommon((prev) => ({
+    if (!user) return;
+    setCommon((prev) => {
+      const nextName = prev.contactName || user.name || '';
+      const nextEmail = prev.contactEmail || user.email || '';
+      const nextPhone = prev.contactPhone || user.phone || prev.contactPhone;
+      if (
+        nextName === prev.contactName &&
+        nextEmail === prev.contactEmail &&
+        nextPhone === prev.contactPhone
+      ) {
+        return prev;
+      }
+      return {
         ...prev,
-        contactName: prev.contactName || user.name || '',
-        contactEmail: prev.contactEmail || user.email || '',
-        contactPhone: prev.contactPhone || user.phone || prev.contactPhone,
-      }));
-    }
+        contactName: nextName,
+        contactEmail: nextEmail,
+        contactPhone: nextPhone,
+      };
+    });
   }, [user]);
 
   // Persist state to sessionStorage whenever it changes

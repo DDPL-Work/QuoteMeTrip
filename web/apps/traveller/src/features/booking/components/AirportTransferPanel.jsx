@@ -1,6 +1,30 @@
 import React from 'react';
 import { FiNavigation, FiCalendar, FiClock, FiMapPin } from 'react-icons/fi';
+import { AdaptiveSelect } from '@troublefree/ui';
 import { useBookingRequest } from '../BookingRequestContext.jsx';
+
+const AIRPORT_OPTIONS = [
+  { value: 'Istanbul Airport (IST)', label: 'Istanbul Airport (IST)', description: 'European Side · Main international hub' },
+  { value: 'Istanbul Sabiha Gokcen (SAW)', label: 'Istanbul Sabiha Gökçen (SAW)', description: 'Asian Side · International & domestic' },
+  { value: 'Antalya Airport (AYT)', label: 'Antalya Airport (AYT)', description: 'Mediterranean coast gateway' },
+  { value: 'Milas-Bodrum Airport (BJV)', label: 'Milas-Bodrum Airport (BJV)', description: 'Bodrum Peninsula & Aegean resorts' },
+  { value: 'Dalaman Airport (DLM)', label: 'Dalaman Airport (DLM)', description: 'Fethiye, Göcek & Marmaris gateway' },
+  { value: 'Nevsehir Cappadocia (NAV)', label: 'Nevşehir Cappadocia (NAV)', description: 'Closest airport to Göreme & Ürgüp' },
+  { value: 'Kayseri Cappadocia (ASR)', label: 'Kayseri Cappadocia (ASR)', description: 'Frequent daily flights to Cappadocia' },
+  { value: 'Izmir Adnan Menderes (ADB)', label: 'Izmir Adnan Menderes (ADB)', description: 'Ephesus, Çeşme & Kuşadası gateway' },
+];
+
+const TRANSFER_DIRECTION_OPTIONS = [
+  { value: 'arrival', label: 'Arrival', description: 'Airport → Hotel / Destination' },
+  { value: 'departure', label: 'Departure', description: 'Hotel → Airport' },
+  { value: 'round_trip', label: 'Round Trip', description: 'Both ways included' },
+];
+
+const TRANSFER_VEHICLE_OPTIONS = [
+  { value: 'vip_minivan', label: 'VIP Minivan (Mercedes Vito)', description: '1–6 passengers · Spacious luggage room' },
+  { value: 'sedan', label: 'Executive Sedan', description: '1–3 passengers · Business comfort' },
+  { value: 'sprinter', label: 'Mercedes Sprinter', description: '7–16 passengers · Group airport transfer' },
+];
 
 export function AirportTransferPanel() {
   const { serviceData, updateServiceData, common } = useBookingRequest();
@@ -62,35 +86,26 @@ export function AirportTransferPanel() {
       >
         <div>
           <label style={fieldLabelStyle}>Airport Hub</label>
-          <select
-            value={transfer.airportName || 'Istanbul Airport (IST)'}
+          <AdaptiveSelect
+            label="Select Airport Hub"
             aria-label="Airport Hub"
-            onChange={(e) => updateServiceData('airport_transfer', { airportName: e.target.value })}
-            style={{ ...inputStyle, cursor: 'pointer' }}
-          >
-            <option value="Istanbul Airport (IST)">Istanbul Airport (IST)</option>
-            <option value="Istanbul Sabiha Gokcen (SAW)">Istanbul Sabiha Gökçen (SAW)</option>
-            <option value="Antalya Airport (AYT)">Antalya Airport (AYT)</option>
-            <option value="Milas-Bodrum Airport (BJV)">Milas-Bodrum Airport (BJV)</option>
-            <option value="Dalaman Airport (DLM)">Dalaman Airport (DLM)</option>
-            <option value="Nevsehir Cappadocia (NAV)">Nevşehir Cappadocia (NAV)</option>
-            <option value="Kayseri Cappadocia (ASR)">Kayseri Cappadocia (ASR)</option>
-            <option value="Izmir Adnan Menderes (ADB)">Izmir Adnan Menderes (ADB)</option>
-          </select>
+            value={transfer.airportName || 'Istanbul Airport (IST)'}
+            options={AIRPORT_OPTIONS}
+            onValueChange={(val) => updateServiceData('airport_transfer', { airportName: val })}
+            style={inputStyle}
+          />
         </div>
 
         <div>
           <label style={fieldLabelStyle}>Transfer Direction</label>
-          <select
-            value={transfer.transferDirection || 'arrival'}
+          <AdaptiveSelect
+            label="Transfer Direction"
             aria-label="Transfer Direction"
-            onChange={(e) => updateServiceData('airport_transfer', { transferDirection: e.target.value })}
-            style={{ ...inputStyle, cursor: 'pointer' }}
-          >
-            <option value="arrival">Arrival (Airport → Hotel / Destination)</option>
-            <option value="departure">Departure (Hotel → Airport)</option>
-            <option value="round_trip">Round Trip (Both Ways Included)</option>
-          </select>
+            value={transfer.transferDirection || 'arrival'}
+            options={TRANSFER_DIRECTION_OPTIONS}
+            onValueChange={(val) => updateServiceData('airport_transfer', { transferDirection: val })}
+            style={inputStyle}
+          />
         </div>
 
         <div>
@@ -157,16 +172,14 @@ export function AirportTransferPanel() {
 
         <div>
           <label style={fieldLabelStyle}>Vehicle Size</label>
-          <select
-            value={transfer.vehicleSize || 'vip_minivan'}
+          <AdaptiveSelect
+            label="Select Vehicle Size"
             aria-label="Vehicle Size"
-            onChange={(e) => updateServiceData('airport_transfer', { vehicleSize: e.target.value })}
-            style={{ ...inputStyle, cursor: 'pointer' }}
-          >
-            <option value="vip_minivan">VIP Minivan (1–6 Pax, Mercedes Vito)</option>
-            <option value="sedan">Executive Sedan (1–3 Pax)</option>
-            <option value="sprinter">Mercedes Sprinter (7–16 Pax)</option>
-          </select>
+            value={transfer.vehicleSize || 'vip_minivan'}
+            options={TRANSFER_VEHICLE_OPTIONS}
+            onValueChange={(val) => updateServiceData('airport_transfer', { vehicleSize: val })}
+            style={inputStyle}
+          />
         </div>
       </div>
     </div>

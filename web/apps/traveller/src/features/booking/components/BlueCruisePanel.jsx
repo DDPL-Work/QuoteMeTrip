@@ -1,7 +1,22 @@
 import React from 'react';
 import { FiCompass, FiCalendar, FiClock, FiAnchor } from 'react-icons/fi';
+import { AdaptiveSelect } from '@troublefree/ui';
 import { NumericInput } from '../../../components/NumericInput.jsx';
 import { useBookingRequest } from '../BookingRequestContext.jsx';
+
+const CHARTER_TYPE_OPTIONS = [
+  { value: 'standard_cabin', label: 'Cabin Charter', description: 'Double or twin stateroom aboard shared gulet' },
+  { value: 'private_gulet', label: 'Private Traditional Gulet', description: 'Exclusive wooden yacht for your group' },
+  { value: 'deluxe_gulet', label: 'Deluxe / VIP Gulet', description: 'Air-conditioned luxury gulet with full crew' },
+  { value: 'custom', label: 'Custom Motor Yacht / Catamaran', description: 'Tailored yacht specifications' },
+];
+
+const CRUISE_ROUTE_OPTIONS = [
+  { value: 'Fethiye - Marmaris - Bodrum', label: 'Fethiye – Göcek – Marmaris – Bodrum', description: 'Classic Turquoise Coast voyage' },
+  { value: 'Bodrum - Gokova Bay', label: 'Bodrum – Gökova Gulf & Cleopatra Island', description: 'Secluded turquoise coves & ancient ruins' },
+  { value: 'Fethiye - Kekova - Kas', label: 'Fethiye – Ölüdeniz – Kaş – Kekova', description: 'Sunken City & Lycian coastline' },
+  { value: 'Marmaris - Datca - Symi', label: 'Marmaris – Datça Peninsula – Bozburun', description: 'Peaceful bays & peninsula cruising' },
+];
 
 export function BlueCruisePanel() {
   const { serviceData, updateServiceData, common } = useBookingRequest();
@@ -168,32 +183,26 @@ export function BlueCruisePanel() {
       >
         <div>
           <label style={fieldLabelStyle}>Charter / Cabin Type</label>
-          <select
-            value={cruise.charterType || 'standard_cabin'}
+          <AdaptiveSelect
+            label="Charter / Cabin Type"
             aria-label="Charter Type"
-            onChange={(e) => updateServiceData('blue_cruise', { charterType: e.target.value })}
-            style={{ ...inputStyle, cursor: 'pointer' }}
-          >
-            <option value="standard_cabin">Cabin Charter (Double/Twin Stateroom)</option>
-            <option value="private_gulet">Private Traditional Turkish Gulet</option>
-            <option value="deluxe_gulet">Deluxe / VIP Air-Conditioned Gulet</option>
-            <option value="custom">Custom Motor Yacht / Catamaran Specification</option>
-          </select>
+            value={cruise.charterType || 'standard_cabin'}
+            options={CHARTER_TYPE_OPTIONS}
+            onValueChange={(val) => updateServiceData('blue_cruise', { charterType: val })}
+            style={inputStyle}
+          />
         </div>
 
         <div>
           <label style={fieldLabelStyle}>Preferred Coastal Route</label>
-          <select
-            value={cruise.routePref || 'Fethiye - Marmaris - Bodrum'}
+          <AdaptiveSelect
+            label="Preferred Coastal Route"
             aria-label="Route Preference"
-            onChange={(e) => updateServiceData('blue_cruise', { routePref: e.target.value })}
-            style={{ ...inputStyle, cursor: 'pointer' }}
-          >
-            <option value="Fethiye - Marmaris - Bodrum">Fethiye – Göcek – Marmaris – Bodrum</option>
-            <option value="Bodrum - Gokova Bay">Bodrum – Gökova Gulf & Cleopatra Island</option>
-            <option value="Fethiye - Kekova - Kas">Fethiye – Ölüdeniz – Kaş – Kekova Sunken City</option>
-            <option value="Marmaris - Datca - Symi">Marmaris – Datça Peninsula – Bozburun</option>
-          </select>
+            value={cruise.routePref || 'Fethiye - Marmaris - Bodrum'}
+            options={CRUISE_ROUTE_OPTIONS}
+            onValueChange={(val) => updateServiceData('blue_cruise', { routePref: val })}
+            style={inputStyle}
+          />
         </div>
       </div>
 

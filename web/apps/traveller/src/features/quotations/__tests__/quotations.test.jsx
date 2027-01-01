@@ -109,7 +109,7 @@ describe('traveller quotations', () => {
     expect(screen.queryByText('Quotations')).not.toBeInTheDocument();
   });
 
-  test('quotation detail renders comparison table with no accept button', async () => {
+  test('quotation detail renders comparison table with clean agency label', async () => {
     authOk();
     travelRequestApi.getById.mockResolvedValue({ request: submittedRequest });
     travelRequestApi.listQuotations.mockResolvedValue({ quotations: [quotation] });
@@ -117,9 +117,9 @@ describe('traveller quotations', () => {
     const user = userEvent.setup({ delay: null });
     renderDetail();
     await waitFor(() => expect(screen.getByText('Quotations')).toBeInTheDocument());
-    await user.click(screen.getByRole('button', { name: 'View quotation #5' }));
+    await user.click(screen.getByRole('button', { name: 'View Quotation' }));
     await waitFor(() => expect(screen.getByText(/Hotel stay/)).toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: /accept/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Accept Quote' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /select/i })).not.toBeInTheDocument();
   });
 

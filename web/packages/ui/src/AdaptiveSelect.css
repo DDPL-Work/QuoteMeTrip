@@ -1,0 +1,251 @@
+/* QuoteMeTrip — AdaptiveSelect Mobile Bottom Sheet */
+
+.qmt-adaptive-trigger {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background-color: #f8fafc;
+  color: #0f172a;
+  font-size: 0.94rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.qmt-adaptive-trigger:focus-visible {
+  outline: none;
+  border-color: #0c4e28;
+  box-shadow: 0 0 0 3px rgba(12, 78, 40, 0.14);
+}
+
+.qmt-adaptive-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.qmt-adaptive-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.qmt-adaptive-placeholder {
+  color: #64748b;
+  flex: 1;
+}
+
+.qmt-adaptive-chevron {
+  color: #0c4e28;
+  flex-shrink: 0;
+}
+
+.qmt-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  background: rgba(7, 43, 22, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: qmtSheetFadeIn 0.18s ease-out both;
+}
+
+.qmt-sheet-panel {
+  width: 100%;
+  max-width: 540px;
+  max-height: 82vh;
+  background: #ffffff;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  animation: qmtSheetSlideUp 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.qmt-sheet-handle {
+  width: 42px;
+  height: 4px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  margin: 10px auto 4px;
+  flex-shrink: 0;
+}
+
+.qmt-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem 0.9rem;
+  border-bottom: 1px solid #e5e7e1;
+}
+
+.qmt-sheet-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0c4e28;
+}
+
+.qmt-sheet-close {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.qmt-sheet-search-wrap {
+  position: relative;
+  padding: 0.75rem 1.25rem 0.35rem;
+}
+
+.qmt-sheet-search-icon {
+  position: absolute;
+  left: 2rem;
+  top: 50%;
+  transform: translateY(-25%);
+  color: #64748b;
+  pointer-events: none;
+}
+
+.qmt-sheet-search {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.6rem 0.85rem 0.6rem 2.35rem;
+  border-radius: 12px;
+  border: 1.5px solid #d9e2dc;
+  background: #fffbf3;
+  color: #13291c;
+  font-size: 0.94rem;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.qmt-sheet-search:focus {
+  border-color: #147d33;
+  background: #ffffff;
+}
+
+.qmt-sheet-list {
+  overflow-y: auto;
+  padding: 0.6rem 1rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.qmt-sheet-option {
+  width: 100%;
+  min-height: 52px;
+  padding: 0.75rem 0.95rem;
+  border-radius: 14px;
+  border: 1.5px solid #e8ece9;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.qmt-sheet-option.is-selected {
+  background: #eaf5ed;
+  border-color: #0c4e28;
+}
+
+.qmt-sheet-option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.qmt-sheet-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.qmt-sheet-option-label {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #173526;
+}
+
+.qmt-sheet-option.is-selected .qmt-sheet-option-label {
+  color: #0c4e28;
+}
+
+.qmt-sheet-option-desc {
+  font-size: 0.79rem;
+  color: #64748b;
+  line-height: 1.35;
+}
+
+.qmt-sheet-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: #ffffff;
+  color: #ffffff;
+}
+
+.qmt-sheet-check.is-selected {
+  background: #0c4e28;
+  border-color: #0c4e28;
+}
+
+.qmt-sheet-empty {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+@keyframes qmtSheetFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes qmtSheetSlideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qmt-sheet-backdrop,
+  .qmt-sheet-panel {
+    animation: none !important;
+  }
+}

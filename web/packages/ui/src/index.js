@@ -56,6 +56,7 @@ export {
   formatDayNumber,
 } from './QuotationDocument.jsx';
 export { ToastProvider, useToast, toast } from './Toast.jsx';
+export { AdaptiveSelect } from './AdaptiveSelect.jsx';
 export { AnnouncementDetailModal } from './AnnouncementDetailModal.jsx';
 export { ForgotPasswordModal } from './ForgotPasswordModal.jsx';
 export { EmailVerificationModal } from './EmailVerificationModal.jsx';

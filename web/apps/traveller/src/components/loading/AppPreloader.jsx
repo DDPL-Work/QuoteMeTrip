@@ -59,10 +59,10 @@ export function AppPreloader({
     if (!isLoading) {
       return checkReady();
     } else {
-      // Safety timeout fallback if app boot stalls (5000ms max)
+      // Safety timeout fallback if app boot stalls (1500ms max)
       const safetyTimer = setTimeout(() => {
         checkReady();
-      }, 5000);
+      }, 1500);
       return () => clearTimeout(safetyTimer);
     }
   }, [isLoading, minDuration, isTestEnv, onComplete]);

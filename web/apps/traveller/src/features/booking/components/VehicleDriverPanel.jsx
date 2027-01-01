@@ -1,7 +1,24 @@
 import React from 'react';
 import { FiTruck, FiCalendar, FiClock, FiMapPin, FiUsers } from 'react-icons/fi';
+import { AdaptiveSelect } from '@troublefree/ui';
 import { NumericInput } from '../../../components/NumericInput.jsx';
 import { useBookingRequest } from '../BookingRequestContext.jsx';
+
+const VEHICLE_TYPE_OPTIONS = [
+  { value: 'vip_minivan', label: 'Mercedes-Benz Vito VIP', description: 'Up to 6 passengers · Luxury private van' },
+  { value: 'executive_sedan', label: 'Executive Sedan', description: 'Up to 3 passengers · Mercedes E-Class / Audi A6' },
+  { value: 'luxury_sedan', label: 'Luxury S-Class / BMW 7', description: 'Up to 3 passengers · VIP chauffeur class' },
+  { value: 'minibus', label: 'Mercedes-Benz Sprinter Minibus', description: 'Up to 16 passengers · Spacious group transfer' },
+  { value: 'midibus', label: 'Midibus Coach', description: '27–31 passengers · Full tour group coach' },
+];
+
+const DURATION_OPTIONS = [
+  { value: 4, label: 'Half-Day Disposal (4 Hours)', description: 'Quick city transfers & short sightseeing' },
+  { value: 8, label: 'Full-Day City Disposal (8 Hours)', description: 'Includes up to 100 km city driving' },
+  { value: 10, label: 'Extended City & Outskirts (10 Hours)', description: 'Full sightseeing plus nearby highlights' },
+  { value: 12, label: 'Intercity Regional Tour (12 Hours)', description: 'Long-distance day trip with private driver' },
+  { value: 24, label: 'Multi-Day Continuous Chauffeur', description: 'Dedicated driver throughout your itinerary' },
+];
 
 export function VehicleDriverPanel() {
   const { serviceData, updateServiceData, common } = useBookingRequest();
@@ -63,18 +80,14 @@ export function VehicleDriverPanel() {
       >
         <div>
           <label style={fieldLabelStyle}>Vehicle Class & Capacity</label>
-          <select
-            value={vehicle.vehicleType || 'vip_minivan'}
+          <AdaptiveSelect
+            label="Vehicle Class & Capacity"
             aria-label="Vehicle Type"
-            onChange={(e) => updateServiceData('vehicle_driver', { vehicleType: e.target.value })}
-            style={{ ...inputStyle, cursor: 'pointer' }}
-          >
-            <option value="vip_minivan">Mercedes-Benz Vito VIP (Up to 6 Passengers)</option>
-            <option value="executive_sedan">Executive Sedan (Mercedes E-Class / Audi A6, 3 Pax)</option>
-            <option value="luxury_sedan">Luxury S-Class / BMW 7 (VIP Chauffeur, 3 Pax)</option>
-            <option value="minibus">Mercedes-Benz Sprinter Minibus (Up to 16 Passengers)</option>
-            <option value="midibus">Midibus Coach (27–31 Passengers)</option>
-          </select>
+            value={vehicle.vehicleType || 'vip_minivan'}
+            options={VEHICLE_TYPE_OPTIONS}
+            onValueChange={(val) => updateServiceData('vehicle_driver', { vehicleType: val })}
+            style={inputStyle}
+          />
         </div>
 
         <div>
@@ -96,18 +109,14 @@ export function VehicleDriverPanel() {
             <FiClock style={{ verticalAlign: 'middle', marginRight: '4px' }} />
             Service Duration (Hours / Day)
           </label>
-          <select
-            value={vehicle.durationHours || 8}
+          <AdaptiveSelect
+            label="Service Duration"
             aria-label="Duration Hours"
-            onChange={(e) => updateServiceData('vehicle_driver', { durationHours: Number(e.target.value) })}
-            style={{ ...inputStyle, cursor: 'pointer' }}
-          >
-            <option value={4}>Half-Day Disposal (4 Hours)</option>
-            <option value={8}>Full-Day City Disposal (8 Hours / 100 km)</option>
-            <option value={10}>Extended City & Outskirts (10 Hours)</option>
-            <option value={12}>Intercity Regional Tour (12 Hours)</option>
-            <option value={24}>Multi-Day Continuous Chauffeur Service</option>
-          </select>
+            value={vehicle.durationHours || 8}
+            options={DURATION_OPTIONS}
+            onValueChange={(val) => updateServiceData('vehicle_driver', { durationHours: Number(val) })}
+            style={inputStyle}
+          />
         </div>
 
         <div>

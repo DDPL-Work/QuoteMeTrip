@@ -1,16 +1,39 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/auth-context.js';
 import { useOptionalBookingRequest } from '../../features/booking/BookingRequestContext.jsx';
 import { serializeSearchToQuery } from '../../features/trip/search-trip-mapping.js';
 import { HomeHero } from '../../components/home/HomeHero.jsx';
 import { HeroTrustStrip } from '../../components/home/HeroTrustStrip.jsx';
-import { PopularRoutesSection } from '../../components/home/PopularRoutesSection.jsx';
-import { HowItWorksSection } from '../../components/home/HowItWorksSection.jsx';
-import { TravelGuideSection } from '../../components/home/TravelGuideSection.jsx';
-import { FaqSection } from '../../components/home/FaqSection.jsx';
-import { PartnerInviteModal } from '../../components/home/PartnerInviteModal.jsx';
+import { ChunkErrorBoundary } from '../../components/ChunkErrorBoundary.jsx';
 import './HomePage.css';
+
+// Lazy-load below-the-fold homepage sections so hero paints immediately
+const PopularRoutesSection = lazy(() =>
+  import('../../components/home/PopularRoutesSection.jsx').then((m) => ({
+    default: m.PopularRoutesSection,
+  })),
+);
+const HowItWorksSection = lazy(() =>
+  import('../../components/home/HowItWorksSection.jsx').then((m) => ({
+    default: m.HowItWorksSection,
+  })),
+);
+const TravelGuideSection = lazy(() =>
+  import('../../components/home/TravelGuideSection.jsx').then((m) => ({
+    default: m.TravelGuideSection,
+  })),
+);
+const FaqSection = lazy(() =>
+  import('../../components/home/FaqSection.jsx').then((m) => ({
+    default: m.FaqSection,
+  })),
+);
+const PartnerInviteModal = lazy(() =>
+  import('../../components/home/PartnerInviteModal.jsx').then((m) => ({
+    default: m.PartnerInviteModal,
+  })),
+);
 
 /**
  * PublicHomePage Component
@@ -103,20 +126,25 @@ export function PublicHomePage() {
       {/* 2. TRUST SECTION */}
       <HeroTrustStrip />
 
-      {/* 3. POPULAR ROUTES */}
-      <PopularRoutesSection />
+      {/* 3–7. BELOW-THE-FOLD SECTIONS (lazy-loaded with chunk error recovery) */}
+      <ChunkErrorBoundary compact>
+        <Suspense fallback={null}>
+          {/* 3. POPULAR ROUTES */}
+          <PopularRoutesSection />
 
-      {/* 4. HOW IT WORKS */}
-      <HowItWorksSection />
+          {/* 4. HOW IT WORKS */}
+          <HowItWorksSection />
 
-      {/* 5. TRAVEL GUIDE & AGENCIES */}
-      <TravelGuideSection />
+          {/* 5. TRAVEL GUIDE & AGENCIES */}
+          <TravelGuideSection />
 
-      {/* 6. FAQ */}
-      <FaqSection />
+          {/* 6. FAQ */}
+          <FaqSection />
 
-      {/* 7. PARTNER INVITATION POPUP (Homepage only, session-capped) */}
-      <PartnerInviteModal user={user} />
+          {/* 7. PARTNER INVITATION POPUP (Homepage only, session-capped) */}
+          <PartnerInviteModal user={user} />
+        </Suspense>
+      </ChunkErrorBoundary>
     </div>
   );
 }

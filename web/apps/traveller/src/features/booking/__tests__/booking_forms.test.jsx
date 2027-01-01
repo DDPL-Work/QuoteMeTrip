@@ -38,6 +38,10 @@ vi.mock('../../../lib/api.js', () => ({
   },
 }));
 
+function clickNext(shortLabel) {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`Next:\\s*${shortLabel}`, 'i') }));
+}
+
 describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -46,7 +50,7 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
     }
   });
 
-  test('1. Blue Cruise Booking Form renders full-page with gulet specifications and duration presets', async () => {
+  test('1. Blue Cruise Booking Form walks through wizard steps with gulet specs and review', async () => {
     render(
       <MemoryRouter initialEntries={['/book/blue-cruise']}>
         <BookingRequestProvider>
@@ -57,15 +61,30 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
       </MemoryRouter>,
     );
 
+    // Step 1: Trip Overview
     expect(screen.getByText(/Blue Cruise Charter Quote Request/i)).toBeInTheDocument();
+    expect(screen.getByText(/Step 1 of 4: Trip Overview/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Start Date/i)).toBeInTheDocument();
+
+    // Step 2: Cruise Preferences
+    clickNext('Cruise');
+    expect(screen.getByText(/Step 2 of 4: Cruise Preferences/i)).toBeInTheDocument();
     expect(screen.getByText(/Blue Cruise & Gulet Specifications/i)).toBeInTheDocument();
     expect(screen.getByText(/4 Days \/ 3 Nights/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Cruise Days/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Charter Type/i)).toBeInTheDocument();
-    expect(screen.getByText(/Review & Submit Your Multi-Agency Quote Request/i)).toBeInTheDocument();
+
+    // Step 3: Contact Details
+    clickNext('Contact');
+    expect(screen.getByText(/Step 3 of 4: Contact Details/i)).toBeInTheDocument();
+
+    // Step 4: Review & Submit
+    clickNext('Review');
+    expect(screen.getByText(/Step 4 of 4: Review & Submit/i)).toBeInTheDocument();
+    expect(screen.getByText(/Final Review & Summary/i)).toBeInTheDocument();
   });
 
-  test('2. Hotel Reservation Form renders with city selection, room types, and hotel category', async () => {
+  test('2. Hotel Reservation Form renders hotels step first, then travellers, contact and review', async () => {
     render(
       <MemoryRouter initialEntries={['/book/hotels']}>
         <BookingRequestProvider>
@@ -76,17 +95,28 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
       </MemoryRouter>,
     );
 
+    // Step 1: Hotels & Dates
     expect(screen.getByText(/Hotel Reservation Quote Request/i)).toBeInTheDocument();
-    expect(screen.getByText(/Hotel Reservation Requirements/i)).toBeInTheDocument();
+    expect(screen.getByText(/Step 1 of 4: Hotels & Dates/i)).toBeInTheDocument();
+    expect(screen.getByText(/Hotel Reservation & Accommodation Requirements/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Hotel Country/i)).toHaveValue('Türkiye');
     expect(screen.getByLabelText(/Check-In Date/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Check-Out Date/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Room Type/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Hotel Category/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Board Basis/i)).toBeInTheDocument();
+
+    // Step 2: Travellers & Budget
+    clickNext('Travellers');
+    expect(screen.getByText(/Step 2 of 4: Travellers & Budget/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Adults Count/i)).toBeInTheDocument();
+
+    // Back navigation works cleanly
+    fireEvent.click(screen.getByRole('button', { name: /Previous/i }));
+    expect(screen.getByText(/Step 1 of 4: Hotels & Dates/i)).toBeInTheDocument();
   });
 
-  test('3. Vehicle with Driver Form renders with chauffeur options and duration hours', async () => {
+  test('3. Vehicle with Driver Form renders chauffeur options on step 2', async () => {
     render(
       <MemoryRouter initialEntries={['/book/vehicle-driver']}>
         <BookingRequestProvider>
@@ -98,13 +128,17 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
     );
 
     expect(screen.getByText(/Vehicle with Private Chauffeur Quote Request/i)).toBeInTheDocument();
+    expect(screen.getByText(/Step 1 of 4: Trip Overview/i)).toBeInTheDocument();
+
+    clickNext('Vehicle');
+    expect(screen.getByText(/Step 2 of 4: Vehicle & Driver Preferences/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Vehicle Type/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Duration Hours/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Pickup Time/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Four Seasons Bosphorus/i)).toBeInTheDocument();
   });
 
-  test('4. Guide & Activities Form renders with language selection and licensed guide options', async () => {
+  test('4. Guide & Activities Form renders language and licensed guide options on step 2', async () => {
     render(
       <MemoryRouter initialEntries={['/book/guide-activities']}>
         <BookingRequestProvider>
@@ -116,12 +150,16 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
     );
 
     expect(screen.getByText(/Licensed Guide & Activities Quote Request/i)).toBeInTheDocument();
+    expect(screen.getByText(/Step 1 of 4: Trip Overview/i)).toBeInTheDocument();
+
+    clickNext('Activities');
+    expect(screen.getByText(/Step 2 of 4: Guide & Activity Preferences/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Guide Language/i)).toBeInTheDocument();
     expect(screen.getByText(/Require Official Ministry of Tourism & Culture Licensed Historian Guide/i)).toBeInTheDocument();
     expect(screen.getByText(/Hot Air Balloon Flight/i)).toBeInTheDocument();
   });
 
-  test('5. Airport Transfer Form renders with flight tracking and airport selector', async () => {
+  test('5. Airport Transfer Form renders flight tracking and airport selector on step 2', async () => {
     render(
       <MemoryRouter initialEntries={['/book/airport-transfer']}>
         <BookingRequestProvider>
@@ -133,12 +171,16 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
     );
 
     expect(screen.getByText(/Private Airport Transfer Quote Request/i)).toBeInTheDocument();
+    expect(screen.getByText(/Step 1 of 4: Trip Overview/i)).toBeInTheDocument();
+
+    clickNext('Transfer');
+    expect(screen.getByText(/Step 2 of 4: Airport Transfer Details/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Airport Hub/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Transfer Direction/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/TK 1982/i)).toBeInTheDocument();
   });
 
-  test('6. Full Turkey Tour Package Form renders with tier and pace selections', async () => {
+  test('6. Full Turkey Tour Package Form renders tier and pace selections on step 2', async () => {
     render(
       <MemoryRouter initialEntries={['/book/full-turkey']}>
         <BookingRequestProvider>
@@ -150,6 +192,10 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
     );
 
     expect(screen.getByText(/Full Turkey Tour Package Quote Request/i)).toBeInTheDocument();
+    expect(screen.getByText(/Step 1 of 4: Trip Overview/i)).toBeInTheDocument();
+
+    clickNext('Package');
+    expect(screen.getByText(/Step 2 of 4: Tour Package Preferences/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Package Tier/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Itinerary Pace/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Accommodation Class/i)).toBeInTheDocument();
@@ -166,23 +212,26 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
       </MemoryRouter>,
     );
 
+    // Step 1: Select Services
     expect(screen.getByText(/Multi-Service Quote Request 2.0/i)).toBeInTheDocument();
+    expect(screen.getByText(/Step 1 of 5: Select Services/i)).toBeInTheDocument();
     expect(screen.getByText(/Select the Travel Services You Need/i)).toBeInTheDocument();
 
     // Toggle on Hotel Reservation and Vehicle + Chauffeur
-    const hotelBtn = screen.getByText(/Hotel Reservation/i);
-    fireEvent.click(hotelBtn);
+    fireEvent.click(screen.getByText(/Hotel Reservation/i));
+    fireEvent.click(screen.getByText(/Vehicle \+ Chauffeur/i));
 
-    const vehicleBtn = screen.getByText(/Vehicle \+ Chauffeur/i);
-    fireEvent.click(vehicleBtn);
-
-    // Both panels are dynamically visible
-    expect(screen.getByText(/Hotel Reservation Requirements/i)).toBeInTheDocument();
-    expect(screen.getByText(/Vehicle with Private Chauffeur Requirements/i)).toBeInTheDocument();
-
-    // Common details section is single instance
+    // Step 2: Single common Trip Overview instance
+    clickNext('Trip');
+    expect(screen.getByText(/Step 2 of 5: Trip Overview/i)).toBeInTheDocument();
     const startInputs = screen.getAllByLabelText(/Start Date/i);
     expect(startInputs.length).toBe(1);
+
+    // Step 3: Both selected service panels are dynamically visible
+    clickNext('Preferences');
+    expect(screen.getByText(/Step 3 of 5: Service Preferences/i)).toBeInTheDocument();
+    expect(screen.getByText(/Hotel Reservation & Accommodation Requirements/i)).toBeInTheDocument();
+    expect(screen.getByText(/Vehicle with Private Chauffeur Requirements/i)).toBeInTheDocument();
   });
 
   test('8. Date preservation: changing common start date does not overwrite explicit service date', async () => {
@@ -239,15 +288,27 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
       </MemoryRouter>,
     );
 
-    // Fill in required start date and contact info
+    // Step 1: Start date
     const startInput = screen.getByLabelText(/Start Date/i);
     fireEvent.change(startInput, { target: { value: '2026-11-25' } });
+
+    // Step 2: Package preferences
+    clickNext('Package');
+    expect(screen.getByText(/Step 2 of 4: Tour Package Preferences/i)).toBeInTheDocument();
+
+    // Step 3: Contact info
+    clickNext('Contact');
+    expect(screen.getByText(/Step 3 of 4: Contact Details/i)).toBeInTheDocument();
 
     const nameInput = screen.getByLabelText(/Full Name/i);
     fireEvent.change(nameInput, { target: { value: 'Alice Traveller' } });
 
     const emailInput = screen.getByLabelText(/Email Address/i);
     fireEvent.change(emailInput, { target: { value: 'alice@example.com' } });
+
+    // Step 4: Review & Submit
+    clickNext('Review');
+    expect(screen.getByText(/Step 4 of 4: Review & Submit/i)).toBeInTheDocument();
 
     const submitBtn = screen.getByRole('button', { name: /Submit Quote Request/i });
     fireEvent.click(submitBtn);
@@ -264,7 +325,7 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
     expect(callPayload.services[0].serviceType).toBe('full_package');
   });
 
-  test('10. Bidirectional Start Date / End Date / Total Duration and Plan-Trip sync', () => {
+  test('10. Bidirectional Start Date / End Date / Total Duration and Plan-Trip sync (DEFAULT_DESTINATIONS = [])', () => {
     function SyncHarness() {
       const { common, updateCommon, syncFromPlanTrip } = useBookingRequest();
       return (
@@ -294,7 +355,8 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
           <div data-testid="start">{common.overallStartDate}</div>
           <div data-testid="end">{common.overallEndDate}</div>
           <div data-testid="days">{common.totalDays}</div>
-          <div data-testid="country">{common.destinations[0]?.country}</div>
+          <div data-testid="country">{common.destinationCountry}</div>
+          <div data-testid="dest-count">{common.destinations.length}</div>
           <div data-testid="adults">{common.adultsCount}</div>
         </div>
       );
@@ -305,6 +367,8 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
         <SyncHarness />
       </BookingRequestProvider>,
     );
+
+    expect(screen.getByTestId('dest-count').textContent).toBe('0');
 
     fireEvent.click(screen.getByText('Set Start'));
     expect(screen.getByTestId('start').textContent).toBe('2026-12-10');
@@ -320,6 +384,7 @@ describe('QuoteMeTrip Phase 2 — Individual Booking Forms & Multi-Service 2.0',
 
     fireEvent.click(screen.getByText('Sync Plan Trip'));
     expect(screen.getByTestId('country').textContent).toBe('Greece');
+    expect(screen.getByTestId('dest-count').textContent).toBe('0');
     expect(screen.getByTestId('start').textContent).toBe('2026-12-20');
     expect(screen.getByTestId('end').textContent).toBe('2026-12-23');
     expect(screen.getByTestId('days').textContent).toBe('4');

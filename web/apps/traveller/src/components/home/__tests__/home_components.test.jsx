@@ -51,13 +51,13 @@ function renderWithProviders(ui) {
 }
 
 describe('Homepage Componentization & Interaction Tests', () => {
-  test('HomePage composition root renders all major sections', () => {
+  test('HomePage composition root renders all major sections', async () => {
     renderWithProviders(<PublicHomePage />);
     expect(screen.getByText(/Day-by-day holidays/i)).toBeInTheDocument();
-    expect(screen.getByText('Popular routes')).toBeInTheDocument();
-    expect(screen.getByText('How QuoteMeTrip works')).toBeInTheDocument();
-    expect(screen.getByText('With you while you plan')).toBeInTheDocument();
-    expect(screen.getByText('Frequently asked questions')).toBeInTheDocument();
+    expect(await screen.findByText('Popular routes')).toBeInTheDocument();
+    expect(await screen.findByText('How QuoteMeTrip works')).toBeInTheDocument();
+    expect(await screen.findByText('With you while you plan')).toBeInTheDocument();
+    expect(await screen.findByText('Frequently asked questions')).toBeInTheDocument();
   });
 
   test('HomeHero renders headline and hero search panel', () => {
@@ -80,7 +80,9 @@ describe('Homepage Componentization & Interaction Tests', () => {
     );
     expect(screen.getByText('One request.')).toBeInTheDocument();
     expect(screen.getByText('Multiple travel quotes.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Blue Cruise/i })).toBeInTheDocument();
+    const blueCruiseButtons = screen.getAllByRole('button', { name: /Blue Cruise/i });
+    expect(blueCruiseButtons.length).toBeGreaterThanOrEqual(1);
+    expect(blueCruiseButtons.some((btn) => btn.getAttribute('aria-pressed') === 'true')).toBe(true);
   });
 
   test('HeroSearchPanel handles scope switching and triggers service selection', async () => {
@@ -106,9 +108,11 @@ describe('Homepage Componentization & Interaction Tests', () => {
       />,
     );
 
-    const fullPackageBtn = screen.getByRole('button', { name: /Full package/i });
+    const fullPackageBtn = screen.getByRole('button', { name: /Full Turkey Package/i });
     await user.click(fullPackageBtn);
-    expect(setScope).toHaveBeenCalledWith('Full package');
+    expect(setScope).toHaveBeenCalledTimes(1);
+    const arg = setScope.mock.calls[0][0];
+    expect(typeof arg === 'string' ? arg : arg?.label).toBe('Full Turkey Package');
   });
 
   test('HeroTrustStrip renders all 5 trust items', () => {

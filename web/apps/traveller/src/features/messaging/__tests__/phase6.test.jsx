@@ -55,6 +55,7 @@ vi.mock('../../../lib/api.js', () => ({
     listQuotations: vi.fn(),
   },
   travellerQuotationApi: { getById: vi.fn(), accept: vi.fn() },
+  bookingApi: { initiateBooking: vi.fn().mockResolvedValue({}) },
   messagingApi: {
     listConversations: vi.fn(),
     createConversation: vi.fn(),
@@ -151,7 +152,7 @@ describe('traveller phase 6', () => {
     expect(messagingApi.markRead).toHaveBeenCalledWith('1');
     const user = userEvent.setup({ delay: null });
     await user.type(screen.getByLabelText('Message'), 'Reply');
-    await user.click(screen.getByRole('button', { name: 'Send' }));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
     await waitFor(() => expect(screen.getAllByText('Reply')[0]).toBeInTheDocument());
     handlers['conversation:message']?.({
       message: {
@@ -193,6 +194,10 @@ describe('traveller phase 6', () => {
       expect(screen.getByRole('button', { name: 'Accept Quotation' })).toBeInTheDocument(),
     );
     await user.click(screen.getByRole('button', { name: 'Accept Quotation' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Confirm Acceptance' })).toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Confirm Acceptance' }));
     await waitFor(() =>
       expect(screen.getByText('Quotation accepted. Your trip is booked.')).toBeInTheDocument(),
     );

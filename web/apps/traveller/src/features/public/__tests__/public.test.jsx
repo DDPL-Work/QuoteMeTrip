@@ -184,8 +184,10 @@ describe('1. Main Public Pages', () => {
   test('renders homepage (/) with hero and sections', async () => {
     renderPublicApp('/');
     await waitFor(() => expect(screen.getByText(/Day-by-day holidays/i)).toBeInTheDocument());
-    expect(screen.getByText('Popular routes')).toBeInTheDocument();
-    expect(screen.getByText('How QuoteMeTrip works')).toBeInTheDocument();
+    expect(await screen.findByText('Popular routes', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText('How QuoteMeTrip works', {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
   });
 
   test('renders How It Works (/how-it-works) with 3-step details', async () => {

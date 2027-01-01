@@ -10,9 +10,17 @@ import {
 } from 'react-icons/fi';
 import { DestinationAutocomplete } from '../../../components/DestinationAutocomplete.jsx';
 import { CountryAutocomplete } from '../../../components/CountryAutocomplete.jsx';
+import { AdaptiveSelect } from '@troublefree/ui';
 import { DateRangePicker } from '../../../components/DateRangePicker.jsx';
 import { NumericInput } from '../../../components/NumericInput.jsx';
 import { useBookingRequest } from '../BookingRequestContext.jsx';
+
+const CURRENCY_OPTIONS = [
+  { value: 'EUR', label: 'EUR (€)', description: 'Euro' },
+  { value: 'USD', label: 'USD ($)', description: 'US Dollar' },
+  { value: 'GBP', label: 'GBP (£)', description: 'British Pound' },
+  { value: 'TRY', label: 'TRY (₺)', description: 'Turkish Lira' },
+];
 
 export function CommonDetailsSection({ showDestinations = true, showDates = true }) {
   const { common, updateCommon, addDestination, removeDestination } = useBookingRequest();
@@ -267,17 +275,14 @@ export function CommonDetailsSection({ showDestinations = true, showDates = true
 
         <div>
           <label style={fieldLabelStyle}>Currency</label>
-          <select
-            value={common.preferredCurrency}
+          <AdaptiveSelect
+            label="Preferred Currency"
             aria-label="Preferred Currency"
-            onChange={(e) => updateCommon({ preferredCurrency: e.target.value, budgetCurrency: e.target.value })}
-            style={{ ...inputStyle, cursor: 'pointer' }}
-          >
-            <option value="EUR">EUR (€)</option>
-            <option value="USD">USD ($)</option>
-            <option value="GBP">GBP (£)</option>
-            <option value="TRY">TRY (₺)</option>
-          </select>
+            value={common.preferredCurrency}
+            options={CURRENCY_OPTIONS}
+            onValueChange={(val) => updateCommon({ preferredCurrency: val, budgetCurrency: val })}
+            style={inputStyle}
+          />
         </div>
 
         <div>

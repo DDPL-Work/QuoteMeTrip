@@ -1,5 +1,6 @@
 // Traveller application shell (Phase 4 + Track B Public Website + Phase 1 Traveller Portal Shell).
 
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { ToastProvider } from '@troublefree/ui';
 import { I18nProvider } from '@troublefree/i18n';
@@ -8,58 +9,188 @@ import { RequireAuth, RequireRole, PublicOnly } from './features/auth/ProtectedR
 import { TripProvider } from './features/trip/TripContext.jsx';
 import { PublicLayout } from './layouts/PublicLayout.jsx';
 import { TravellerAppLayout } from './layouts/TravellerAppLayout.jsx';
-
-import { LoginPage, RegisterPage } from './pages/auth.jsx';
-import { DashboardPage } from './pages/dashboard.jsx';
-import { ProfilePage } from './pages/profile.jsx';
-import { PlanTripPage } from './pages/plan-trip.jsx';
-import { TravelRequestsPage } from './pages/travel-requests.jsx';
-import { TravelRequestDetailPage } from './pages/travel-request-detail.jsx';
-import { TravellerBookingsPage } from './pages/TravellerBookingsPage.jsx';
-import { QuotationDetailPage } from './pages/quotation-detail.jsx';
-import { QuotationComparisonPage } from './pages/quotation-comparison.jsx';
-import { QuoteRequestQuotationsPage } from './pages/quote-request-quotations.jsx';
-
-import { MessagesPage } from './pages/messages.jsx';
-import { ConversationDetailPage } from './pages/conversation-detail.jsx';
-import { JobsPage } from './pages/jobs.jsx';
-import { JobDetailPage } from './pages/job-detail.jsx';
-
 import { PublicHomePage } from './pages/public/HomePage.jsx';
-import { DestinationsPage } from './pages/public/DestinationsPage.jsx';
-import { CountryDestinationPage } from './pages/public/CountryDestinationPage.jsx';
-import { DestinationDetailPage } from './pages/public/DestinationDetailPage.jsx';
-import { TravelServicesPage } from './pages/public/TravelServicesPage.jsx';
-import { TravelServiceDetailPage } from './pages/public/TravelServiceDetailPage.jsx';
-import { TravelGuidePage } from './pages/public/TravelGuidePage.jsx';
-import { TravelGuideDetailPage } from './pages/public/TravelGuideDetailPage.jsx';
-import { AgenciesPage } from './pages/public/AgenciesPage.jsx';
-import { AgencyDetailPage } from './pages/public/AgencyDetailPage.jsx';
-import { HowItWorksPage } from './pages/public/HowItWorksPage.jsx';
-import { AboutPage } from './pages/public/AboutPage.jsx';
-import { ContactPage } from './pages/public/ContactPage.jsx';
-import { PrivacyPolicyPage } from './pages/public/PrivacyPolicyPage.jsx';
-import { TermsPage } from './pages/public/TermsPage.jsx';
-import { NotFoundPage } from './pages/public/NotFoundPage.jsx';
-
 import { AppPreloader } from './components/loading/AppPreloader.jsx';
+import { ChunkErrorBoundary } from './components/ChunkErrorBoundary.jsx';
 import { useAuth } from './features/auth/auth-context.js';
 import { BookingRequestProvider } from './features/booking/BookingRequestContext.jsx';
 
-import { BlueCruiseBookingPage } from './pages/book/BlueCruiseBookingPage.jsx';
-import { FullTurkeyBookingPage } from './pages/book/FullTurkeyBookingPage.jsx';
-import { HotelsBookingPage } from './pages/book/HotelsBookingPage.jsx';
-import { VehicleDriverBookingPage } from './pages/book/VehicleDriverBookingPage.jsx';
-import { GuideActivitiesBookingPage } from './pages/book/GuideActivitiesBookingPage.jsx';
-import { AirportTransferBookingPage } from './pages/book/AirportTransferBookingPage.jsx';
-import { MultiServiceBookingPage } from './pages/book/MultiServiceBookingPage.jsx';
-import { BookingSuccessPage } from './pages/book/BookingSuccessPage.jsx';
+// Lazy-loaded route chunks (keeps initial '/' bundle lean)
+const LoginPage = lazy(() => import('./pages/auth.jsx').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() =>
+  import('./pages/auth.jsx').then((m) => ({ default: m.RegisterPage })),
+);
+const DashboardPage = lazy(() =>
+  import('./pages/dashboard.jsx').then((m) => ({ default: m.DashboardPage })),
+);
+const ProfilePage = lazy(() =>
+  import('./pages/profile.jsx').then((m) => ({ default: m.ProfilePage })),
+);
+const PlanTripPage = lazy(() =>
+  import('./pages/plan-trip.jsx').then((m) => ({ default: m.PlanTripPage })),
+);
+const TravelRequestsPage = lazy(() =>
+  import('./pages/travel-requests.jsx').then((m) => ({ default: m.TravelRequestsPage })),
+);
+const TravelRequestDetailPage = lazy(() =>
+  import('./pages/travel-request-detail.jsx').then((m) => ({ default: m.TravelRequestDetailPage })),
+);
+const TravellerBookingsPage = lazy(() =>
+  import('./pages/TravellerBookingsPage.jsx').then((m) => ({ default: m.TravellerBookingsPage })),
+);
+const QuotationDetailPage = lazy(() =>
+  import('./pages/quotation-detail.jsx').then((m) => ({ default: m.QuotationDetailPage })),
+);
+const QuotationComparisonPage = lazy(() =>
+  import('./pages/quotation-comparison.jsx').then((m) => ({ default: m.QuotationComparisonPage })),
+);
+const QuoteRequestQuotationsPage = lazy(() =>
+  import('./pages/quote-request-quotations.jsx').then((m) => ({
+    default: m.QuoteRequestQuotationsPage,
+  })),
+);
+const MessagesPage = lazy(() =>
+  import('./pages/messages.jsx').then((m) => ({ default: m.MessagesPage })),
+);
+const ConversationDetailPage = lazy(() =>
+  import('./pages/conversation-detail.jsx').then((m) => ({ default: m.ConversationDetailPage })),
+);
+const JobsPage = lazy(() => import('./pages/jobs.jsx').then((m) => ({ default: m.JobsPage })));
+const JobDetailPage = lazy(() =>
+  import('./pages/job-detail.jsx').then((m) => ({ default: m.JobDetailPage })),
+);
+
+const DestinationsPage = lazy(() =>
+  import('./pages/public/DestinationsPage.jsx').then((m) => ({ default: m.DestinationsPage })),
+);
+const CountryDestinationPage = lazy(() =>
+  import('./pages/public/CountryDestinationPage.jsx').then((m) => ({
+    default: m.CountryDestinationPage,
+  })),
+);
+const DestinationDetailPage = lazy(() =>
+  import('./pages/public/DestinationDetailPage.jsx').then((m) => ({
+    default: m.DestinationDetailPage,
+  })),
+);
+const TravelServicesPage = lazy(() =>
+  import('./pages/public/TravelServicesPage.jsx').then((m) => ({ default: m.TravelServicesPage })),
+);
+const TravelServiceDetailPage = lazy(() =>
+  import('./pages/public/TravelServiceDetailPage.jsx').then((m) => ({
+    default: m.TravelServiceDetailPage,
+  })),
+);
+const TravelGuidePage = lazy(() =>
+  import('./pages/public/TravelGuidePage.jsx').then((m) => ({ default: m.TravelGuidePage })),
+);
+const TravelGuideDetailPage = lazy(() =>
+  import('./pages/public/TravelGuideDetailPage.jsx').then((m) => ({
+    default: m.TravelGuideDetailPage,
+  })),
+);
+const AgenciesPage = lazy(() =>
+  import('./pages/public/AgenciesPage.jsx').then((m) => ({ default: m.AgenciesPage })),
+);
+const AgencyDetailPage = lazy(() =>
+  import('./pages/public/AgencyDetailPage.jsx').then((m) => ({ default: m.AgencyDetailPage })),
+);
+const HowItWorksPage = lazy(() =>
+  import('./pages/public/HowItWorksPage.jsx').then((m) => ({ default: m.HowItWorksPage })),
+);
+const AboutPage = lazy(() =>
+  import('./pages/public/AboutPage.jsx').then((m) => ({ default: m.AboutPage })),
+);
+const ContactPage = lazy(() =>
+  import('./pages/public/ContactPage.jsx').then((m) => ({ default: m.ContactPage })),
+);
+const PrivacyPolicyPage = lazy(() =>
+  import('./pages/public/PrivacyPolicyPage.jsx').then((m) => ({ default: m.PrivacyPolicyPage })),
+);
+const TermsPage = lazy(() =>
+  import('./pages/public/TermsPage.jsx').then((m) => ({ default: m.TermsPage })),
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/public/NotFoundPage.jsx').then((m) => ({ default: m.NotFoundPage })),
+);
+
+const BlueCruiseBookingPage = lazy(() =>
+  import('./pages/book/BlueCruiseBookingPage.jsx').then((m) => ({
+    default: m.BlueCruiseBookingPage,
+  })),
+);
+const FullTurkeyBookingPage = lazy(() =>
+  import('./pages/book/FullTurkeyBookingPage.jsx').then((m) => ({
+    default: m.FullTurkeyBookingPage,
+  })),
+);
+const HotelsBookingPage = lazy(() =>
+  import('./pages/book/HotelsBookingPage.jsx').then((m) => ({ default: m.HotelsBookingPage })),
+);
+const VehicleDriverBookingPage = lazy(() =>
+  import('./pages/book/VehicleDriverBookingPage.jsx').then((m) => ({
+    default: m.VehicleDriverBookingPage,
+  })),
+);
+const GuideActivitiesBookingPage = lazy(() =>
+  import('./pages/book/GuideActivitiesBookingPage.jsx').then((m) => ({
+    default: m.GuideActivitiesBookingPage,
+  })),
+);
+const AirportTransferBookingPage = lazy(() =>
+  import('./pages/book/AirportTransferBookingPage.jsx').then((m) => ({
+    default: m.AirportTransferBookingPage,
+  })),
+);
+const MultiServiceBookingPage = lazy(() =>
+  import('./pages/book/MultiServiceBookingPage.jsx').then((m) => ({
+    default: m.MultiServiceBookingPage,
+  })),
+);
+const BookingSuccessPage = lazy(() =>
+  import('./pages/book/BookingSuccessPage.jsx').then((m) => ({ default: m.BookingSuccessPage })),
+);
+
+function RouteFallback() {
+  return (
+    <div
+      style={{
+        minHeight: '45vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: '#0C4E28',
+        fontWeight: 600,
+        fontSize: '0.92rem',
+      }}
+      role="status"
+      aria-live="polite"
+    >
+      Loading…
+    </div>
+  );
+}
+
+const PROTECTED_ROUTE_PREFIXES = [
+  '/app',
+  '/dashboard',
+  '/profile',
+  '/plan-trip',
+  '/travel-requests',
+  '/bookings',
+  '/quotations',
+  '/quote-requests',
+  '/messages',
+  '/jobs',
+];
 
 function AppBootstrapWrapper({ children }) {
   const { isLoading } = useAuth();
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const isProtectedPath = PROTECTED_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   return (
     <>
-      <AppPreloader isLoading={isLoading} />
+      {isProtectedPath && isLoading ? <AppPreloader isLoading={isLoading} /> : null}
       {children}
     </>
   );
@@ -127,6 +258,8 @@ function App() {
             <AppBootstrapWrapper>
               <BookingRequestProvider>
                 <TripProvider>
+                  <ChunkErrorBoundary>
+                    <Suspense fallback={<RouteFallback />}>
                   <Routes>
                     {/* Public Website Routes */}
                     <Route element={<PublicLayout />}>
@@ -276,6 +409,8 @@ function App() {
                       <Route path="/app/jobs/:id" element={<JobDetailPage />} />
                     </Route>
                   </Routes>
+                    </Suspense>
+                  </ChunkErrorBoundary>
                 </TripProvider>
               </BookingRequestProvider>
             </AppBootstrapWrapper>
